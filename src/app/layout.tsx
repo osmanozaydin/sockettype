@@ -20,8 +20,11 @@ export const metadata: Metadata = {
     "Türkiye’deki elektrikli araç şarj istasyonlarını harita üzerinde keşfedin.",
   applicationName: "SocketType",
   icons: {
-    icon: "/brand/icon-app.svg",
-    apple: "/brand/icon-app.svg",
+    icon: [
+      { url: "/brand/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/icon-app.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
 
@@ -30,7 +33,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#0f8f6c",
+  themeColor: "#0A6EFF",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

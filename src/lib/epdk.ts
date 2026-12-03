@@ -118,17 +118,42 @@ export async function getStationDetail(id: number): Promise<StationDetail> {
   return JSON.parse(raw) as StationDetail;
 }
 
+function haversineKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+) {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
 export function filterStations(
   stations: StationSummary[],
   query: {
     q?: string;
     brand?: string;
+    brands?: string;
     available?: string;
     green?: string;
+    lat?: string;
+    lng?: string;
+    radiusKm?: string;
   },
 ) {
   const q = query.q?.trim().toLocaleLowerCase("tr-TR");
   const brand = query.brand?.trim();
+  const brandSet = new Set(
+    (query.brands ?? "")
+      .split(",")
+      .map((b) => b.trim().toLocaleLowerCase("tr-TR"))
+      .filter(Boolean),
+  );
   const available =
     query.available === "true"
       ? true
@@ -136,16 +161,47 @@ export function filterStations(
         ? false
         : undefined;
   const green = query.green?.trim().toLocaleUpperCase("tr-TR");
+  const lat = query.lat != null ? Number(query.lat) : NaN;
+  const lng = query.lng != null ? Number(query.lng) : NaN;
+  const radiusKm =
+    query.radiusKm != null && query.radiusKm !== ""
+      ? Number(query.radiusKm)
+      : NaN;
+  const hasGeo =
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Number.isFinite(radiusKm) &&
+    radiusKm > 0;
 
   return stations.filter((station) => {
     if (available !== undefined && station.available !== available) return false;
     if (green && station.green.toLocaleUpperCase("tr-TR") !== green)
       return false;
-    if (brand && station.brand.toLocaleLowerCase("tr-TR") !== brand.toLocaleLowerCase("tr-TR"))
+    if (
+      brand &&
+      station.brand.toLocaleLowerCase("tr-TR") !==
+        brand.toLocaleLowerCase("tr-TR")
+    ) {
       return false;
+    }
+    if (
+      brandSet.size > 0 &&
+      !brandSet.has(station.brand.toLocaleLowerCase("tr-TR"))
+    ) {
+      return false;
+    }
     if (q) {
-      const haystack = `${station.title} ${station.brand}`.toLocaleLowerCase("tr-TR");
+      const haystack = `${station.title} ${station.brand}`.toLocaleLowerCase(
+        "tr-TR",
+      );
       if (!haystack.includes(q)) return false;
+    }
+    if (hasGeo) {
+      const d = haversineKm(
+        { lat, lng },
+        { lat: station.lat, lng: station.lng },
+      );
+      if (d > radiusKm) return false;
     }
     return true;
   });

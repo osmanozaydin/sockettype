@@ -31,6 +31,9 @@ type Props = {
   onStopDriving: () => void;
   focusedStopId?: number | null;
   onFocusStop?: (stationId: number) => void;
+  defaultEndSoc?: number;
+  defaultChargeTargetSoc?: number;
+  onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
 };
 
 type Step = "form" | "soc" | "result";
@@ -55,6 +58,9 @@ export function RoutePlannerPanel({
   onStopDriving,
   focusedStopId = null,
   onFocusStop,
+  defaultEndSoc = 20,
+  defaultChargeTargetSoc = 80,
+  onSaveRoute,
 }: Props) {
   const [step, setStep] = useState<Step>("form");
   const [vehicleId, setVehicleId] = useState("");
@@ -64,9 +70,10 @@ export function RoutePlannerPanel({
   const [origin, setOrigin] = useState<GeoPlace | null>(null);
   const [locating, setLocating] = useState(false);
   const [startSoc, setStartSoc] = useState(80);
-  const [endSoc, setEndSoc] = useState(20);
-  const [chargeTargetSoc, setChargeTargetSoc] = useState(80);
+  const [endSoc, setEndSoc] = useState(defaultEndSoc);
+  const [chargeTargetSoc, setChargeTargetSoc] = useState(defaultChargeTargetSoc);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareHint, setShareHint] = useState<string | null>(null);
   const lastPresetKey = useRef<number | null>(null);
@@ -80,6 +87,12 @@ export function RoutePlannerPanel({
       setVehicleId(vehicles[0].id);
     }
   }, [open, vehicles, vehicleId]);
+
+  useEffect(() => {
+    if (!open) return;
+    setEndSoc(defaultEndSoc);
+    setChargeTargetSoc(defaultChargeTargetSoc);
+  }, [open, defaultEndSoc, defaultChargeTargetSoc]);
 
   useEffect(() => {
     if (!open || !presetDestination) return;
@@ -614,6 +627,29 @@ export function RoutePlannerPanel({
             >
               Rotayı paylaş
             </button>
+            {onSaveRoute && plan.ok ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  void (async () => {
+                    setSaving(true);
+                    setShareHint(null);
+                    try {
+                      await onSaveRoute(plan);
+                      setShareHint("Rota kaydedildi.");
+                    } catch {
+                      setError("Rota kaydedilemedi");
+                    } finally {
+                      setSaving(false);
+                    }
+                  })();
+                }}
+                className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)] disabled:opacity-60"
+              >
+                {saving ? "Kaydediliyor…" : "Rotayı kaydet"}
+              </button>
+            ) : null}
             {plan.ok && (
               <button
                 type="button"

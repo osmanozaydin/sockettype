@@ -53,3 +53,92 @@ export type StationsResponse = {
   source: string;
   fetchedAt: number;
 };
+
+export type UserVehicle = {
+  id: string;
+  userId: string;
+  brand: string;
+  model: string;
+  variant: string | null;
+  wltpKm: number;
+  plate: string | null;
+  nickname: string | null;
+  catalogId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CatalogVariant = {
+  id: string;
+  brand: string;
+  model: string;
+  variant: string;
+  wltpKm: number;
+  batteryKwh?: number;
+};
+
+export type GeoPlace = {
+  label: string;
+  lat: number;
+  lng: number;
+};
+
+export type RoutePlanStop = {
+  order: number;
+  stationId: number;
+  title: string;
+  brand: string;
+  lat: number;
+  lng: number;
+  alongRouteKm: number;
+  arriveSoc: number;
+  departSoc: number;
+  available: boolean;
+};
+
+export type RoutePlan = {
+  ok: boolean;
+  error?: string;
+  effectiveWltpKm: number;
+  totalDistanceKm: number;
+  durationSec: number;
+  stops: RoutePlanStop[];
+  estimatedArrivalSoc: number;
+  coords: [number, number][];
+  origin: GeoPlace;
+  destination: GeoPlace;
+  startSoc: number;
+  endSoc: number;
+  chargeTargetSoc: number;
+};
+
+export type RoutePreset = {
+  key: number;
+  place: GeoPlace;
+};
+
+export type UserSettings = {
+  id: string;
+  userId: string;
+  defaultEndSoc: number;
+  chargeTargetSoc: number;
+};
+
+export type BrandItem = {
+  id: string;
+  name: string;
+};
+
+export type SavedRouteSummary = {
+  id: string;
+  title: string;
+  originLabel: string;
+  originLat: number;
+  originLng: number;
+  destinationLabel: string;
+  destinationLat: number;
+  destinationLng: number;
+  plan: RoutePlan;
+  createdAt: string;
+  updatedAt?: string;
+};

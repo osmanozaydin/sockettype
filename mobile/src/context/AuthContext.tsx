@@ -18,6 +18,8 @@ type AuthContextValue = {
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshFavorites: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+  setUserLocal: (user: AuthUser) => void;
   toggleFavorite: (stationId: number) => Promise<void>;
 };
 
@@ -35,6 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       setFavorites([]);
     }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await api.me();
+      setUser(data.user);
+      if (data.user) await refreshFavorites();
+    } catch {
+      setUser(null);
+    }
+  }, [refreshFavorites]);
+
+  const setUserLocal = useCallback((next: AuthUser) => {
+    setUser(next);
   }, []);
 
   useEffect(() => {
@@ -110,6 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       refreshFavorites,
+      refreshUser,
+      setUserLocal,
       toggleFavorite,
     }),
     [
@@ -120,6 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       refreshFavorites,
+      refreshUser,
+      setUserLocal,
       toggleFavorite,
     ],
   );

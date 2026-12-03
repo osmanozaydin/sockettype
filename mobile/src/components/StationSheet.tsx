@@ -1,12 +1,17 @@
+import { useState } from "react";
 import {
   ActivityIndicator,
   Linking,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { StationDetail, StationSummary } from "@/src/api/types";
+import { useKeyboardHeight } from "@/src/hooks/useKeyboardHeight";
+import { openDirections, shareStationOrRoute } from "@/src/lib/share";
 import { colors } from "@/src/theme";
 
 type Props = {
@@ -15,9 +20,12 @@ type Props = {
   loading: boolean;
   isFavorite: boolean;
   loggedIn: boolean;
+  collapsed?: boolean;
   onClose: () => void;
+  onToggleCollapsed?: () => void;
   onToggleFavorite: () => void;
   onRequireAuth: () => void;
+  onGo: (station: StationSummary, detail: StationDetail | null) => void;
 };
 
 export function StationSheet({
@@ -26,24 +34,64 @@ export function StationSheet({
   loading,
   isFavorite,
   loggedIn,
+  collapsed = false,
   onClose,
+  onToggleCollapsed,
   onToggleFavorite,
   onRequireAuth,
+  onGo,
 }: Props) {
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const [shareHint, setShareHint] = useState<string | null>(null);
+
   const title = detail?.title ?? station.title;
   const lat = detail?.lat ?? station.lat;
   const lng = detail?.lng ?? station.lng;
+  const bottomPad = Math.max(insets.bottom, 10) + (keyboardHeight > 0 ? 8 : 0);
+  const bottomOffset = keyboardHeight > 0 ? keyboardHeight - insets.bottom + 8 : 12;
+
+  if (collapsed) {
+    return (
+      <Pressable
+        style={[styles.peek, { bottom: bottomOffset, paddingBottom: bottomPad }]}
+        onPress={onToggleCollapsed}
+      >
+        <View style={styles.handleLight} />
+        <View style={styles.peekRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.peekBrand}>{station.brand}</Text>
+            <Text style={styles.peekTitle} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+          <View style={styles.peekOpen}>
+            <Text style={styles.peekOpenText}>Aç</Text>
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
 
   return (
-    <View style={styles.sheet}>
-      <View style={styles.handle} />
+    <View
+      style={[
+        styles.sheet,
+        { bottom: bottomOffset, paddingBottom: bottomPad, maxHeight: keyboardHeight > 0 ? "42%" : "58%" },
+      ]}
+    >
+      <Pressable onPress={onToggleCollapsed} hitSlop={8}>
+        <View style={styles.handle} />
+        <Text style={styles.collapseHint}>Haritayı görmek için dokun</Text>
+      </Pressable>
+
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.brand}>{station.brand}</Text>
           <Text style={styles.title}>{title}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={12}>
-          <Text style={styles.close}>Kapat</Text>
+        <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
+          <Text style={styles.close}>✕</Text>
         </Pressable>
       </View>
 
@@ -56,19 +104,53 @@ export function StationSheet({
         >
           {station.available ? "Müsait" : "Dolu"}
         </Text>
+        {station.green === "EVET" ? (
+          <Text style={[styles.chip, styles.chipGreen]}>Yeşil enerji</Text>
+        ) : null}
         <Text style={styles.chipMuted}>{station.sockets.length} soket</Text>
       </View>
 
       <View style={styles.actions}>
         <Pressable
           style={[styles.btn, styles.btnPrimary]}
-          onPress={() =>
-            void Linking.openURL(
-              `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-            )
-          }
+          onPress={() => {
+            if (!loggedIn) {
+              onRequireAuth();
+              return;
+            }
+            onGo(station, detail);
+          }}
         >
-          <Text style={styles.btnPrimaryText}>Yol tarifi</Text>
+          <Text style={styles.btnPrimaryText}>Git</Text>
+        </Pressable>
+        <Pressable
+          style={styles.btn}
+          onPress={() => {
+            void (async () => {
+              setShareHint(null);
+              const ok = await shareStationOrRoute({
+                lat,
+                lng,
+                label: title,
+              });
+              setShareHint(
+                ok
+                  ? "Paylaşım listesinden Tesla veya harita uygulamasını seçin."
+                  : "Harita açıldı.",
+              );
+            })();
+          }}
+        >
+          <Text style={styles.btnText}>Paylaş</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.actions}>
+        <Pressable
+          style={styles.btn}
+          onPress={() => void openDirections(lat, lng, title)}
+        >
+          <Text style={styles.btnText}>Yol tarifi</Text>
         </Pressable>
         <Pressable
           style={styles.btn}
@@ -86,12 +168,20 @@ export function StationSheet({
         </Pressable>
       </View>
 
+      {shareHint ? (
+        <Text style={styles.hint}>{shareHint}</Text>
+      ) : null}
+
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 16 }} />
       ) : null}
 
       {detail ? (
-        <View style={styles.detail}>
+        <ScrollView
+          style={styles.detailScroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.muted}>Adres</Text>
           <Text style={styles.body}>{detail.address}</Text>
           <Text style={[styles.muted, { marginTop: 12 }]}>Operatör</Text>
@@ -104,7 +194,22 @@ export function StationSheet({
               <Text style={styles.link}>Ara: {detail.phone}</Text>
             </Pressable>
           ) : null}
-        </View>
+          {detail.sockets.length > 0 ? (
+            <View style={{ marginTop: 14 }}>
+              <Text style={styles.muted}>Soketler</Text>
+              {detail.sockets.slice(0, 6).map((s) => (
+                <View key={s.id} style={styles.socketRow}>
+                  <Text style={styles.body}>
+                    {s.type} {s.subType} · {s.power} kW
+                  </Text>
+                  <Text style={styles.muted}>
+                    {s.price > 0 ? `${s.price.toFixed(2)} ₺` : "—"}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
       ) : null}
     </View>
   );
@@ -115,18 +220,26 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 12,
     right: 12,
-    bottom: 12,
-    maxHeight: "48%",
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.97)",
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.98)",
     borderWidth: 1,
     borderColor: colors.line,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingTop: 10,
     shadowColor: "#12201A",
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  peek: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    borderRadius: 20,
+    backgroundColor: "rgba(18,32,26,0.94)",
+    paddingHorizontal: 14,
+    paddingTop: 10,
   },
   handle: {
     alignSelf: "center",
@@ -134,8 +247,44 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 999,
     backgroundColor: colors.line,
+  },
+  handleLight: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.35)",
     marginBottom: 10,
   },
+  collapseHint: {
+    textAlign: "center",
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  peekRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  peekBrand: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  peekTitle: {
+    color: "#fff",
+    fontSize: 17,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  peekOpen: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  peekOpenText: { color: "#fff", fontWeight: "700", fontSize: 12 },
   header: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   brand: {
     color: colors.accent,
@@ -150,7 +299,15 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "800",
   },
-  close: { color: colors.muted, fontWeight: "600" },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+  },
+  close: { color: colors.muted, fontWeight: "700", fontSize: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   chip: {
     borderRadius: 999,
@@ -162,6 +319,7 @@ const styles = StyleSheet.create({
   },
   chipOk: { backgroundColor: colors.accentSoft, color: colors.accentStrong },
   chipWarn: { backgroundColor: "#FFF4E5", color: colors.warn },
+  chipGreen: { backgroundColor: "#ECFDF5", color: "#047857" },
   chipMuted: {
     borderRadius: 999,
     paddingHorizontal: 10,
@@ -172,7 +330,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     overflow: "hidden",
   },
-  actions: { flexDirection: "row", gap: 8, marginTop: 14 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 10 },
   btn: {
     flex: 1,
     borderRadius: 14,
@@ -188,8 +346,29 @@ const styles = StyleSheet.create({
   },
   btnText: { color: colors.ink, fontWeight: "700" },
   btnPrimaryText: { color: "#fff", fontWeight: "700" },
-  detail: { marginTop: 14 },
+  hint: {
+    marginTop: 10,
+    borderRadius: 14,
+    backgroundColor: colors.accentSoft,
+    color: colors.accentStrong,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 12,
+    fontWeight: "600",
+    overflow: "hidden",
+  },
+  detailScroll: { marginTop: 12 },
   muted: { color: colors.muted, fontSize: 13 },
   body: { color: colors.ink, fontWeight: "600", marginTop: 4 },
   link: { color: colors.accentStrong, fontWeight: "700" },
+  socketRow: {
+    marginTop: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+    borderRadius: 12,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
 });

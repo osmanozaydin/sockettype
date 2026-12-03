@@ -8,14 +8,18 @@ import {
   RoutePlannerPanel,
   type RoutePreset,
 } from "@/components/RoutePlannerPanel";
+import { SavedRoutesPanel } from "@/components/SavedRoutesPanel";
+import { SettingsPanel } from "@/components/SettingsPanel";
 import { StationDetailPanel } from "@/components/StationDetailPanel";
 import { VehiclesModal } from "@/components/VehiclesModal";
 import type { NavFrame } from "@/lib/navigation";
 import type {
   AuthUser,
+  BrandItem,
   RoutePlan,
   StationDetail,
   StationSummary,
+  UserSettings,
   UserVehicle,
 } from "@/lib/types";
 
@@ -57,6 +61,8 @@ export function MapApp() {
   const [vehicles, setVehicles] = useState<UserVehicle[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
   const [vehiclesOpen, setVehiclesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savedRoutesOpen, setSavedRoutesOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
   const [routePreset, setRoutePreset] = useState<RoutePreset | null>(null);
@@ -67,10 +73,20 @@ export function MapApp() {
   const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [favoriteBrands, setFavoriteBrands] = useState<BrandItem[]>([]);
+  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+  const [userCoords, setUserCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const routePresetKey = useRef(0);
+  const didLocate = useRef(false);
 
   const activeFilterCount =
-    (brand ? 1 : 0) + (availableOnly ? 1 : 0) + (greenOnly ? 1 : 0);
+    (brand ? 1 : 0) +
+    (availableOnly ? 1 : 0) +
+    (greenOnly ? 1 : 0) +
+    (favoriteBrands.length ? 1 : 0);
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -78,8 +94,11 @@ export function MapApp() {
     if (brand) params.set("brand", brand);
     if (availableOnly) params.set("available", "true");
     if (greenOnly) params.set("green", "EVET");
+    if (!brand && favoriteBrands.length) {
+      params.set("brands", favoriteBrands.map((b) => b.name).join(","));
+    }
     return params.toString();
-  }, [q, brand, availableOnly, greenOnly]);
+  }, [q, brand, availableOnly, greenOnly, favoriteBrands]);
 
   const loadStations = useCallback(async () => {
     setLoading(true);
@@ -111,6 +130,27 @@ export function MapApp() {
     setVehicles(data.vehicles ?? []);
   }, []);
 
+  const loadUserExtras = useCallback(async () => {
+    const [fav, settingsRes, brandFavRes] = await Promise.all([
+      fetch("/api/favorites"),
+      fetch("/api/settings"),
+      fetch("/api/favorite-brands"),
+    ]);
+    if (fav.ok) {
+      const favData = await fav.json();
+      setFavorites(favData.stationIds ?? []);
+    }
+    if (settingsRes.ok) {
+      const data = await settingsRes.json();
+      setUserSettings(data.settings ?? null);
+    }
+    if (brandFavRes.ok) {
+      const data = await brandFavRes.json();
+      setFavoriteBrands(data.brands ?? []);
+    }
+    await loadVehicles();
+  }, [loadVehicles]);
+
   useEffect(() => {
     const handle = window.setTimeout(() => {
       void loadStations();
@@ -124,15 +164,26 @@ export function MapApp() {
       const meData = await me.json();
       setUser(meData.user ?? null);
       if (meData.user) {
-        const fav = await fetch("/api/favorites");
-        if (fav.ok) {
-          const favData = await fav.json();
-          setFavorites(favData.stationIds ?? []);
-        }
-        await loadVehicles();
+        await loadUserExtras();
       }
     })();
-  }, [loadVehicles]);
+  }, [loadUserExtras]);
+
+  useEffect(() => {
+    if (didLocate.current) return;
+    if (!navigator.geolocation) return;
+    didLocate.current = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }, []);
 
   useEffect(() => {
     if (!selected) {
@@ -237,10 +288,39 @@ export function MapApp() {
     setUser(null);
     setFavorites([]);
     setVehicles([]);
+    setFavoriteBrands([]);
+    setUserSettings(null);
     setRoutePlan(null);
     setDriving(false);
     setSheetCollapsed(false);
     setRouteOpen(false);
+    setSettingsOpen(false);
+    setSavedRoutesOpen(false);
+  }
+
+  async function saveRoute(plan: RoutePlan) {
+    const title = `${plan.origin.label} → ${plan.destination.label}`.slice(
+      0,
+      120,
+    );
+    const res = await fetch("/api/saved-routes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        originLabel: plan.origin.label,
+        originLat: plan.origin.lat,
+        originLng: plan.origin.lng,
+        destinationLabel: plan.destination.label,
+        destinationLat: plan.destination.lat,
+        destinationLng: plan.destination.lng,
+        plan,
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error ?? "Kaydedilemedi");
+    }
   }
 
   async function toggleFavorite() {
@@ -267,7 +347,7 @@ export function MapApp() {
         {/* MOBİL HEADER */}
         <div className="pointer-events-auto mx-auto max-w-[1400px] rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] shadow-[var(--map-shadow)] backdrop-blur md:hidden">
           <div className="flex items-center gap-2 p-2.5">
-            <BrandMark size="sm" className="flex-1" />
+            <BrandMark size="sm" className="mr-auto" />
             <button
               type="button"
               onClick={() => {
@@ -384,12 +464,22 @@ export function MapApp() {
                 <button
                   type="button"
                   onClick={() => {
-                    setVehiclesOpen(true);
+                    setSettingsOpen(true);
                     setAccountOpen(false);
                   }}
                   className="rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold"
                 >
-                  Araçlarım
+                  Ayarlar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedRoutesOpen(true);
+                    setAccountOpen(false);
+                  }}
+                  className="rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold"
+                >
+                  Rotalarım
                 </button>
                 <button
                   type="button"
@@ -409,7 +499,7 @@ export function MapApp() {
         {/* MASAÜSTÜ HEADER */}
         <div className="pointer-events-auto mx-auto hidden w-full max-w-[1400px] rounded-3xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] p-3 shadow-[var(--map-shadow)] backdrop-blur lg:p-4 md:block">
           <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <BrandMark size="md" showTagline className="shrink-0" />
+            <BrandMark size="md" className="shrink-0" />
 
             <input
               value={q}
@@ -452,17 +542,18 @@ export function MapApp() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setVehiclesOpen(true)}
+                    onClick={() => setSavedRoutesOpen(true)}
                     className="rounded-2xl border border-[var(--line)] px-2.5 py-2 text-sm font-semibold hover:bg-[var(--bg)] lg:px-3"
                   >
-                    Araçlarım
+                    Rotalarım
                   </button>
-                  <span
-                    className="hidden max-w-[100px] truncate text-sm font-medium xl:inline"
-                    title={user.name}
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    className="rounded-2xl border border-[var(--line)] px-2.5 py-2 text-sm font-semibold hover:bg-[var(--bg)] lg:px-3"
                   >
-                    {user.name}
-                  </span>
+                    Ayarlar
+                  </button>
                   <button
                     type="button"
                     onClick={() => void logout()}
@@ -529,6 +620,8 @@ export function MapApp() {
             onSelectStop={selectStationById}
             onNavFrame={setNavFrame}
             onGpsError={setGpsError}
+            userCoords={userCoords}
+            focusNearby={Boolean(userCoords)}
             mapTapEnabled={routeOpen || Boolean(selected)}
             onMapClick={() => {
               if (!(routeOpen || selected)) return;
@@ -557,6 +650,9 @@ export function MapApp() {
           presetDestination={routePreset}
           focusedStopId={focusedStopId}
           onFocusStop={selectStationById}
+          defaultEndSoc={userSettings?.defaultEndSoc ?? 20}
+          defaultChargeTargetSoc={userSettings?.chargeTargetSoc ?? 80}
+          onSaveRoute={user ? (plan) => saveRoute(plan) : undefined}
           onRequireAuth={() => setAuthOpen(true)}
           onOpenVehicles={() => setVehiclesOpen(true)}
           onToggleSheetCollapsed={() => setSheetCollapsed((v) => !v)}
@@ -610,11 +706,7 @@ export function MapApp() {
         onClose={() => setAuthOpen(false)}
         onSuccess={(u, mode) => {
           setUser(u);
-          void fetch("/api/favorites")
-            .then((r) => r.json())
-            .then((d) => setFavorites(d.stationIds ?? []))
-            .catch(() => undefined);
-          void loadVehicles();
+          void loadUserExtras();
           if (mode === "register") {
             setVehiclesOpen(true);
           }
@@ -626,6 +718,33 @@ export function MapApp() {
         onClose={() => {
           setVehiclesOpen(false);
           void loadVehicles();
+        }}
+      />
+
+      {user ? (
+        <SettingsPanel
+          open={settingsOpen}
+          user={user}
+          onClose={() => setSettingsOpen(false)}
+          onUserUpdated={setUser}
+          onOpenVehicles={() => setVehiclesOpen(true)}
+          onFavoriteBrandsChanged={(brands) => {
+            setFavoriteBrands(brands);
+            setSettingsOpen(false);
+          }}
+          onSettingsChanged={setUserSettings}
+        />
+      ) : null}
+
+      <SavedRoutesPanel
+        open={savedRoutesOpen}
+        onClose={() => setSavedRoutesOpen(false)}
+        onOpenRoute={(plan) => {
+          setRoutePlan(plan);
+          setRouteOpen(true);
+          setSheetCollapsed(false);
+          setSelected(null);
+          setDriving(false);
         }}
       />
     </div>

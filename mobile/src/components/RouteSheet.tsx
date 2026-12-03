@@ -1,0 +1,1014 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Location from "expo-location";
+import { api } from "@/src/api/client";
+import type {
+  GeoPlace,
+  RoutePlan,
+  RoutePreset,
+  UserVehicle,
+} from "@/src/api/types";
+import { useKeyboardHeight } from "@/src/hooks/useKeyboardHeight";
+import {
+  estimateEtaSeconds,
+  formatDuration,
+  type NavFrame,
+} from "@/src/lib/navigation";
+import { shareStationOrRoute } from "@/src/lib/share";
+import { colors } from "@/src/theme";
+
+type Step = "form" | "soc" | "result";
+
+type Props = {
+  open: boolean;
+  userLoggedIn: boolean;
+  vehicles: UserVehicle[];
+  plan: RoutePlan | null;
+  driving: boolean;
+  collapsed?: boolean;
+  showCollapsedPeek?: boolean;
+  navFrame: NavFrame | null;
+  gpsError?: string | null;
+  presetDestination?: RoutePreset | null;
+  focusedStopId?: number | null;
+  onRequireAuth: () => void;
+  onOpenVehicles: () => void;
+  onToggleCollapsed?: () => void;
+  onPlanReady: (plan: RoutePlan) => void;
+  onClearPlan: () => void;
+  onStartDriving: () => void;
+  onStopDriving: () => void;
+  onFocusStop?: (stationId: number) => void;
+  onClose: () => void;
+  defaultEndSoc?: number;
+  defaultChargeTargetSoc?: number;
+  onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
+};
+
+function SocStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <View style={styles.socRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.muted}>{label}</Text>
+        <Text style={styles.socValue}>%{value}</Text>
+      </View>
+      <View style={styles.stepper}>
+        <Pressable
+          style={styles.stepBtn}
+          onPress={() => onChange(Math.max(min, value - 5))}
+        >
+          <Text style={styles.stepBtnText}>−</Text>
+        </Pressable>
+        <Pressable
+          style={styles.stepBtn}
+          onPress={() => onChange(Math.min(max, value + 5))}
+        >
+          <Text style={styles.stepBtnText}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function RouteSheet({
+  open,
+  userLoggedIn,
+  vehicles,
+  plan,
+  driving,
+  collapsed = false,
+  showCollapsedPeek = true,
+  navFrame,
+  gpsError = null,
+  presetDestination = null,
+  focusedStopId = null,
+  onRequireAuth,
+  onOpenVehicles,
+  onToggleCollapsed,
+  onPlanReady,
+  onClearPlan,
+  onStartDriving,
+  onStopDriving,
+  onFocusStop,
+  onClose,
+  defaultEndSoc = 20,
+  defaultChargeTargetSoc = 80,
+  onSaveRoute,
+}: Props) {
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const [step, setStep] = useState<Step>("form");
+  const [vehicleId, setVehicleId] = useState("");
+  const [destQuery, setDestQuery] = useState("");
+  const [destResults, setDestResults] = useState<GeoPlace[]>([]);
+  const [destination, setDestination] = useState<GeoPlace | null>(null);
+  const [origin, setOrigin] = useState<GeoPlace | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [startSoc, setStartSoc] = useState(80);
+  const [endSoc, setEndSoc] = useState(defaultEndSoc);
+  const [chargeTargetSoc, setChargeTargetSoc] = useState(defaultChargeTargetSoc);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shareHint, setShareHint] = useState<string | null>(null);
+  const lastPresetKey = useRef<number | null>(null);
+  const advanceToSocWhenReady = useRef(false);
+
+  const selectedVehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
+  const bottomPad = Math.max(insets.bottom, 10);
+  const bottomOffset =
+    keyboardHeight > 0 ? keyboardHeight - insets.bottom + 8 : 12;
+
+  useEffect(() => {
+    if (!open) return;
+    if (vehicles.length && !vehicleId) {
+      setVehicleId(vehicles[0].id);
+    }
+  }, [open, vehicles, vehicleId]);
+
+  useEffect(() => {
+    if (!open) return;
+    setEndSoc(defaultEndSoc);
+    setChargeTargetSoc(defaultChargeTargetSoc);
+  }, [open, defaultEndSoc, defaultChargeTargetSoc]);
+
+  useEffect(() => {
+    if (!open || !presetDestination) return;
+    if (lastPresetKey.current === presetDestination.key) return;
+    lastPresetKey.current = presetDestination.key;
+
+    onStopDriving();
+    onClearPlan();
+    setShareHint(null);
+    setError(null);
+    setDestination(presetDestination.place);
+    setDestQuery(presetDestination.place.label);
+    setDestResults([]);
+    setStep("form");
+    advanceToSocWhenReady.current = true;
+    void useMyLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, presetDestination]);
+
+  useEffect(() => {
+    if (!open || !advanceToSocWhenReady.current) return;
+    if (!userLoggedIn || !vehicles.length || !origin || !destination) return;
+    advanceToSocWhenReady.current = false;
+    setStep("soc");
+  }, [open, userLoggedIn, vehicles.length, origin, destination]);
+
+  useEffect(() => {
+    if (!destQuery.trim() || destination?.label === destQuery) {
+      setDestResults([]);
+      return;
+    }
+    const handle = setTimeout(() => {
+      void (async () => {
+        try {
+          const data = await api.geocode(destQuery.trim());
+          setDestResults(data.results ?? []);
+        } catch {
+          setDestResults([]);
+        }
+      })();
+    }, 350);
+    return () => clearTimeout(handle);
+  }, [destQuery, destination]);
+
+  async function useMyLocation() {
+    setLocating(true);
+    setError(null);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setError("Konum izni reddedildi. Başlangıç için GPS izni gerekli.");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.BestForNavigation,
+      });
+      setOrigin({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        label: "Mevcut konumum",
+      });
+    } catch {
+      setError("GPS konumu alınamıyor.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  function goToSocStep() {
+    Keyboard.dismiss();
+    setError(null);
+    if (!userLoggedIn) {
+      onRequireAuth();
+      return;
+    }
+    if (!selectedVehicle) {
+      setError("Önce bir araç seçin veya ekleyin");
+      return;
+    }
+    if (!origin) {
+      setError("Başlangıç konumu gerekli");
+      return;
+    }
+    if (!destination) {
+      setError("Varış noktası seçin");
+      return;
+    }
+    setStep("soc");
+  }
+
+  async function calculateRoute() {
+    if (!selectedVehicle || !origin || !destination) return;
+    if (endSoc >= startSoc) {
+      setError("Varış şarjı, başlangıç şarjından düşük olmalı");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.planRoute({
+        origin,
+        destination,
+        wltpKm: selectedVehicle.wltpKm,
+        startSoc,
+        endSoc,
+        chargeTargetSoc,
+      });
+      onPlanReady(data);
+      setStep("result");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Rota servisine ulaşılamadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) return null;
+
+  const peekEyebrow = driving ? "Sürüş" : "Rota";
+  const peekTitle = driving
+    ? navFrame
+      ? `${navFrame.remainingKm.toFixed(1)} km`
+      : "GPS…"
+    : plan
+      ? `${plan.totalDistanceKm} km · ${formatDuration(plan.durationSec)}`
+      : "Nereye?";
+  const peekMeta = driving
+    ? (() => {
+        const eta = navFrame
+          ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
+          : null;
+        return eta != null ? `ETA ${formatDuration(eta)}` : "ETA —";
+      })()
+    : plan
+      ? `${plan.stops.length} durak`
+      : "Planla";
+
+  if (collapsed && showCollapsedPeek) {
+    return (
+      <Pressable
+        style={[styles.peek, { bottom: bottomOffset, paddingBottom: bottomPad }]}
+        onPress={onToggleCollapsed}
+      >
+        <View style={styles.handleLight} />
+        <View style={styles.peekRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.peekBrand}>{peekEyebrow}</Text>
+            <Text style={styles.peekTitle} numberOfLines={1}>
+              {peekTitle}
+              <Text style={styles.peekMeta}> {peekMeta}</Text>
+            </Text>
+          </View>
+          <View style={styles.peekOpen}>
+            <Text style={styles.peekOpenText}>Aç</Text>
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
+
+  if (collapsed) return null;
+
+  return (
+    <View
+      style={[
+        styles.sheet,
+        {
+          bottom: bottomOffset,
+          paddingBottom: bottomPad,
+          maxHeight: keyboardHeight > 0 ? "48%" : "62%",
+        },
+      ]}
+    >
+      <Pressable onPress={onToggleCollapsed} hitSlop={8}>
+        <View style={styles.handle} />
+        <Text style={styles.collapseHint}>Haritayı görmek için dokun</Text>
+      </Pressable>
+
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>Rota</Text>
+          <Text style={styles.title}>
+            {driving ? "Sürüş modu" : "Nereye?"}
+          </Text>
+        </View>
+        <View style={styles.headerActions}>
+          {plan ? (
+            <Pressable
+              onPress={() => {
+                onStopDriving();
+                onClearPlan();
+                setStep("form");
+              }}
+            >
+              <Text style={styles.linkMuted}>Temizle</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {step === "form" && !driving ? (
+          <View style={styles.block}>
+            <Text style={styles.label}>Araç</Text>
+            {vehicles.length === 0 ? (
+              <Pressable style={styles.dashedBtn} onPress={onOpenVehicles}>
+                <Text style={styles.dashedBtnText}>Araç ekle…</Text>
+              </Pressable>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={styles.chipRow}>
+                  {vehicles.map((v) => (
+                    <Pressable
+                      key={v.id}
+                      onPress={() => setVehicleId(v.id)}
+                      style={[
+                        styles.chip,
+                        vehicleId === v.id && styles.chipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          vehicleId === v.id && styles.chipTextActive,
+                        ]}
+                      >
+                        {(v.nickname ? `${v.nickname} · ` : "") +
+                          `${v.brand} ${v.model}`}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  <Pressable style={styles.chip} onPress={onOpenVehicles}>
+                    <Text style={styles.chipText}>+ Araç</Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            )}
+
+            <Text style={[styles.label, { marginTop: 12 }]}>Başlangıç</Text>
+            <Pressable style={styles.fieldBtn} onPress={() => void useMyLocation()}>
+              <Text style={styles.fieldBtnText}>
+                {locating
+                  ? "Konum alınıyor…"
+                  : origin
+                    ? origin.label
+                    : "Konumumu kullan"}
+              </Text>
+            </Pressable>
+
+            <Text style={[styles.label, { marginTop: 12 }]}>Nereye?</Text>
+            <TextInput
+              value={destQuery}
+              onChangeText={(t) => {
+                setDestQuery(t);
+                setDestination(null);
+              }}
+              placeholder="Şehir, ilçe, adres…"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              returnKeyType="search"
+            />
+
+            {destResults.length > 0 && !destination ? (
+              <View style={styles.results}>
+                {destResults.map((r) => (
+                  <Pressable
+                    key={`${r.lat}-${r.lng}-${r.label}`}
+                    style={styles.resultRow}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setDestination(r);
+                      setDestQuery(r.label);
+                      setDestResults([]);
+                    }}
+                  >
+                    <Text style={styles.resultText}>{r.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable style={styles.primaryBtn} onPress={goToSocStep}>
+              <Text style={styles.primaryBtnText}>Git</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {step === "soc" && selectedVehicle && !driving ? (
+          <View style={styles.block}>
+            <Text style={styles.muted}>
+              {selectedVehicle.brand} {selectedVehicle.model} · WLTP{" "}
+              <Text style={{ color: colors.ink, fontWeight: "800" }}>
+                {selectedVehicle.wltpKm} km
+              </Text>
+            </Text>
+
+            <SocStepper
+              label="Başlangıç şarjı"
+              value={startSoc}
+              min={10}
+              max={100}
+              onChange={setStartSoc}
+            />
+            <SocStepper
+              label="Varışta hedef şarj"
+              value={endSoc}
+              min={5}
+              max={80}
+              onChange={setEndSoc}
+            />
+            <SocStepper
+              label="Ara şarjlarda hedef"
+              value={chargeTargetSoc}
+              min={50}
+              max={100}
+              onChange={setChargeTargetSoc}
+            />
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <View style={styles.row}>
+              <Pressable style={styles.secondaryBtn} onPress={() => setStep("form")}>
+                <Text style={styles.secondaryBtnText}>Geri</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.primaryBtn, { flex: 1 }, busy && { opacity: 0.6 }]}
+                disabled={busy}
+                onPress={() => void calculateRoute()}
+              >
+                {busy ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Rota Oluştur</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {step === "result" && plan && !driving ? (
+          <View style={styles.block}>
+            {!plan.ok && plan.error ? (
+              <Text style={styles.error}>{plan.error}</Text>
+            ) : null}
+
+            <View style={styles.stats}>
+              <View style={styles.stat}>
+                <Text style={styles.muted}>Mesafe</Text>
+                <Text style={styles.statValue}>{plan.totalDistanceKm} km</Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.muted}>Süre</Text>
+                <Text style={styles.statValue}>
+                  {formatDuration(plan.durationSec)}
+                </Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.muted}>Menzil</Text>
+                <Text style={styles.statValue}>
+                  {Math.round(plan.effectiveWltpKm)} km
+                </Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.muted}>Varış SoC</Text>
+                <Text style={styles.statValue}>%{plan.estimatedArrivalSoc}</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.label, { marginTop: 4 }]}>
+              Şarj durakları ({plan.stops.length})
+            </Text>
+            {plan.stops.length === 0 ? (
+              <Text style={styles.dashedEmpty}>Ara şarj gerekmiyor.</Text>
+            ) : (
+              plan.stops.map((s) => {
+                const focused = focusedStopId === s.stationId;
+                return (
+                  <Pressable
+                    key={s.stationId}
+                    style={[styles.stopRow, focused && styles.stopRowFocused]}
+                    onPress={() => onFocusStop?.(s.stationId)}
+                  >
+                    <View style={styles.stopBadge}>
+                      <Text style={styles.stopBadgeText}>{s.order}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.stopTitle}>{s.title}</Text>
+                      <Text style={styles.muted}>
+                        {s.brand} · ~{s.alongRouteKm} km · %{s.arriveSoc} → %
+                        {s.departSoc}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+
+            <Text style={[styles.muted, { marginTop: 8 }]}>
+              {plan.origin.label} → {plan.destination.label}
+            </Text>
+
+            {shareHint ? <Text style={styles.hint}>{shareHint}</Text> : null}
+
+            <View style={styles.rowWrap}>
+              <Pressable
+                style={styles.secondaryBtn}
+                onPress={() => setStep("soc")}
+              >
+                <Text style={styles.secondaryBtnText}>Düzenle</Text>
+              </Pressable>
+              <Pressable
+                style={styles.secondaryBtn}
+                onPress={() => {
+                  void (async () => {
+                    setShareHint(null);
+                    const ok = await shareStationOrRoute({
+                      lat: plan.destination.lat,
+                      lng: plan.destination.lng,
+                      label: plan.destination.label,
+                      originLabel: plan.origin.label,
+                    });
+                    setShareHint(
+                      ok
+                        ? "Paylaşım listesinden Tesla’yı seçin."
+                        : "Harita açıldı.",
+                    );
+                  })();
+                }}
+              >
+                <Text style={styles.secondaryBtnText}>Rotayı paylaş</Text>
+              </Pressable>
+              {onSaveRoute && plan.ok ? (
+                <Pressable
+                  style={[styles.secondaryBtn, saving && { opacity: 0.6 }]}
+                  disabled={saving}
+                  onPress={() => {
+                    void (async () => {
+                      setSaving(true);
+                      setShareHint(null);
+                      try {
+                        await onSaveRoute(plan);
+                        setShareHint("Rota kaydedildi.");
+                      } catch {
+                        setError("Rota kaydedilemedi");
+                      } finally {
+                        setSaving(false);
+                      }
+                    })();
+                  }}
+                >
+                  <Text style={styles.secondaryBtnText}>
+                    {saving ? "Kaydediliyor…" : "Rotayı kaydet"}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {plan.ok ? (
+                <Pressable
+                  style={[styles.primaryBtn, { flexGrow: 1, minWidth: 120 }]}
+                  onPress={onStartDriving}
+                >
+                  <Text style={styles.primaryBtnText}>Sürüş</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {driving && plan ? (
+          <View style={styles.block}>
+            {gpsError ? <Text style={styles.error}>{gpsError}</Text> : null}
+            {!gpsError && !navFrame ? (
+              <Text style={styles.waiting}>GPS sinyali bekleniyor…</Text>
+            ) : null}
+
+            <View style={styles.driveCard}>
+              <Text style={styles.driveLabel}>Kalan</Text>
+              <Text style={styles.driveKm}>
+                {navFrame ? `${navFrame.remainingKm.toFixed(1)} km` : "—"}
+              </Text>
+              <Text style={styles.driveMeta}>
+                {navFrame?.speedKmh != null
+                  ? `${Math.round(navFrame.speedKmh)} km/s`
+                  : "Hız bekleniyor"}
+                {" · "}
+                {(() => {
+                  const eta = navFrame
+                    ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
+                    : null;
+                  return eta != null ? `ETA ${formatDuration(eta)}` : "ETA —";
+                })()}
+              </Text>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.min(100, (navFrame?.progressRatio ?? 0) * 100)}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {navFrame?.offRoute ? (
+              <Text style={styles.warn}>
+                Rota dışındasınız (~{Math.round(navFrame.offRouteMeters)} m).
+              </Text>
+            ) : null}
+
+            <View style={styles.nextCard}>
+              <Text style={styles.muted}>Sıradaki şarj</Text>
+              {navFrame?.nextStop ? (
+                <>
+                  <Text style={styles.stopTitle}>
+                    {navFrame.nextStop.order}. {navFrame.nextStop.title}
+                  </Text>
+                  <Text style={styles.muted}>
+                    {navFrame.distanceToNextStopKm?.toFixed(1)} km · varış %
+                    {navFrame.nextStop.arriveSoc}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.stopTitle}>Varış · ara şarj yok</Text>
+              )}
+            </View>
+
+            {navFrame?.accuracyM != null ? (
+              <Text style={styles.muted}>
+                GPS doğruluğu: ±{Math.round(navFrame.accuracyM)} m
+              </Text>
+            ) : null}
+
+            <Pressable
+              style={[styles.secondaryBtn, { marginTop: 10 }]}
+              onPress={onStopDriving}
+            >
+              <Text style={styles.secondaryBtnText}>Sürüşü bitir</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.98)",
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    shadowColor: "#12201A",
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  peek: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    borderRadius: 20,
+    backgroundColor: "rgba(18,32,26,0.94)",
+    paddingHorizontal: 14,
+    paddingTop: 10,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: colors.line,
+  },
+  handleLight: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.35)",
+    marginBottom: 10,
+  },
+  collapseHint: {
+    textAlign: "center",
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  peekRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  peekBrand: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  peekTitle: { color: "#fff", fontSize: 17, fontWeight: "800", marginTop: 2 },
+  peekMeta: { color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: "600" },
+  peekOpen: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  peekOpenText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  eyebrow: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+  },
+  title: {
+    marginTop: 2,
+    fontSize: 22,
+    fontWeight: "800",
+    color: colors.ink,
+  },
+  linkMuted: { color: colors.muted, fontWeight: "600" },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+  },
+  closeText: { color: colors.muted, fontWeight: "700" },
+  block: { paddingBottom: 8, gap: 8 },
+  label: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  muted: { color: colors.muted, fontSize: 13 },
+  chipRow: { flexDirection: "row", gap: 8 },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.bg,
+  },
+  chipActive: {
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
+  },
+  chipText: { fontWeight: "700", color: colors.ink, fontSize: 13 },
+  chipTextActive: { color: colors.accentStrong },
+  dashedBtn: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.line,
+    padding: 14,
+    backgroundColor: colors.bg,
+  },
+  dashedBtnText: { fontWeight: "700", color: colors.ink },
+  fieldBtn: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: colors.bg,
+  },
+  fieldBtnText: { fontWeight: "700", color: colors.ink },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.bg,
+  },
+  results: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: "hidden",
+    backgroundColor: "#fff",
+  },
+  resultRow: {
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  resultText: { color: colors.ink, fontSize: 13 },
+  error: {
+    color: colors.danger,
+    fontWeight: "600",
+    backgroundColor: "#FFF1EB",
+    borderRadius: 12,
+    padding: 10,
+    overflow: "hidden",
+  },
+  warn: {
+    color: colors.warn,
+    fontWeight: "600",
+    backgroundColor: "#FFF7ED",
+    borderRadius: 12,
+    padding: 10,
+    overflow: "hidden",
+  },
+  hint: {
+    color: colors.accentStrong,
+    fontWeight: "600",
+    backgroundColor: colors.accentSoft,
+    borderRadius: 12,
+    padding: 10,
+    overflow: "hidden",
+    fontSize: 12,
+  },
+  primaryBtn: {
+    marginTop: 4,
+    borderRadius: 16,
+    backgroundColor: colors.accent,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  primaryBtnText: { color: "#fff", fontWeight: "800" },
+  secondaryBtn: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: "#fff",
+    alignItems: "center",
+  },
+  secondaryBtnText: { color: colors.ink, fontWeight: "700" },
+  row: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 4 },
+  rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  socRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    backgroundColor: colors.bg,
+    padding: 12,
+    marginTop: 6,
+  },
+  socValue: { fontSize: 22, fontWeight: "800", color: colors.ink, marginTop: 2 },
+  stepper: { flexDirection: "row", gap: 8 },
+  stepBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepBtnText: { fontSize: 20, fontWeight: "700", color: colors.ink },
+  stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  stat: {
+    width: "48%",
+    flexGrow: 1,
+    borderRadius: 14,
+    backgroundColor: colors.bg,
+    padding: 10,
+  },
+  statValue: { marginTop: 2, fontWeight: "800", color: colors.ink, fontSize: 16 },
+  dashedEmpty: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.line,
+    padding: 12,
+    color: colors.muted,
+  },
+  stopRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 10,
+    backgroundColor: "#fff",
+    marginBottom: 6,
+  },
+  stopRowFocused: {
+    borderColor: "#FB923C",
+    backgroundColor: "#FFF7ED",
+  },
+  stopBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#F97316",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stopBadgeText: { color: "#fff", fontSize: 11, fontWeight: "800" },
+  stopTitle: { fontWeight: "800", color: colors.ink },
+  driveCard: {
+    borderRadius: 18,
+    backgroundColor: colors.ink,
+    padding: 16,
+  },
+  driveLabel: {
+    color: "rgba(255,255,255,0.7)",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  driveKm: {
+    color: "#fff",
+    fontSize: 34,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  driveMeta: { color: "rgba(255,255,255,0.8)", marginTop: 4 },
+  progressTrack: {
+    marginTop: 12,
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: colors.accent,
+  },
+  nextCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 12,
+    backgroundColor: "#fff",
+  },
+  waiting: {
+    color: colors.muted,
+    backgroundColor: colors.bg,
+    borderRadius: 12,
+    padding: 10,
+    overflow: "hidden",
+  },
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { BrandMark } from "@/components/BrandMark";
 import type { AuthUser } from "@/lib/types";
 
 type Mode = "login" | "register";
@@ -55,9 +56,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
       <div className="animate-rise mobile-sheet w-full max-w-md rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-5 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent)] uppercase">
-              SocketType
-            </p>
+            <BrandMark size="md" className="mb-3" />
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
               {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
             </h2>

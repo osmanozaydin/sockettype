@@ -8,14 +8,17 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  favorites    Favorite[]
-  vehicles     UserVehicle[]
+  id             String              @id @default(cuid())
+  email          String              @unique
+  name           String
+  passwordHash   String
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  favorites      Favorite[]
+  vehicles       UserVehicle[]
+  settings       UserSettings?
+  favoriteBrands UserFavoriteBrand[]
+  savedRoutes    SavedRoute[]
 }
 
 model Favorite {
@@ -42,6 +45,54 @@ model UserVehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserSettings {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  defaultEndSoc   Int      @default(20)
+  chargeTargetSoc Int      @default(80)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ChargingBrand {
+  id        String              @id @default(cuid())
+  name      String              @unique
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  favorites UserFavoriteBrand[]
+}
+
+model UserFavoriteBrand {
+  id        String        @id @default(cuid())
+  userId    String
+  brandId   String
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand     ChargingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, brandId])
+  @@index([userId])
+}
+
+model SavedRoute {
+  id               String   @id @default(cuid())
+  userId           String
+  title            String
+  originLabel      String
+  originLat        Float
+  originLng        Float
+  destinationLabel String
+  destinationLat   Float
+  destinationLng   Float
+  planJson         String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

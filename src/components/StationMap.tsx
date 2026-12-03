@@ -36,6 +36,8 @@ type Props = {
   onGpsError?: (message: string | null) => void;
   mapTapEnabled?: boolean;
   onMapClick?: () => void;
+  userCoords?: { lat: number; lng: number } | null;
+  focusNearby?: boolean;
 };
 
 function MapBackgroundClick({
@@ -204,7 +206,7 @@ function RouteLayer({
     const latLngs = routePlan.coords.map(([lng, lat]) => L.latLng(lat, lng));
 
     const line = L.polyline(latLngs, {
-      color: "#0f8f6c",
+      color: "#0a6eff",
       weight: 5,
       opacity: 0.9,
       lineJoin: "round",
@@ -315,7 +317,7 @@ function DriveNavLayer({
     const remainLine = L.polyline(
       coords.map(([lng, lat]) => L.latLng(lat, lng)),
       {
-        color: "#0f8f6c",
+        color: "#0a6eff",
         weight: 7,
         opacity: 0.95,
         lineJoin: "round",
@@ -443,6 +445,24 @@ function DriveNavLayer({
   return null;
 }
 
+function FlyToUser({
+  coords,
+  enabled,
+}: {
+  coords?: { lat: number; lng: number } | null;
+  enabled: boolean;
+}) {
+  const map = useMap();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!enabled || !coords || done.current) return;
+    if (!Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
+    done.current = true;
+    map.flyTo([coords.lat, coords.lng], 12, { duration: 0.9 });
+  }, [map, coords, enabled]);
+  return null;
+}
+
 export default function StationMap({
   stations,
   selectedId,
@@ -455,6 +475,8 @@ export default function StationMap({
   onGpsError,
   mapTapEnabled = false,
   onMapClick,
+  userCoords = null,
+  focusNearby = false,
 }: Props) {
   const selected = stations.find((s) => s.id === selectedId) ?? null;
   const highlightIds = useMemo(
@@ -502,6 +524,10 @@ export default function StationMap({
         onGpsError={onGpsError}
       />
       <FlyToSelected station={selected} disabled={Boolean(routePlan) || driving} />
+      <FlyToUser
+        coords={userCoords}
+        enabled={focusNearby && !routePlan && !driving}
+      />
     </MapContainer>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -32,7 +33,11 @@ export default function AuthScreen() {
   if (user) {
     return (
       <View style={styles.container}>
-        <Text style={styles.eyebrow}>SocketType</Text>
+        <Image
+          source={require("../assets/logo-sm.png")}
+          style={styles.logo}
+          resizeMode="contain"
+        />
         <Text style={styles.title}>{user.name}</Text>
         <Text style={styles.muted}>{user.email}</Text>
         <Pressable
@@ -49,7 +54,11 @@ export default function AuthScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.eyebrow}>SocketType</Text>
+      <Image
+        source={require("../assets/logo-sm.png")}
+        style={styles.logo}
+        resizeMode="contain"
+      />
       <Text style={styles.title}>
         {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
       </Text>
@@ -126,13 +135,7 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   container: { flex: 1, padding: 20, backgroundColor: colors.bg },
-  eyebrow: {
-    color: colors.accent,
-    fontWeight: "800",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    fontSize: 12,
-  },
+  logo: { width: 180, height: 42, marginBottom: 12 },
   title: {
     marginTop: 8,
     fontSize: 28,

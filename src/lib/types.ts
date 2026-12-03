@@ -67,6 +67,18 @@ export type AuthUser = {
   name: string;
 };
 
+export type UserSettings = {
+  id: string;
+  userId: string;
+  defaultEndSoc: number;
+  chargeTargetSoc: number;
+};
+
+export type BrandItem = {
+  id: string;
+  name: string;
+};
+
 export type UserVehicle = {
   id: string;
   userId: string;
@@ -114,4 +126,18 @@ export type RoutePlan = {
   startSoc: number;
   endSoc: number;
   chargeTargetSoc: number;
+};
+
+export type SavedRouteSummary = {
+  id: string;
+  title: string;
+  originLabel: string;
+  originLat: number;
+  originLng: number;
+  destinationLabel: string;
+  destinationLat: number;
+  destinationLng: number;
+  plan: RoutePlan;
+  createdAt: string;
+  updatedAt?: string;
 };

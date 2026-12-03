@@ -1,0 +1,169 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { api } from "@/src/api/client";
+import { useAuth } from "@/src/context/AuthContext";
+import { colors } from "@/src/theme";
+
+function Stepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <View style={styles.row}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.muted}>{label}</Text>
+        <Text style={styles.value}>%{value}</Text>
+      </View>
+      <View style={styles.stepper}>
+        <Pressable
+          style={styles.stepBtn}
+          onPress={() => onChange(Math.max(min, value - 5))}
+        >
+          <Text style={styles.stepText}>−</Text>
+        </Pressable>
+        <Pressable
+          style={styles.stepBtn}
+          onPress={() => onChange(Math.min(max, value + 5))}
+        >
+          <Text style={styles.stepText}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export default function RouteDefaultsSettings() {
+  const { user } = useAuth();
+  const [endSoc, setEndSoc] = useState(20);
+  const [chargeTarget, setChargeTarget] = useState(80);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    void api
+      .getSettings()
+      .then((data) => {
+        setEndSoc(data.settings.defaultEndSoc);
+        setChargeTarget(data.settings.chargeTargetSoc);
+      })
+      .catch(() => undefined);
+  }, [user]);
+
+  if (!user) {
+    return (
+      <View style={styles.root}>
+        <Text style={styles.muted}>Giriş gerekli</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <Text style={styles.help}>
+        Rota planlarken kullanılacak varsayılan şarj hedefleri.
+      </Text>
+      <Stepper
+        label="Varsayılan varış şarjı"
+        value={endSoc}
+        min={5}
+        max={80}
+        onChange={setEndSoc}
+      />
+      <Stepper
+        label="İstasyonda maksimum şarj"
+        value={chargeTarget}
+        min={50}
+        max={100}
+        onChange={setChargeTarget}
+      />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {message ? <Text style={styles.ok}>{message}</Text> : null}
+      <Pressable
+        style={[styles.btn, busy && { opacity: 0.6 }]}
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          setError(null);
+          setMessage(null);
+          void api
+            .updateSettings({
+              defaultEndSoc: endSoc,
+              chargeTargetSoc: chargeTarget,
+            })
+            .then(() => setMessage("Kaydedildi"))
+            .catch((e) =>
+              setError(e instanceof Error ? e.message : "Kaydedilemedi"),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        <Text style={styles.btnText}>{busy ? "Kaydediliyor…" : "Kaydet"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
+  help: { color: colors.muted, marginBottom: 14 },
+  muted: { color: colors.muted },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 12,
+    marginBottom: 10,
+  },
+  value: { marginTop: 2, fontSize: 22, fontWeight: "800", color: colors.ink },
+  stepper: { flexDirection: "row", gap: 8 },
+  stepBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+  },
+  stepText: { fontSize: 20, fontWeight: "700", color: colors.ink },
+  btn: {
+    marginTop: 8,
+    borderRadius: 16,
+    backgroundColor: colors.accent,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  btnText: { color: "#fff", fontWeight: "800" },
+  error: {
+    color: colors.danger,
+    backgroundColor: "#FFF1EB",
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+  ok: {
+    color: colors.accentStrong,
+    backgroundColor: colors.accentSoft,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+});

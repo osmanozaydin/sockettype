@@ -59,4 +59,7 @@ skills-lock.json
 /mobile/.expo
 /mobile/dist
 /mobile/eas-credentials
+/mobile/credentials.json
 *.p8
+*.p12
+*.mobileprovision
