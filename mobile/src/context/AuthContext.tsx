@@ -1,0 +1,134 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { api, setToken } from "@/src/api/client";
+import type { AuthUser } from "@/src/api/types";
+
+type AuthContextValue = {
+  user: AuthUser | null;
+  loading: boolean;
+  favorites: number[];
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshFavorites: () => Promise<void>;
+  toggleFavorite: (stationId: number) => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [favorites, setFavorites] = useState<number[]>([]);
+
+  const refreshFavorites = useCallback(async () => {
+    try {
+      const data = await api.getFavorites();
+      setFavorites(data.stationIds ?? []);
+    } catch {
+      setFavorites([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.me();
+        if (cancelled) return;
+        setUser(data.user);
+        if (data.user) {
+          await refreshFavorites();
+        }
+      } catch {
+        if (!cancelled) setUser(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshFavorites]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const data = await api.login(email, password);
+    await setToken(data.token);
+    setUser(data.user);
+    await refreshFavorites();
+  }, [refreshFavorites]);
+
+  const register = useCallback(
+    async (name: string, email: string, password: string) => {
+      const data = await api.register(name, email, password);
+      await setToken(data.token);
+      setUser(data.user);
+      await refreshFavorites();
+    },
+    [refreshFavorites],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    await setToken(null);
+    setUser(null);
+    setFavorites([]);
+  }, []);
+
+  const toggleFavorite = useCallback(
+    async (stationId: number) => {
+      if (!user) throw new Error("Giriş gerekli");
+      const isFav = favorites.includes(stationId);
+      if (isFav) {
+        await api.removeFavorite(stationId);
+        setFavorites((prev) => prev.filter((id) => id !== stationId));
+      } else {
+        await api.addFavorite(stationId);
+        setFavorites((prev) => [...prev, stationId]);
+      }
+    },
+    [favorites, user],
+  );
+
+  const value = useMemo(
+    () => ({
+      user,
+      loading,
+      favorites,
+      login,
+      register,
+      logout,
+      refreshFavorites,
+      toggleFavorite,
+    }),
+    [
+      user,
+      loading,
+      favorites,
+      login,
+      register,
+      logout,
+      refreshFavorites,
+      toggleFavorite,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth AuthProvider içinde kullanılmalı");
+  return ctx;
+}

@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "SocketType",
+    "slug": "sockettype",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "sockettype",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F8F6C"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sockettype.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Yakındaki şarj istasyonlarını ve sürüş navigasyonunu göstermek için konumunuz kullanılır.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Sürüş sırasında rota takibi için konumunuz kullanılır.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.sockettype.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F8F6C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-splash-screen",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Yakındaki şarj istasyonlarını göstermek için konumunuza ihtiyacımız var."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiBaseUrl": "https://sockettype.com",
+      "router": {},
+      "eas": {
+        "projectId": "REPLACE_AFTER_EAS_INIT"
+      }
+    }
+  }
+}

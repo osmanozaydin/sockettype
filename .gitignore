@@ -53,3 +53,10 @@ list1.json
 .claude/
 .windsurf/
 skills-lock.json
+
+# mobile / expo
+/mobile/node_modules
+/mobile/.expo
+/mobile/dist
+/mobile/eas-credentials
+*.p8

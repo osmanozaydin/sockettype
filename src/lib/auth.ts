@@ -1,9 +1,10 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import bcrypt from "bcryptjs";
 import type { AuthUser } from "./types";
 
-const COOKIE_NAME = "sockettype_session";
+export const COOKIE_NAME = "sockettype_session";
 const SESSION_DAYS = 14;
 
 function getSecret() {
@@ -50,11 +51,9 @@ export async function clearSessionCookie() {
   jar.delete(COOKIE_NAME);
 }
 
-export async function getSessionUser(): Promise<AuthUser | null> {
-  const jar = await cookies();
-  const token = jar.get(COOKIE_NAME)?.value;
-  if (!token) return null;
-
+export async function verifySessionToken(
+  token: string,
+): Promise<AuthUser | null> {
   try {
     const { payload } = await jwtVerify(token, getSecret());
     if (
@@ -72,4 +71,25 @@ export async function getSessionUser(): Promise<AuthUser | null> {
   } catch {
     return null;
   }
+}
+
+async function readBearerToken(): Promise<string | null> {
+  const h = await headers();
+  const auth = h.get("authorization");
+  if (!auth) return null;
+  const [scheme, token] = auth.split(" ");
+  if (scheme?.toLowerCase() !== "bearer" || !token) return null;
+  return token.trim();
+}
+
+export async function getSessionUser(): Promise<AuthUser | null> {
+  const bearer = await readBearerToken();
+  if (bearer) {
+    return verifySessionToken(bearer);
+  }
+
+  const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  return verifySessionToken(token);
 }

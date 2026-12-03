@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const token = await createSessionToken(authUser);
     await setSessionCookie(token);
 
-    return NextResponse.json({ user: authUser });
+    return NextResponse.json({ user: authUser, token });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Geçersiz giriş bilgileri" }, { status: 400 });
