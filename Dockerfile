@@ -5,11 +5,14 @@ RUN apt-get update -y \
   && rm -rf /var/lib/apt/lists/*
 
 FROM base AS deps
+# Coolify may inject NODE_ENV=production; keep devDependencies for Next/Tailwind build.
+ENV NODE_ENV=
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci
+RUN npm ci --include=dev
 
 FROM base AS builder
+ENV NODE_ENV=
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
