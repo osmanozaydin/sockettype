@@ -7,23 +7,13 @@
     "icon": "./assets/icon.png",
     "scheme": "sockettype",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0F8F6C"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sockettype.app",
-      "buildNumber": "1",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Yakındaki şarj istasyonlarını ve sürüş navigasyonunu göstermek için konumunuz kullanılır.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Sürüş sırasında rota takibi için konumunuz kullanılır.",
         "ITSAppUsesNonExemptEncryption": false
-      },
-      "config": {
-        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -37,8 +27,7 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
-      ],
-      "predictiveBackGestureEnabled": false
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,7 +35,15 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0F8F6C"
+        }
+      ],
       [
         "expo-location",
         {
@@ -59,10 +56,10 @@
     },
     "extra": {
       "apiBaseUrl": "https://sockettype.com",
-      "router": {},
       "eas": {
-        "projectId": "REPLACE_AFTER_EAS_INIT"
+        "projectId": "acf22c5e-5f09-41db-beff-d60514140a4f"
       }
-    }
+    },
+    "owner": "osmanozaydin"
   }
 }

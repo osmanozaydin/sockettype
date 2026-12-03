@@ -19,6 +19,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "credentialsSource": "local",
       "ios": {
         "resourceClass": "m-medium"
       }
@@ -27,7 +28,11 @@
   "submit": {
     "production": {
       "ios": {
-        "ascAppId": "REPLACE_AFTER_APP_STORE_CONNECT"
+        "ascAppId": "6842552183",
+        "appleTeamId": "L3FM244P36",
+        "ascApiKeyPath": "./eas-credentials/AuthKey_73JATPAWA9.p8",
+        "ascApiKeyIssuerId": "ffd1509f-29ef-45c3-8ba0-52f6aa00e04e",
+        "ascApiKeyId": "73JATPAWA9"
       }
     }
   }
