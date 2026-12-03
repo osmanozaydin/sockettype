@@ -1,17 +1,21 @@
+import { execFile } from "child_process";
 import { promises as fs } from "fs";
 import path from "path";
+import { promisify } from "util";
 import type { StationDetail, StationSummary } from "./types";
 
-const EPDK_BASE = "https://sarjtr.epdk.gov.tr/sarjet/api";
+const execFileAsync = promisify(execFile);
+
+/** Orijinal mobil istemci isteği — domain/header değiştirilmez. */
+const EPDK_BASE = "https://sarjtr.epdk.gov.tr:443/sarjet/api";
 const CACHE_FILE = path.join(process.cwd(), "data", "stations-cache.json");
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
-const EPDK_HEADERS = {
-  "User-Agent": "Dart/3.1 (dart:io)",
-  Accept: "application/json",
-  "Accept-Encoding": "gzip",
-  Host: "sarjtr.epdk.gov.tr",
-};
+const EPDK_CURL_HEADERS = [
+  "User-Agent: Dart/3.1 (dart:io)",
+  "Accept-Encoding: gzip",
+  "Host: sarjtr.epdk.gov.tr",
+] as const;
 
 type CacheState = {
   fetchedAt: number;
@@ -19,6 +23,34 @@ type CacheState = {
 };
 
 let memoryCache: CacheState | null = null;
+
+async function epdkCurl(url: string): Promise<string> {
+  const args = [
+    "-sS",
+    "--location",
+    "--compressed",
+    "--max-time",
+    "60",
+    url,
+  ];
+  for (const header of EPDK_CURL_HEADERS) {
+    args.push("-H", header);
+  }
+
+  try {
+    const { stdout } = await execFileAsync("curl", args, {
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+    });
+    return stdout;
+  } catch (error) {
+    const err = error as Error & { stderr?: string; code?: number };
+    throw new Error(
+      `EPDK curl hatası: ${err.message}${err.stderr ? ` (${err.stderr.trim()})` : ""}`,
+    );
+  }
+}
 
 async function readDiskCache(): Promise<StationSummary[] | null> {
   try {
@@ -37,16 +69,12 @@ async function writeDiskCache(stations: StationSummary[]) {
 }
 
 async function fetchStationsFromEpdk(): Promise<StationSummary[]> {
-  const res = await fetch(`${EPDK_BASE}/stations`, {
-    headers: EPDK_HEADERS,
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error(`EPDK stations hatası: ${res.status}`);
+  const raw = await epdkCurl(`${EPDK_BASE}/stations`);
+  const parsed = JSON.parse(raw) as StationSummary[];
+  if (!Array.isArray(parsed)) {
+    throw new Error("EPDK stations yanıtı beklenen formatta değil");
   }
-
-  return (await res.json()) as StationSummary[];
+  return parsed;
 }
 
 export async function getStations(force = false): Promise<{
@@ -86,16 +114,8 @@ function formatDetailTimestamp(date = new Date()) {
 
 export async function getStationDetail(id: number): Promise<StationDetail> {
   const stamp = encodeURIComponent(formatDetailTimestamp());
-  const res = await fetch(`${EPDK_BASE}/stations/id/${id}/${stamp}`, {
-    headers: EPDK_HEADERS,
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error(`EPDK station detail hatası: ${res.status}`);
-  }
-
-  return (await res.json()) as StationDetail;
+  const raw = await epdkCurl(`${EPDK_BASE}/stations/id/${id}/${stamp}`);
+  return JSON.parse(raw) as StationDetail;
 }
 
 export function filterStations(
