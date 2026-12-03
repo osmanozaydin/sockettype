@@ -39,10 +39,11 @@ export async function syncChargingBrands() {
   const stations = await loadStationsForBrands();
   const names = uniqueBrandNames(stations);
 
-  if (names.length > 0) {
-    await prisma.chargingBrand.createMany({
-      data: names.map((name) => ({ name })),
-      skipDuplicates: true,
+  for (const name of names) {
+    await prisma.chargingBrand.upsert({
+      where: { name },
+      create: { name },
+      update: {},
     });
   }
 
