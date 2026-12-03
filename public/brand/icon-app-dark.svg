@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SocketType">
+  <title>SocketType App Icon Dark</title>
+  <rect width="1024" height="1024" rx="224" fill="#12201A"/>
+  <text
+    x="512"
+    y="590"
+    text-anchor="middle"
+    font-family="Syne, Manrope, Arial Black, Arial, sans-serif"
+    font-size="420"
+    font-weight="800"
+    letter-spacing="-18"
+    fill="#FFFFFF"
+  >ST</text>
+  <rect x="392" y="720" width="240" height="18" rx="9" fill="#0F8F6C"/>
+</svg>

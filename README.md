@@ -1,21 +1,14 @@
-# SarjMap (Web)
+# SocketType (Web)
 
-Türkiye’deki EPDK şarj istasyonlarını Leaflet haritasında gösteren web uygulaması.
+Türkiye elektrikli araç şarj istasyonları haritası, rota planlama ve sürüş modu.
 
-## Özellikler
+## Marka
 
-- EPDK istasyon listesi + detay API proxy
-- Leaflet harita ve marker clustering
-- Marka / müsaitlik / yeşil enerji filtreleri
-- Kullanıcı kayıt / giriş (SQLite + JWT cookie)
-- Favori istasyonlar
+Brand kit: [`brand/README.md`](./brand/README.md) ve [`public/brand/`](./public/brand/)
 
-## Kurulum
+## Geliştirme
 
 ```bash
 npm install
-npm run db:push
 npm run dev
 ```
-
-Uygulama: [http://localhost:3000](http://localhost:3000)

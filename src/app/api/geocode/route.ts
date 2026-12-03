@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const res = await fetch(url.toString(), {
       headers: {
-        "User-Agent": "SarjMap/1.0 (route planner)",
+        "User-Agent": "SocketType/1.0 (route planner)",
         Accept: "application/json",
       },
       cache: "no-store",

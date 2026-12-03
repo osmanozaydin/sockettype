@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import type { AuthUser } from "./types";
 
-const COOKIE_NAME = "sarjmap_session";
+const COOKIE_NAME = "sockettype_session";
 const SESSION_DAYS = 14;
 
 function getSecret() {

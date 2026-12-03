@@ -56,7 +56,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent)] uppercase">
-              SarjMap
+              SocketType
             </p>
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
               {mode === "login" ? "Giriş yap" : "Hesap oluştur"}

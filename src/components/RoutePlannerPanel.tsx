@@ -17,11 +17,13 @@ type Props = {
   vehicles: UserVehicle[];
   plan: RoutePlan | null;
   driving: boolean;
+  sheetCollapsed?: boolean;
   navFrame: NavFrame | null;
   gpsError?: string | null;
   presetDestination?: RoutePreset | null;
   onRequireAuth: () => void;
   onOpenVehicles: () => void;
+  onToggleSheetCollapsed?: () => void;
   onPlanReady: (plan: RoutePlan) => void;
   onClearPlan: () => void;
   onStartDriving: () => void;
@@ -38,11 +40,13 @@ export function RoutePlannerPanel({
   vehicles,
   plan,
   driving,
+  sheetCollapsed = false,
   navFrame,
   gpsError = null,
   presetDestination = null,
   onRequireAuth,
   onOpenVehicles,
+  onToggleSheetCollapsed,
   onPlanReady,
   onClearPlan,
   onStartDriving,
@@ -236,8 +240,65 @@ export function RoutePlannerPanel({
 
   if (!open) return null;
 
+  const collapsedMobile = driving && sheetCollapsed;
+  const remainingLabel = navFrame
+    ? `${navFrame.remainingKm.toFixed(1)} km`
+    : "GPS…";
+  const etaLabel = (() => {
+    const eta = navFrame
+      ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
+      : null;
+    return eta != null ? formatDuration(eta) : "—";
+  })();
+
   return (
-    <aside className="animate-panel mobile-sheet pointer-events-auto absolute inset-x-2 bottom-2 z-[950] max-h-[min(62vh,34rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:left-4 md:bottom-4 md:w-[400px] md:max-h-[calc(100%-10rem)]">
+    <>
+      {collapsedMobile && (
+        <aside className="pointer-events-auto absolute inset-x-2 bottom-2 z-[950] sm:inset-x-3 sm:bottom-3 md:hidden">
+          <button
+            type="button"
+            onClick={onToggleSheetCollapsed}
+            className="mobile-sheet flex w-full flex-col items-stretch rounded-2xl border border-[var(--line)] bg-[rgba(18,32,26,0.94)] px-4 pt-2 pb-3 text-left text-white shadow-[var(--map-shadow)] backdrop-blur"
+          >
+            <span className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/35" />
+            <span className="flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">
+                  Sürüş
+                </span>
+                <span className="block truncate font-[family-name:var(--font-display)] text-lg font-bold">
+                  {remainingLabel}
+                  <span className="ml-2 text-sm font-semibold text-white/70">
+                    ETA {etaLabel}
+                  </span>
+                </span>
+              </span>
+              <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-semibold">
+                Aç
+              </span>
+            </span>
+          </button>
+        </aside>
+      )}
+
+      <aside
+        className={`animate-panel mobile-sheet pointer-events-auto absolute inset-x-2 bottom-2 z-[950] max-h-[min(62vh,34rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:left-4 md:bottom-4 md:w-[400px] md:max-h-[calc(100%-10rem)] ${
+          collapsedMobile ? "max-md:hidden" : ""
+        }`}
+      >
+      {driving && (
+        <button
+          type="button"
+          onClick={onToggleSheetCollapsed}
+          className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
+          aria-label="Sürüş panelini küçült"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
+          <span className="text-[11px] font-semibold text-[var(--muted)]">
+            Haritayı görmek için dokun veya haritaya tıkla
+          </span>
+        </button>
+      )}
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent)] uppercase">
@@ -674,6 +735,7 @@ export function RoutePlannerPanel({
           </button>
         </div>
       )}
-    </aside>
+      </aside>
+    </>
   );
 }

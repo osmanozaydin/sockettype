@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthModal } from "@/components/AuthModal";
+import { BrandMark } from "@/components/BrandMark";
 import {
   RoutePlannerPanel,
   type RoutePreset,
@@ -60,6 +61,7 @@ export function MapApp() {
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
   const [routePreset, setRoutePreset] = useState<RoutePreset | null>(null);
   const [driving, setDriving] = useState(false);
+  const [driveSheetCollapsed, setDriveSheetCollapsed] = useState(false);
   const [navFrame, setNavFrame] = useState<NavFrame | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
@@ -235,6 +237,7 @@ export function MapApp() {
     setVehicles([]);
     setRoutePlan(null);
     setDriving(false);
+    setDriveSheetCollapsed(false);
     setRouteOpen(false);
   }
 
@@ -254,15 +257,15 @@ export function MapApp() {
 
   return (
     <div className="app-shell relative flex flex-col">
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-[1000] top-safe px-3 pb-2 md:p-4">
+      <header
+        className={`pointer-events-none absolute inset-x-0 top-0 z-[1000] top-safe px-3 pb-2 md:p-4 ${
+          driving ? "max-md:hidden" : ""
+        }`}
+      >
         {/* MOBİL HEADER */}
         <div className="pointer-events-auto mx-auto max-w-[1400px] rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] shadow-[var(--map-shadow)] backdrop-blur md:hidden">
           <div className="flex items-center gap-2 p-2.5">
-            <div className="min-w-0 flex-1">
-              <p className="font-[family-name:var(--font-display)] text-lg font-bold leading-none tracking-tight">
-                Sarj<span className="text-[var(--accent)]">Map</span>
-              </p>
-            </div>
+            <BrandMark size="sm" className="flex-1" />
             <button
               type="button"
               onClick={() => {
@@ -400,14 +403,7 @@ export function MapApp() {
         {/* MASAÜSTÜ HEADER */}
         <div className="pointer-events-auto mx-auto hidden w-full max-w-[1400px] rounded-3xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] p-3 shadow-[var(--map-shadow)] backdrop-blur lg:p-4 md:block">
           <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <div className="shrink-0">
-              <p className="font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-[var(--ink)] lg:text-2xl">
-                Sarj<span className="text-[var(--accent)]">Map</span>
-              </p>
-              <p className="hidden text-xs text-[var(--muted)] xl:block">
-                Türkiye şarj istasyonları
-              </p>
-            </div>
+            <BrandMark size="md" showTagline className="shrink-0" />
 
             <input
               value={q}
@@ -523,6 +519,11 @@ export function MapApp() {
             onSelectStop={selectStationById}
             onNavFrame={setNavFrame}
             onGpsError={setGpsError}
+            onMapClick={() => {
+              if (!driving) return;
+              if (window.matchMedia("(min-width: 768px)").matches) return;
+              setDriveSheetCollapsed((v) => !v);
+            }}
           />
         </div>
 
@@ -538,6 +539,7 @@ export function MapApp() {
           vehicles={vehicles}
           plan={routePlan}
           driving={driving}
+          sheetCollapsed={driveSheetCollapsed}
           navFrame={navFrame}
           gpsError={gpsError}
           presetDestination={routePreset}
@@ -545,6 +547,7 @@ export function MapApp() {
           onFocusStop={selectStationById}
           onRequireAuth={() => setAuthOpen(true)}
           onOpenVehicles={() => setVehiclesOpen(true)}
+          onToggleSheetCollapsed={() => setDriveSheetCollapsed((v) => !v)}
           onPlanReady={(plan) => {
             setRoutePlan(plan);
             setFocusedStopId(null);
@@ -552,18 +555,21 @@ export function MapApp() {
           onClearPlan={() => {
             setRoutePlan(null);
             setDriving(false);
+            setDriveSheetCollapsed(false);
             setNavFrame(null);
             setGpsError(null);
             setFocusedStopId(null);
           }}
           onStartDriving={() => {
             setDriving(true);
+            setDriveSheetCollapsed(false);
             setSelected(null);
             setFocusedStopId(null);
             setGpsError(null);
           }}
           onStopDriving={() => {
             setDriving(false);
+            setDriveSheetCollapsed(false);
             setNavFrame(null);
             setGpsError(null);
           }}

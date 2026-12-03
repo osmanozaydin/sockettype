@@ -15,9 +15,14 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "SarjMap — Türkiye Şarj İstasyonları",
+  title: "SocketType — Türkiye Şarj İstasyonları",
   description:
     "Türkiye’deki elektrikli araç şarj istasyonlarını harita üzerinde keşfedin.",
+  applicationName: "SocketType",
+  icons: {
+    icon: "/brand/icon-app.svg",
+    apple: "/brand/icon-app.svg",
+  },
 };
 
 export const viewport = {

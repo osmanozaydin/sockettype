@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 96" role="img" aria-label="SocketType">
+  <title>SocketType</title>
+  <text
+    x="0"
+    y="68"
+    font-family="Syne, Manrope, Arial Black, Arial, sans-serif"
+    font-size="64"
+    font-weight="800"
+    letter-spacing="-1.5"
+  >
+    <tspan fill="#FFFFFF">Socket</tspan><tspan fill="#7BE0C0">Type</tspan>
+  </text>
+</svg>

@@ -5,6 +5,7 @@ import {
   MapContainer,
   TileLayer,
   useMap,
+  useMapEvents,
   ZoomControl,
 } from "react-leaflet";
 import L from "@/lib/leaflet";
@@ -33,7 +34,24 @@ type Props = {
   onSelectStop?: (stationId: number) => void;
   onNavFrame?: (frame: NavFrame | null) => void;
   onGpsError?: (message: string | null) => void;
+  onMapClick?: () => void;
 };
+
+function MapBackgroundClick({
+  enabled,
+  onClick,
+}: {
+  enabled: boolean;
+  onClick?: () => void;
+}) {
+  useMapEvents({
+    click: () => {
+      if (!enabled || !onClick) return;
+      onClick();
+    },
+  });
+  return null;
+}
 
 function createPinIcon(station: StationSummary, selected: boolean) {
   const classes = [
@@ -434,6 +452,7 @@ export default function StationMap({
   onSelectStop,
   onNavFrame,
   onGpsError,
+  onMapClick,
 }: Props) {
   const selected = stations.find((s) => s.id === selectedId) ?? null;
   const highlightIds = useMemo(
@@ -460,6 +479,7 @@ export default function StationMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {!driving && <ZoomControl position="bottomleft" />}
+      <MapBackgroundClick enabled={driving} onClick={onMapClick} />
       <ClusterLayer
         stations={stations}
         selectedId={selectedId}
