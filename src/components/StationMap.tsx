@@ -34,6 +34,7 @@ type Props = {
   onSelectStop?: (stationId: number) => void;
   onNavFrame?: (frame: NavFrame | null) => void;
   onGpsError?: (message: string | null) => void;
+  mapTapEnabled?: boolean;
   onMapClick?: () => void;
 };
 
@@ -452,6 +453,7 @@ export default function StationMap({
   onSelectStop,
   onNavFrame,
   onGpsError,
+  mapTapEnabled = false,
   onMapClick,
 }: Props) {
   const selected = stations.find((s) => s.id === selectedId) ?? null;
@@ -479,7 +481,7 @@ export default function StationMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {!driving && <ZoomControl position="bottomleft" />}
-      <MapBackgroundClick enabled={driving} onClick={onMapClick} />
+      <MapBackgroundClick enabled={mapTapEnabled} onClick={onMapClick} />
       <ClusterLayer
         stations={stations}
         selectedId={selectedId}

@@ -61,7 +61,7 @@ export function MapApp() {
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
   const [routePreset, setRoutePreset] = useState<RoutePreset | null>(null);
   const [driving, setDriving] = useState(false);
-  const [driveSheetCollapsed, setDriveSheetCollapsed] = useState(false);
+  const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [navFrame, setNavFrame] = useState<NavFrame | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
@@ -176,6 +176,7 @@ export function MapApp() {
 
   const selectStation = useCallback((station: StationSummary) => {
     setSelected(station);
+    setSheetCollapsed(false);
     setFiltersOpen(false);
     setAccountOpen(false);
   }, []);
@@ -220,6 +221,7 @@ export function MapApp() {
         },
       });
       setRouteOpen(true);
+      setSheetCollapsed(false);
       setSelected(null);
       setFiltersOpen(false);
       setAccountOpen(false);
@@ -237,7 +239,7 @@ export function MapApp() {
     setVehicles([]);
     setRoutePlan(null);
     setDriving(false);
-    setDriveSheetCollapsed(false);
+    setSheetCollapsed(false);
     setRouteOpen(false);
   }
 
@@ -273,7 +275,11 @@ export function MapApp() {
                   setAuthOpen(true);
                   return;
                 }
-                setRouteOpen((v) => !v);
+                setRouteOpen((v) => {
+                  const next = !v;
+                  if (next) setSheetCollapsed(false);
+                  return next;
+                });
                 setSelected(null);
                 setFiltersOpen(false);
                 setAccountOpen(false);
@@ -426,7 +432,11 @@ export function MapApp() {
                     setAuthOpen(true);
                     return;
                   }
-                  setRouteOpen((v) => !v);
+                  setRouteOpen((v) => {
+                    const next = !v;
+                    if (next) setSheetCollapsed(false);
+                    return next;
+                  });
                   setSelected(null);
                 }}
                 className={`rounded-2xl px-2.5 py-2 text-sm font-semibold lg:px-3 ${
@@ -519,10 +529,11 @@ export function MapApp() {
             onSelectStop={selectStationById}
             onNavFrame={setNavFrame}
             onGpsError={setGpsError}
+            mapTapEnabled={routeOpen || Boolean(selected)}
             onMapClick={() => {
-              if (!driving) return;
+              if (!(routeOpen || selected)) return;
               if (window.matchMedia("(min-width: 768px)").matches) return;
-              setDriveSheetCollapsed((v) => !v);
+              setSheetCollapsed((v) => !v);
             }}
           />
         </div>
@@ -539,7 +550,8 @@ export function MapApp() {
           vehicles={vehicles}
           plan={routePlan}
           driving={driving}
-          sheetCollapsed={driveSheetCollapsed}
+          sheetCollapsed={sheetCollapsed}
+          showCollapsedPeek={!selected}
           navFrame={navFrame}
           gpsError={gpsError}
           presetDestination={routePreset}
@@ -547,7 +559,7 @@ export function MapApp() {
           onFocusStop={selectStationById}
           onRequireAuth={() => setAuthOpen(true)}
           onOpenVehicles={() => setVehiclesOpen(true)}
-          onToggleSheetCollapsed={() => setDriveSheetCollapsed((v) => !v)}
+          onToggleSheetCollapsed={() => setSheetCollapsed((v) => !v)}
           onPlanReady={(plan) => {
             setRoutePlan(plan);
             setFocusedStopId(null);
@@ -555,21 +567,21 @@ export function MapApp() {
           onClearPlan={() => {
             setRoutePlan(null);
             setDriving(false);
-            setDriveSheetCollapsed(false);
+            setSheetCollapsed(false);
             setNavFrame(null);
             setGpsError(null);
             setFocusedStopId(null);
           }}
           onStartDriving={() => {
             setDriving(true);
-            setDriveSheetCollapsed(false);
+            setSheetCollapsed(false);
             setSelected(null);
             setFocusedStopId(null);
             setGpsError(null);
           }}
           onStopDriving={() => {
             setDriving(false);
-            setDriveSheetCollapsed(false);
+            setSheetCollapsed(false);
             setNavFrame(null);
             setGpsError(null);
           }}
@@ -581,7 +593,12 @@ export function MapApp() {
           loading={detailLoading}
           user={user}
           isFavorite={selected ? favorites.includes(selected.id) : false}
-          onClose={() => setSelected(null)}
+          sheetCollapsed={sheetCollapsed}
+          onClose={() => {
+            setSelected(null);
+            setSheetCollapsed(false);
+          }}
+          onToggleSheetCollapsed={() => setSheetCollapsed((v) => !v)}
           onToggleFavorite={() => void toggleFavorite()}
           onRequireAuth={() => setAuthOpen(true)}
           onGo={goToStation}

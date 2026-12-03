@@ -10,7 +10,9 @@ type Props = {
   loading: boolean;
   user: AuthUser | null;
   isFavorite: boolean;
+  sheetCollapsed?: boolean;
   onClose: () => void;
+  onToggleSheetCollapsed?: () => void;
   onToggleFavorite: () => void;
   onRequireAuth: () => void;
   onGo?: (station: StationSummary, detail: StationDetail | null) => void;
@@ -34,7 +36,9 @@ export function StationDetailPanel({
   loading,
   user,
   isFavorite,
+  sheetCollapsed = false,
   onClose,
+  onToggleSheetCollapsed,
   onToggleFavorite,
   onRequireAuth,
   onGo,
@@ -46,6 +50,7 @@ export function StationDetailPanel({
   const lat = detail?.lat ?? station.lat;
   const lng = detail?.lng ?? station.lng;
   const title = detail?.title ?? station.title;
+  const collapsedMobile = sheetCollapsed;
 
   async function shareTesla() {
     setShareHint(null);
@@ -62,7 +67,48 @@ export function StationDetailPanel({
   }
 
   return (
-    <aside className="animate-panel mobile-sheet absolute inset-x-2 bottom-2 z-[960] max-h-[min(58vh,32rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:right-4 md:bottom-4 md:w-[380px] md:max-h-[calc(100%-10rem)]">
+    <>
+      {collapsedMobile && (
+        <aside className="pointer-events-auto absolute inset-x-2 bottom-2 z-[960] sm:inset-x-3 sm:bottom-3 md:hidden">
+          <button
+            type="button"
+            onClick={onToggleSheetCollapsed}
+            className="mobile-sheet flex w-full flex-col items-stretch rounded-2xl border border-[var(--line)] bg-[rgba(18,32,26,0.94)] px-4 pt-2 pb-3 text-left text-white shadow-[var(--map-shadow)] backdrop-blur"
+          >
+            <span className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/35" />
+            <span className="flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">
+                  {station.brand}
+                </span>
+                <span className="block truncate font-[family-name:var(--font-display)] text-lg font-bold">
+                  {title}
+                </span>
+              </span>
+              <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-semibold">
+                Aç
+              </span>
+            </span>
+          </button>
+        </aside>
+      )}
+
+      <aside
+        className={`animate-panel mobile-sheet pointer-events-auto absolute inset-x-2 bottom-2 z-[960] max-h-[min(58vh,32rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:right-4 md:bottom-4 md:w-[380px] md:max-h-[calc(100%-10rem)] ${
+          collapsedMobile ? "max-md:hidden" : ""
+        }`}
+      >
+      <button
+        type="button"
+        onClick={onToggleSheetCollapsed}
+        className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
+        aria-label="Paneli küçült"
+      >
+        <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
+        <span className="text-[11px] font-semibold text-[var(--muted)]">
+          Haritayı görmek için dokun veya haritaya tıkla
+        </span>
+      </button>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent)] uppercase">
@@ -262,6 +308,7 @@ export function StationDetailPanel({
           )}
         </div>
       )}
-    </aside>
+      </aside>
+    </>
   );
 }

@@ -18,6 +18,7 @@ type Props = {
   plan: RoutePlan | null;
   driving: boolean;
   sheetCollapsed?: boolean;
+  showCollapsedPeek?: boolean;
   navFrame: NavFrame | null;
   gpsError?: string | null;
   presetDestination?: RoutePreset | null;
@@ -41,6 +42,7 @@ export function RoutePlannerPanel({
   plan,
   driving,
   sheetCollapsed = false,
+  showCollapsedPeek = true,
   navFrame,
   gpsError = null,
   presetDestination = null,
@@ -240,20 +242,29 @@ export function RoutePlannerPanel({
 
   if (!open) return null;
 
-  const collapsedMobile = driving && sheetCollapsed;
-  const remainingLabel = navFrame
-    ? `${navFrame.remainingKm.toFixed(1)} km`
-    : "GPS…";
-  const etaLabel = (() => {
-    const eta = navFrame
-      ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
-      : null;
-    return eta != null ? formatDuration(eta) : "—";
-  })();
+  const collapsedMobile = sheetCollapsed;
+  const peekEyebrow = driving ? "Sürüş" : "Rota";
+  const peekTitle = driving
+    ? navFrame
+      ? `${navFrame.remainingKm.toFixed(1)} km`
+      : "GPS…"
+    : plan
+      ? `${plan.totalDistanceKm} km · ${formatDuration(plan.durationSec)}`
+      : "Nereye?";
+  const peekMeta = driving
+    ? (() => {
+        const eta = navFrame
+          ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
+          : null;
+        return eta != null ? `ETA ${formatDuration(eta)}` : "ETA —";
+      })()
+    : plan
+      ? `${plan.stops.length} durak`
+      : "Planla";
 
   return (
     <>
-      {collapsedMobile && (
+      {collapsedMobile && showCollapsedPeek && (
         <aside className="pointer-events-auto absolute inset-x-2 bottom-2 z-[950] sm:inset-x-3 sm:bottom-3 md:hidden">
           <button
             type="button"
@@ -264,12 +275,12 @@ export function RoutePlannerPanel({
             <span className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">
-                  Sürüş
+                  {peekEyebrow}
                 </span>
                 <span className="block truncate font-[family-name:var(--font-display)] text-lg font-bold">
-                  {remainingLabel}
+                  {peekTitle}
                   <span className="ml-2 text-sm font-semibold text-white/70">
-                    ETA {etaLabel}
+                    {peekMeta}
                   </span>
                 </span>
               </span>
@@ -286,19 +297,17 @@ export function RoutePlannerPanel({
           collapsedMobile ? "max-md:hidden" : ""
         }`}
       >
-      {driving && (
-        <button
-          type="button"
-          onClick={onToggleSheetCollapsed}
-          className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
-          aria-label="Sürüş panelini küçült"
-        >
-          <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
-          <span className="text-[11px] font-semibold text-[var(--muted)]">
-            Haritayı görmek için dokun veya haritaya tıkla
-          </span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onToggleSheetCollapsed}
+        className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
+        aria-label="Paneli küçült"
+      >
+        <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
+        <span className="text-[11px] font-semibold text-[var(--muted)]">
+          Haritayı görmek için dokun veya haritaya tıkla
+        </span>
+      </button>
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent)] uppercase">
