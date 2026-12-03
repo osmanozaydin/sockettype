@@ -1,0 +1,117 @@
+export type StationSocketSummary = {
+  id: number;
+};
+
+export type StationSummary = {
+  id: number;
+  lat: number;
+  lng: number;
+  green: "EVET" | "HAYIR" | string;
+  brand: string;
+  title: string;
+  sockets: StationSocketSummary[];
+  available: boolean;
+};
+
+export type SocketAvailability = {
+  id: number;
+  active: number;
+  status: string;
+  startTime: string;
+  endTime: string;
+  reservationid: number;
+};
+
+export type StationSocket = {
+  id: number;
+  type: string;
+  subType: string;
+  socketNumber: string;
+  price: number;
+  power: number;
+  prices: unknown[];
+  availability: SocketAvailability[];
+};
+
+export type PaymentType = {
+  name: string;
+};
+
+export type StationDetail = {
+  id: number;
+  title: string;
+  address: string;
+  lat: number;
+  lng: number;
+  phone: string | null;
+  reportUrl: string | null;
+  reservationUrl: string | null;
+  operatorid: string;
+  operatortitle: string;
+  licenceActive: boolean;
+  licenceStatus: number;
+  stationActive: boolean;
+  serviceType: string;
+  green: string;
+  brand: string;
+  cityid: string;
+  districtid: string;
+  smart: string;
+  sockets: StationSocket[];
+  paymentTypes: PaymentType[];
+};
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+};
+
+export type UserVehicle = {
+  id: string;
+  userId: string;
+  brand: string;
+  model: string;
+  variant: string | null;
+  wltpKm: number;
+  plate: string | null;
+  nickname: string | null;
+  catalogId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GeoPlace = {
+  label: string;
+  lat: number;
+  lng: number;
+};
+
+export type RoutePlanStop = {
+  order: number;
+  stationId: number;
+  title: string;
+  brand: string;
+  lat: number;
+  lng: number;
+  alongRouteKm: number;
+  arriveSoc: number;
+  departSoc: number;
+  available: boolean;
+};
+
+export type RoutePlan = {
+  ok: boolean;
+  error?: string;
+  effectiveWltpKm: number;
+  totalDistanceKm: number;
+  durationSec: number;
+  stops: RoutePlanStop[];
+  estimatedArrivalSoc: number;
+  coords: [number, number][];
+  origin: GeoPlace;
+  destination: GeoPlace;
+  startSoc: number;
+  endSoc: number;
+  chargeTargetSoc: number;
+};

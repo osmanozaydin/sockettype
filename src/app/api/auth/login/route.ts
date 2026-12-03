@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  createSessionToken,
+  setSessionCookie,
+  verifyPassword,
+} from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const schema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = schema.parse(await request.json());
+    const email = body.email.toLowerCase();
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
+      return NextResponse.json(
+        { error: "E-posta veya şifre hatalı" },
+        { status: 401 },
+      );
+    }
+
+    const authUser = { id: user.id, email: user.email, name: user.name };
+    const token = await createSessionToken(authUser);
+    await setSessionCookie(token);
+
+    return NextResponse.json({ user: authUser });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: "Geçersiz giriş bilgileri" }, { status: 400 });
+    }
+    console.error(error);
+    return NextResponse.json({ error: "Giriş başarısız" }, { status: 500 });
+  }
+}

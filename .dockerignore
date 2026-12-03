@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.agents
+.claude
+.windsurf
+*.md
+.env*
+d1.json
+d1raw.json
+list1.json
+prisma/dev.db
+prisma/dev.db-journal
+data
+coverage
+.DS_Store
