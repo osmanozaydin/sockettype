@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
 import {
   ensureDefaultTopics,
@@ -26,25 +27,30 @@ export async function GET(request: NextRequest) {
     50,
   );
 
-  let where: Record<string, unknown> = {};
+  const notBanned = { user: { bannedAt: null } };
+  let where: Record<string, unknown> = { ...notBanned };
 
   if (hashtag) {
     where = {
+      ...notBanned,
       hashtags: {
         some: { hashtag: { tag: hashtag.toLocaleLowerCase("tr-TR") } },
       },
     };
   } else if (topic) {
-    where = { topics: { some: { topic: { slug: topic } } } };
+    where = {
+      ...notBanned,
+      topics: { some: { topic: { slug: topic } } },
+    };
   } else if (userId) {
-    where = { userId };
+    where = { ...notBanned, userId };
   } else if (mode === "following" && session) {
     const follows = await prisma.follow.findMany({
       where: { followerId: session.id },
       select: { followingId: true },
     });
     const ids = follows.map((f) => f.followingId);
-    where = { userId: { in: [...ids, session.id] } };
+    where = { ...notBanned, userId: { in: [...ids, session.id] } };
   }
 
   const posts = await prisma.post.findMany({
@@ -75,8 +81,25 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const ban = await assertUserNotBanned(session.id);
+    if (!ban.ok) {
+      return NextResponse.json({ error: ban.error }, { status: 403 });
+    }
+
     await ensureDefaultTopics();
     const body = createSchema.parse(await request.json());
+    const moderation = await moderateSocialContent({
+      text: body.text,
+      kind: "post",
+      userId: session.id,
+    });
+    if (!moderation.allowed) {
+      return NextResponse.json(
+        { error: moderation.reason ?? "İçerik reddedildi", moderated: true },
+        { status: 422 },
+      );
+    }
+
     const post = await prisma.post.create({
       data: {
         userId: session.id,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { assertUserNotBanned } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
 
 const schema = z.object({
@@ -14,6 +15,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const ban = await assertUserNotBanned(session.id);
+    if (!ban.ok) {
+      return NextResponse.json({ error: ban.error }, { status: 403 });
+    }
+
     const body = schema.parse(await request.json());
     if (body.userId === session.id) {
       return NextResponse.json(

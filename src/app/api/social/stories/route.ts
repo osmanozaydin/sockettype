@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
 import { publicUserSelect, STORY_TTL_MS } from "@/lib/social";
 
@@ -12,7 +13,7 @@ const schema = z.object({
 export async function GET() {
   const now = new Date();
   const stories = await prisma.story.findMany({
-    where: { expiresAt: { gt: now } },
+    where: { expiresAt: { gt: now }, user: { bannedAt: null } },
     orderBy: { createdAt: "desc" },
     include: { user: { select: publicUserSelect() } },
   });
@@ -67,7 +68,24 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const ban = await assertUserNotBanned(session.id);
+    if (!ban.ok) {
+      return NextResponse.json({ error: ban.error }, { status: 403 });
+    }
+
     const body = schema.parse(await request.json());
+    const moderation = await moderateSocialContent({
+      text: body.text || "",
+      kind: "story",
+      userId: session.id,
+    });
+    if (!moderation.allowed) {
+      return NextResponse.json(
+        { error: moderation.reason ?? "İçerik reddedildi", moderated: true },
+        { status: 422 },
+      );
+    }
+
     const story = await prisma.story.create({
       data: {
         userId: session.id,

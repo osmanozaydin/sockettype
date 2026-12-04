@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { assertUserNotBanned } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -9,6 +10,11 @@ export async function POST(_request: NextRequest, context: Ctx) {
   if (!session) {
     return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
   }
+  const ban = await assertUserNotBanned(session.id);
+  if (!ban.ok) {
+    return NextResponse.json({ error: ban.error }, { status: 403 });
+  }
+
   const { id: postId } = await context.params;
   const post = await prisma.post.findUnique({ where: { id: postId } });
   if (!post) {

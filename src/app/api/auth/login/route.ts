@@ -25,6 +25,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (user.bannedAt) {
+      return NextResponse.json(
+        {
+          error:
+            user.banReason?.trim() ||
+            "Hesabınız kısıtlandı. Destek ile iletişime geçin.",
+        },
+        { status: 403 },
+      );
+    }
+
     const authUser = {
       id: user.id,
       email: user.email,
