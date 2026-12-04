@@ -1,5 +1,6 @@
 import { distanceToPolylineMeters } from "@/lib/geo";
 import { evrenChat, type EvrenMessage, type EvrenTool } from "@/lib/evren";
+import { layaConfigured, layaScore, layaSystemOne, layaYes } from "@/lib/laya";
 import {
   planChargingRoute,
   type RoutePlanResult,
@@ -155,6 +156,49 @@ export async function smartPlanChargingRoute(
   input: SmartRouteInput,
 ): Promise<SmartRouteOutput> {
   const deterministic = runPlan(input, input.stations);
+
+  // Laya: hızlı karar — iyi deterministik planı DeepSeek ile gereksiz iyileştirme.
+  if (layaConfigured() && deterministic.ok) {
+    try {
+      const answers = await layaSystemOne({
+        state: [
+          `EV şarj rota planı: ${input.distanceKm.toFixed(1)} km,`,
+          `WLTP ${input.wltpKm} km, SoC %${input.startSoc}→%${input.endSoc},`,
+          `hedef şarj %${input.chargeTargetSoc}, marka modu ${input.brandMode}.`,
+          input.preferredBrands.length
+            ? `Favori markalar: ${input.preferredBrands.join(", ")}.`
+            : "Favori marka yok.",
+          `Deterministik plan başarılı, ${deterministic.stops.length} durak,`,
+          `tahmini varış SoC %${deterministic.estimatedArrivalSoc}.`,
+        ].join(" "),
+        questions: {
+          plan_confidence: {
+            type: "score",
+            instructions:
+              "Bu deterministik şarj planının yeterlilik skoru (0-1). Az durak, güvenli varış SoC ve tercih markalarına uyum yüksek skor verir.",
+          },
+          refine_with_llm: {
+            type: "noul",
+            instructions:
+              "Planı ek bir LLM ile iyileştirmek gerekir mi? Evet = iyileştir, Hayır = mevcut plan yeterli.",
+          },
+        },
+        timeoutMs: 6_000,
+      });
+
+      const confidence = layaScore(answers, "plan_confidence") ?? 0;
+      const shouldRefine = layaYes(answers, "refine_with_llm", 0.55);
+      if (!shouldRefine && confidence >= 0.55) {
+        return {
+          ...deterministic,
+          llmUsed: true,
+          llmNotes: `Laya onayladı (güven ${confidence.toFixed(2)}).`,
+        };
+      }
+    } catch (error) {
+      console.error("laya gate failed, continuing with DeepSeek", error);
+    }
+  }
 
   try {
     const corridor = corridorStations(input.stations, input.coords);
