@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import type { CatalogVariant, UserVehicle } from "@/src/api/types";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 type Props = {
   open: boolean;
@@ -142,11 +143,13 @@ export function VehiclesSheet({
     }
   }
 
+  const padBottom = glassTabClearance(insets, embedded ? 16 : 24);
+
   const body = (
       <View
         style={[
           styles.root,
-          embedded ? { paddingTop: 8 } : { paddingTop: insets.top + 8 },
+          embedded ? { paddingTop: 12 } : { paddingTop: insets.top + 8 },
         ]}
       >
         {!embedded ? (
@@ -173,8 +176,9 @@ export function VehiclesSheet({
         )}
 
         <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ paddingBottom: padBottom }}
           keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior="automatic"
         >
           <View style={styles.card}>
             <Text style={styles.label}>Marka</Text>

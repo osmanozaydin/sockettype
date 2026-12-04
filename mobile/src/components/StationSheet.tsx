@@ -13,6 +13,7 @@ import type { StationDetail, StationSummary } from "@/src/api/types";
 import { useKeyboardHeight } from "@/src/hooks/useKeyboardHeight";
 import { openDirections, shareStationOrRoute } from "@/src/lib/share";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 type Props = {
   station: StationSummary;
@@ -48,8 +49,10 @@ export function StationSheet({
   const title = detail?.title ?? station.title;
   const lat = detail?.lat ?? station.lat;
   const lng = detail?.lng ?? station.lng;
-  const bottomPad = Math.max(insets.bottom, 10) + (keyboardHeight > 0 ? 8 : 0);
-  const bottomOffset = keyboardHeight > 0 ? keyboardHeight - insets.bottom + 8 : 12;
+  const tabClear = glassTabClearance(insets, 12);
+  const bottomPad = 12 + (keyboardHeight > 0 ? 8 : 0);
+  const bottomOffset =
+    keyboardHeight > 0 ? Math.max(keyboardHeight - insets.bottom + 8, 12) : tabClear;
 
   if (collapsed) {
     return (
@@ -77,7 +80,11 @@ export function StationSheet({
     <View
       style={[
         styles.sheet,
-        { bottom: bottomOffset, paddingBottom: bottomPad, maxHeight: keyboardHeight > 0 ? "42%" : "58%" },
+        {
+          bottom: bottomOffset,
+          paddingBottom: bottomPad,
+          maxHeight: keyboardHeight > 0 ? "40%" : "56%",
+        },
       ]}
     >
       <Pressable onPress={onToggleCollapsed} hitSlop={8}>
@@ -220,6 +227,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 12,
     right: 12,
+    zIndex: 40,
     borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.98)",
     borderWidth: 1,
@@ -230,12 +238,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    elevation: 12,
   },
   peek: {
     position: "absolute",
     left: 12,
     right: 12,
+    zIndex: 40,
     borderRadius: 20,
     backgroundColor: "rgba(18,32,26,0.94)",
     paddingHorizontal: 14,

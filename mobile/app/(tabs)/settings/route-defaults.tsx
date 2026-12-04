@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@/src/api/client";
+import { SettingsScreen } from "@/src/components/SettingsScreen";
 import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
 
@@ -62,14 +63,14 @@ export default function RouteDefaultsSettings() {
 
   if (!user) {
     return (
-      <View style={styles.root}>
+      <SettingsScreen>
         <Text style={styles.muted}>Giriş gerekli</Text>
-      </View>
+      </SettingsScreen>
     );
   }
 
   return (
-    <View style={styles.root}>
+    <SettingsScreen>
       <Text style={styles.help}>
         Rota planlarken kullanılacak varsayılan şarj hedefleri.
       </Text>
@@ -110,12 +111,11 @@ export default function RouteDefaultsSettings() {
       >
         <Text style={styles.btnText}>{busy ? "Kaydediliyor…" : "Kaydet"}</Text>
       </Pressable>
-    </View>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
   help: { color: colors.muted, marginBottom: 14 },
   muted: { color: colors.muted },
   row: {

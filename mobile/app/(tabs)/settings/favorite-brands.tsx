@@ -8,12 +8,15 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import type { BrandItem } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 export default function FavoriteBrandsSettings() {
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [allBrands, setAllBrands] = useState<BrandItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -22,6 +25,7 @@ export default function FavoriteBrandsSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const padBottom = glassTabClearance(insets, 16);
 
   useEffect(() => {
     if (!user) return;
@@ -52,14 +56,14 @@ export default function FavoriteBrandsSettings() {
 
   if (!user) {
     return (
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingBottom: padBottom }]}>
         <Text style={styles.muted}>Giriş gerekli</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: padBottom }]}>
       <Text style={styles.help}>
         Seçtiğin firmalar haritada öncelikli gösterilir. Boş bırakırsan tüm
         istasyonlar gelir.
@@ -72,7 +76,12 @@ export default function FavoriteBrandsSettings() {
         style={styles.input}
       />
       {loading ? <ActivityIndicator color={colors.accent} /> : null}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 12 }}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+      >
         {filtered.map((b) => {
           const checked = selectedIds.has(b.id);
           return (
@@ -135,7 +144,12 @@ export default function FavoriteBrandsSettings() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
   help: { color: colors.muted, marginBottom: 12 },
   muted: { color: colors.muted },
   input: {

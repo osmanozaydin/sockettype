@@ -1,18 +1,14 @@
 import { BlurView } from "expo-blur";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/src/theme";
+import { GLASS_TAB_DOCK, GLASS_TAB_SIDE } from "@/src/theme/layout";
 
-const LABELS: Record<string, string> = {
-  index: "Harita",
-  routes: "Rotalar",
-  settings: "Ayarlar",
-};
-
-const ICONS: Record<string, string> = {
-  index: "◎",
-  routes: "⇢",
-  settings: "⚙",
+const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  index: "map",
+  routes: "navigate",
+  settings: "options-outline",
 };
 
 type Props = {
@@ -43,19 +39,26 @@ export function GlassTabBar({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+      style={[
+        styles.wrap,
+        {
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingHorizontal: GLASS_TAB_SIDE,
+        },
+      ]}
     >
       <View style={styles.dock}>
         {Platform.OS === "ios" ? (
-          <BlurView intensity={55} tint="light" style={StyleSheet.absoluteFill} />
+          <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
         ) : (
           <View style={[StyleSheet.absoluteFill, styles.androidFill]} />
         )}
         <View style={styles.row}>
           {state.routes.map((route, index) => {
             const focused = state.index === index;
-            const { options } = descriptors[route.key];
-            const label = LABELS[route.name] ?? options.title ?? route.name;
+            const title =
+              descriptors[route.key]?.options.title ?? route.name;
+            const icon = ICONS[route.name] ?? "ellipse-outline";
             const onPress = () => {
               if (focused) return;
               if (navigateToTab) {
@@ -70,16 +73,17 @@ export function GlassTabBar({
                 onPress={onPress}
                 style={styles.item}
                 accessibilityRole="button"
+                accessibilityLabel={title}
                 accessibilityState={focused ? { selected: true } : {}}
+                hitSlop={6}
               >
                 <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-                  <Text style={[styles.icon, focused && styles.iconActive]}>
-                    {ICONS[route.name] ?? "•"}
-                  </Text>
+                  <Ionicons
+                    name={icon}
+                    size={22}
+                    color={focused ? colors.accentStrong : colors.muted}
+                  />
                 </View>
-                <Text style={[styles.label, focused && styles.labelActive]}>
-                  {label}
-                </Text>
               </Pressable>
             );
           })}
@@ -96,62 +100,47 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     alignItems: "center",
-    paddingHorizontal: 20,
+    zIndex: 20,
   },
   dock: {
     width: "100%",
-    maxWidth: 420,
-    borderRadius: 28,
+    maxWidth: 280,
+    height: GLASS_TAB_DOCK,
+    borderRadius: 26,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.65)",
-    backgroundColor: "rgba(255,255,255,0.55)",
+    borderColor: "rgba(255,255,255,0.72)",
+    backgroundColor: "rgba(255,255,255,0.48)",
     shadowColor: "#1A2332",
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
   androidFill: {
-    backgroundColor: "rgba(255,255,255,0.92)",
+    backgroundColor: "rgba(255,255,255,0.94)",
   },
   row: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingHorizontal: 6,
   },
   item: {
     flex: 1,
     alignItems: "center",
-    gap: 2,
-    paddingVertical: 4,
+    justifyContent: "center",
+    height: "100%",
   },
   iconWrap: {
-    width: 42,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 36,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   iconWrapActive: {
-    backgroundColor: colors.accentSoft,
-  },
-  icon: {
-    fontSize: 16,
-    color: colors.muted,
-    fontWeight: "700",
-  },
-  iconActive: {
-    color: colors.accentStrong,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.muted,
-  },
-  labelActive: {
-    color: colors.accentStrong,
+    backgroundColor: "rgba(10,110,255,0.14)",
   },
 });

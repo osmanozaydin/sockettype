@@ -26,6 +26,7 @@ import {
 } from "@/src/lib/navigation";
 import { shareStationOrRoute } from "@/src/lib/share";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 type Step = "form" | "soc" | "result";
 
@@ -137,9 +138,12 @@ export function RouteSheet({
   const advanceToSocWhenReady = useRef(false);
 
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
-  const bottomPad = Math.max(insets.bottom, 10);
+  const tabClear = glassTabClearance(insets, 12);
+  const bottomPad = 12;
   const bottomOffset =
-    keyboardHeight > 0 ? keyboardHeight - insets.bottom + 8 : 12;
+    keyboardHeight > 0
+      ? Math.max(keyboardHeight - insets.bottom + 8, 12)
+      : tabClear;
 
   useEffect(() => {
     if (!open) return;
@@ -322,7 +326,7 @@ export function RouteSheet({
         {
           bottom: bottomOffset,
           paddingBottom: bottomPad,
-          maxHeight: keyboardHeight > 0 ? "48%" : "62%",
+          maxHeight: keyboardHeight > 0 ? "44%" : "58%",
         },
       ]}
     >
@@ -711,6 +715,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 12,
     right: 12,
+    zIndex: 40,
     borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.98)",
     borderWidth: 1,
@@ -721,12 +726,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    elevation: 12,
   },
   peek: {
     position: "absolute",
     left: 12,
     right: 12,
+    zIndex: 40,
     borderRadius: 20,
     backgroundColor: "rgba(18,32,26,0.94)",
     paddingHorizontal: 14,

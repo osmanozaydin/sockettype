@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 const LINKS = [
   { href: "/(tabs)/settings/profile", title: "Profil", subtitle: "İsim ve şifre" },
@@ -29,7 +30,15 @@ export default function SettingsHub() {
   const { user, logout } = useAuth();
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
+    <View
+      style={[
+        styles.root,
+        {
+          paddingTop: insets.top + 12,
+          paddingBottom: glassTabClearance(insets, 16),
+        },
+      ]}
+    >
       <Text style={styles.eyebrow}>Hesap</Text>
       <Text style={styles.title}>Ayarlar</Text>
       {user ? (

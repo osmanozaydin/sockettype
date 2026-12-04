@@ -15,6 +15,7 @@ import type { SavedRouteSummary } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { formatDuration } from "@/src/lib/navigation";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 export default function RoutesScreen() {
   const insets = useSafeAreaInsets();
@@ -53,6 +54,8 @@ export default function RoutesScreen() {
     setRoutes((prev) => prev.filter((r) => r.id !== id));
   }
 
+  const padBottom = glassTabClearance(insets, 24);
+
   return (
     <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
       <Text style={styles.eyebrow}>Rotalar</Text>
@@ -69,7 +72,7 @@ export default function RoutesScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{ paddingBottom: padBottom }}
           refreshControl={
             <RefreshControl refreshing={loading} onRefresh={() => void load()} />
           }

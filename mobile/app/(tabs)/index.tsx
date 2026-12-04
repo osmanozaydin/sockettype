@@ -44,6 +44,7 @@ import {
   type NavFrame,
 } from "@/src/lib/navigation";
 import { colors } from "@/src/theme";
+import { glassTabClearance } from "@/src/theme/layout";
 
 const TURKEY: Region = {
   latitude: 39.0,
@@ -225,7 +226,6 @@ export default function MapScreen() {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
           };
-          setUserCoords(gps);
           const frame = frameFromGps({
             coords,
             cumKm,
@@ -442,7 +442,9 @@ export default function MapScreen() {
             styles.locateBtn,
             {
               bottom:
-                selected || routeOpen ? 340 : 88 + Math.max(insets.bottom, 10),
+                selected || routeOpen
+                  ? glassTabClearance(insets, 12) + 300
+                  : glassTabClearance(insets, 12),
             },
           ]}
           onPress={() => void recenter()}

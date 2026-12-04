@@ -4,9 +4,9 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
 } from "react-native";
 import { api, setToken } from "@/src/api/client";
+import { SettingsScreen } from "@/src/components/SettingsScreen";
 import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
 
@@ -21,14 +21,14 @@ export default function ProfileSettings() {
 
   if (!user) {
     return (
-      <View style={styles.root}>
+      <SettingsScreen>
         <Text style={styles.muted}>Giriş gerekli</Text>
-      </View>
+      </SettingsScreen>
     );
   }
 
   return (
-    <View style={styles.root}>
+    <SettingsScreen>
       <Text style={styles.label}>Ad Soyad</Text>
       <TextInput
         value={name}
@@ -86,12 +86,11 @@ export default function ProfileSettings() {
       >
         <Text style={styles.btnText}>{busy ? "Kaydediliyor…" : "Kaydet"}</Text>
       </Pressable>
-    </View>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
   label: { color: colors.muted, fontWeight: "600", marginBottom: 6 },
   muted: { color: colors.muted, marginBottom: 10 },
   input: {
