@@ -21,11 +21,17 @@ const prisma = new PrismaClient();
 
 try {
   const passwordHash = await bcrypt.hash(password, 10);
+  const usernameBase =
+    String(name)
+      .toLocaleLowerCase("tr-TR")
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 16) || "admin";
   const user = await prisma.user.upsert({
     where: { email },
     create: {
       email,
       name,
+      username: usernameBase,
       passwordHash,
       role: "ADMIN",
     },

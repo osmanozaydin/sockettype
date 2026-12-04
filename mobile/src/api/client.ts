@@ -103,10 +103,190 @@ export const api = {
     });
   },
 
-  register(name: string, email: string, password: string) {
+  register(
+    name: string,
+    email: string,
+    password: string,
+    birthDate: string,
+  ) {
     return request<{ user: AuthUser; token: string }>("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({
+        name,
+        email,
+        password,
+        birthDate,
+        acceptedTerms: true,
+      }),
+    });
+  },
+
+  absoluteUrl(path?: string | null) {
+    if (!path) return null;
+    if (path.startsWith("http://") || path.startsWith("https://")) return path;
+    return `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+  },
+
+  uploadImage(
+    dataUrl: string,
+    folder: "news" | "social" | "avatars" | "stories" = "social",
+  ) {
+    return request<{ url: string }>("/api/upload", {
+      method: "POST",
+      body: JSON.stringify({ dataUrl, folder }),
+    });
+  },
+
+  getNews(limit = 30) {
+    return request<{
+      articles: Array<{
+        id: string;
+        title: string;
+        slug: string;
+        summary: string;
+        coverImage: string | null;
+        publishedAt: string;
+      }>;
+    }>(`/api/news?limit=${limit}`);
+  },
+
+  getNewsArticle(slug: string) {
+    return request<{
+      article: {
+        id: string;
+        title: string;
+        slug: string;
+        summary: string;
+        content: string;
+        coverImage: string | null;
+        publishedAt: string;
+        author: { name: string };
+      };
+    }>(`/api/news/${encodeURIComponent(slug)}`);
+  },
+
+  getSocialPosts(params?: {
+    mode?: string;
+    hashtag?: string;
+    topic?: string;
+    userId?: string;
+  }) {
+    const search = new URLSearchParams();
+    if (params?.mode) search.set("mode", params.mode);
+    if (params?.hashtag) search.set("hashtag", params.hashtag);
+    if (params?.topic) search.set("topic", params.topic);
+    if (params?.userId) search.set("userId", params.userId);
+    const qs = search.toString();
+    return request<{
+      posts: Array<{
+        id: string;
+        text: string;
+        imageUrl: string | null;
+        createdAt: string;
+        likeCount: number;
+        commentCount: number;
+        likedByMe: boolean;
+        hashtags: string[];
+        topics: Array<{ id: string; name: string; slug: string }>;
+        user: {
+          id: string;
+          name: string;
+          username: string;
+          avatarUrl: string | null;
+        };
+      }>;
+    }>(`/api/social/posts${qs ? `?${qs}` : ""}`);
+  },
+
+  createPost(body: {
+    text: string;
+    imageUrl?: string;
+    topicIds?: string[];
+  }) {
+    return request<{ post: { id: string } }>("/api/social/posts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  toggleLike(postId: string) {
+    return request<{ liked: boolean; likeCount: number }>(
+      `/api/social/posts/${postId}/like`,
+      { method: "POST" },
+    );
+  },
+
+  getStories() {
+    return request<{
+      groups: Array<{
+        user: {
+          id: string;
+          name: string;
+          username: string;
+          avatarUrl: string | null;
+        };
+        stories: Array<{
+          id: string;
+          imageUrl: string;
+          text: string | null;
+        }>;
+      }>;
+    }>("/api/social/stories");
+  },
+
+  createStory(body: { imageUrl: string; text?: string }) {
+    return request<{ story: { id: string } }>("/api/social/stories", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  getDiscover() {
+    return request<{
+      hashtags: Array<{ tag: string; count: number }>;
+      topics: Array<{
+        id: string;
+        name: string;
+        slug: string;
+        description: string;
+        postCount: number;
+      }>;
+      trending: Array<{
+        id: string;
+        text: string;
+        likeCount: number;
+        user: { username: string };
+      }>;
+    }>("/api/social/discover");
+  },
+
+  getSocialProfile(username: string) {
+    return request<{
+      profile: {
+        id: string;
+        name: string;
+        username: string;
+        bio: string | null;
+        avatarUrl: string | null;
+        postsCount: number;
+        followersCount: number;
+        followingCount: number;
+        isMe: boolean;
+        following: boolean;
+      };
+      posts: Array<{
+        id: string;
+        text: string;
+        imageUrl: string | null;
+        likeCount: number;
+      }>;
+    }>(`/api/social/profile/${encodeURIComponent(username)}`);
+  },
+
+  toggleFollow(userId: string) {
+    return request<{ following: boolean }>("/api/social/follow", {
+      method: "POST",
+      body: JSON.stringify({ userId }),
     });
   },
 

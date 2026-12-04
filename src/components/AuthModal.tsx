@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import type { AuthUser } from "@/lib/types";
@@ -17,6 +18,8 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -34,7 +37,13 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
         body: JSON.stringify(
           mode === "login"
             ? { email, password }
-            : { name, email, password },
+            : {
+                name,
+                email,
+                password,
+                birthDate,
+                acceptedTerms: true as const,
+              },
         ),
       });
       const data = await res.json();
@@ -53,7 +62,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
 
   return (
     <div className="fixed inset-0 z-[2000] grid place-items-end bg-[rgba(18,32,26,0.45)] p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
-      <div className="animate-rise mobile-sheet w-full max-w-md rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-5 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-6">
+      <div className="animate-rise mobile-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-5 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <BrandMark size="md" className="mb-3" />
@@ -61,7 +70,9 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
               {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              Favori istasyonlarını kaydetmek için üye ol.
+              {mode === "login"
+                ? "Favorilerini ve ST Sosyal’i kullanmaya devam et."
+                : "18 yaş ve üzeri kullanıcılar kayıt olabilir."}
             </p>
           </div>
           <button
@@ -75,15 +86,27 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
 
         <form onSubmit={submit} className="space-y-3">
           {mode === "register" && (
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">Ad Soyad</span>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
-              />
-            </label>
+            <>
+              <label className="block text-sm">
+                <span className="mb-1 block text-[var(--muted)]">Ad Soyad</span>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-[var(--muted)]">Doğum tarihi</span>
+                <input
+                  required
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+                />
+              </label>
+            </>
           )}
           <label className="block text-sm">
             <span className="mb-1 block text-[var(--muted)]">E-posta</span>
@@ -107,6 +130,28 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
             />
           </label>
 
+          {mode === "register" && (
+            <label className="flex items-start gap-2 text-sm text-[var(--muted)]">
+              <input
+                required
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                <Link href="/yasal/kullanim-kosullari" className="font-semibold text-[var(--accent)]">
+                  Kullanım Koşulları
+                </Link>{" "}
+                ve{" "}
+                <Link href="/yasal/gizlilik" className="font-semibold text-[var(--accent)]">
+                  Gizlilik Politikası
+                </Link>
+                ’nı okudum, 18 yaşından büyüğüm.
+              </span>
+            </label>
+          )}
+
           {error && (
             <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
               {error}
@@ -115,7 +160,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (mode === "register" && !acceptedTerms)}
             className="w-full rounded-2xl bg-[var(--accent)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--accent-strong)] disabled:opacity-60"
           >
             {loading ? "Bekleyin..." : mode === "login" ? "Giriş Yap" : "Kayıt Ol"}

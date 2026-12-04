@@ -5,7 +5,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
-const LINKS = [
+const ACCOUNT_LINKS = [
   { href: "/(tabs)/settings/profile", title: "Profil", subtitle: "İsim ve şifre" },
   {
     href: "/(tabs)/settings/vehicles",
@@ -21,6 +21,29 @@ const LINKS = [
     href: "/(tabs)/settings/favorite-brands",
     title: "Favori şarj firmaları",
     subtitle: "Haritada öncelikli markalar",
+  },
+] as const;
+
+const PUBLIC_LINKS = [
+  {
+    href: "/news",
+    title: "EV Haberleri",
+    subtitle: "Platform gündemi",
+  },
+  {
+    href: "/legal/kullanim-kosullari",
+    title: "Kullanım koşulları",
+    subtitle: "Sözleşmeler ve politikalar",
+  },
+  {
+    href: "/legal/gizlilik",
+    title: "Gizlilik politikası",
+    subtitle: "Veri işleme bilgilendirmesi",
+  },
+  {
+    href: "/legal/cerez",
+    title: "Çerez politikası",
+    subtitle: "Web çerez tercihleri",
   },
 ] as const;
 
@@ -55,7 +78,7 @@ export default function SettingsHub() {
         </Pressable>
       ) : (
         <>
-          {LINKS.map((link) => (
+          {ACCOUNT_LINKS.map((link) => (
             <Pressable
               key={link.href}
               style={styles.row}
@@ -68,14 +91,26 @@ export default function SettingsHub() {
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
-          <Pressable
-            style={styles.logoutBtn}
-            onPress={() => void logout()}
-          >
+          <Pressable style={styles.logoutBtn} onPress={() => void logout()}>
             <Text style={styles.logoutText}>Çıkış yap</Text>
           </Pressable>
         </>
       )}
+
+      <Text style={styles.section}>Platform</Text>
+      {PUBLIC_LINKS.map((link) => (
+        <Pressable
+          key={link.href}
+          style={styles.row}
+          onPress={() => router.push(link.href as never)}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{link.title}</Text>
+            <Text style={styles.rowSub}>{link.subtitle}</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -96,6 +131,15 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   sub: { marginTop: 6, marginBottom: 18, color: colors.muted },
+  section: {
+    marginTop: 18,
+    marginBottom: 10,
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -115,6 +159,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     paddingVertical: 14,
     alignItems: "center",
+    marginBottom: 8,
   },
   primaryBtnText: { color: "#fff", fontWeight: "800" },
   logoutBtn: {

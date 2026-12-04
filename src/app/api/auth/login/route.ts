@@ -25,7 +25,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authUser = { id: user.id, email: user.email, name: user.name };
+    const authUser = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      username: user.username,
+      bio: user.bio,
+      avatarUrl: user.avatarUrl,
+      birthDate: user.birthDate
+        ? user.birthDate.toISOString().slice(0, 10)
+        : null,
+    };
     const token = await createSessionToken(authUser);
     await setSessionCookie(token);
 

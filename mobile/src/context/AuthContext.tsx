@@ -15,7 +15,12 @@ type AuthContextValue = {
   loading: boolean;
   favorites: number[];
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    birthDate: string,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refreshFavorites: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -82,8 +87,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshFavorites]);
 
   const register = useCallback(
-    async (name: string, email: string, password: string) => {
-      const data = await api.register(name, email, password);
+    async (
+      name: string,
+      email: string,
+      password: string,
+      birthDate: string,
+    ) => {
+      const data = await api.register(name, email, password, birthDate);
       await setToken(data.token);
       setUser(data.user);
       await refreshFavorites();

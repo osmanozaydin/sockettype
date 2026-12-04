@@ -43,6 +43,10 @@ export type AuthUser = {
   id: string;
   email: string;
   name: string;
+  username?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  birthDate?: string | null;
 };
 
 export type StationsResponse = {

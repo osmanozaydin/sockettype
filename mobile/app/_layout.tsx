@@ -24,6 +24,9 @@ export default function RootLayout() {
               title: "Hesap",
             }}
           />
+          <Stack.Screen name="news/index" options={{ title: "EV Haberleri" }} />
+          <Stack.Screen name="news/[slug]" options={{ title: "Haber" }} />
+          <Stack.Screen name="legal/[slug]" options={{ title: "Sözleşme" }} />
         </Stack>
       </RouteBridgeProvider>
     </AuthProvider>

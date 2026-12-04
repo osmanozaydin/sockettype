@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope, Syne } from "next/font/google";
+import { CookieConsent } from "@/components/CookieConsent";
 import "./globals.css";
 
 const syne = Syne({
@@ -15,9 +16,9 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "SocketType — Türkiye Şarj İstasyonları",
+  title: "SocketType — Şarj, Haber, Sosyal",
   description:
-    "Türkiye’deki elektrikli araç şarj istasyonlarını harita üzerinde keşfedin.",
+    "Elektrikli araç şarj haritası, EV haberleri ve ST Sosyal topluluğu.",
   applicationName: "SocketType",
   icons: {
     icon: [
@@ -42,7 +43,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="tr"
       className={`${syne.variable} ${manrope.variable} h-full antialiased`}
     >
-      <body className="min-h-full overscroll-none">{children}</body>
+      <body className="min-h-full overscroll-none">
+        {children}
+        <CookieConsent />
+      </body>
     </html>
   );
 }

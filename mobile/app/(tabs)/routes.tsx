@@ -78,7 +78,7 @@ export default function RoutesScreen() {
       return;
     }
     openSavedRoute(route);
-    router.push("/");
+    router.push("/map");
   }
 
   const padBottom = glassTabClearance(insets, 24);

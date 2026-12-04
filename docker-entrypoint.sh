@@ -12,4 +12,10 @@ if [ -f ./scripts/ensure-admin.mjs ]; then
   node ./scripts/ensure-admin.mjs
 fi
 
+if [ -f ./scripts/seed-platform.mjs ]; then
+  node ./scripts/seed-platform.mjs
+fi
+
+mkdir -p /app/public/uploads
+
 exec "$@"

@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/admin";
 
 const NAV = [
   { href: "/admin", label: "Özet" },
+  { href: "/admin/news", label: "Haberler" },
   { href: "/admin/users", label: "Kullanıcılar" },
   { href: "/admin/routes", label: "Rotalar" },
   { href: "/admin/brands", label: "Firmalar" },

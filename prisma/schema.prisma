@@ -11,6 +11,10 @@ model User {
   id             String              @id @default(cuid())
   email          String              @unique
   name           String
+  username       String?             @unique
+  bio            String?
+  avatarUrl      String?
+  birthDate      DateTime?
   passwordHash   String
   role           String              @default("USER")
   createdAt      DateTime            @default(now())
@@ -21,6 +25,13 @@ model User {
   favoriteBrands UserFavoriteBrand[]
   savedRoutes    SavedRoute[]
   llmLogs        LlmLog[]
+  newsArticles   NewsArticle[]
+  posts          Post[]
+  stories        Story[]
+  likes          Like[]
+  comments       Comment[]
+  followers      Follow[]            @relation("UserFollowers")
+  following      Follow[]            @relation("UserFollowing")
 }
 
 model Favorite {
@@ -124,4 +135,127 @@ model AppSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+model NewsArticle {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  summary     String
+  content     String
+  coverImage  String?
+  published   Boolean  @default(false)
+  authorId    String
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([published, publishedAt])
+  @@index([createdAt])
+}
+
+model Post {
+  id        String        @id @default(cuid())
+  userId    String
+  text      String
+  imageUrl  String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes     Like[]
+  comments  Comment[]
+  hashtags  PostHashtag[]
+  topics    PostTopic[]
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model Story {
+  id        String   @id @default(cuid())
+  userId    String
+  imageUrl  String
+  text      String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId, createdAt])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  text      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followingId])
+}
+
+model Hashtag {
+  id        String        @id @default(cuid())
+  tag       String        @unique
+  createdAt DateTime      @default(now())
+  posts     PostHashtag[]
+
+  @@index([tag])
+}
+
+model PostHashtag {
+  postId    String
+  hashtagId String
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId])
+}
+
+model Topic {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String
+  coverImage  String?
+  createdAt   DateTime    @default(now())
+  posts       PostTopic[]
+}
+
+model PostTopic {
+  postId  String
+  topicId String
+  post    Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([postId, topicId])
+  @@index([topicId])
 }

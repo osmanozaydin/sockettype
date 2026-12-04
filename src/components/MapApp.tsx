@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { AuthModal } from "@/components/AuthModal";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -347,7 +348,9 @@ export function MapApp() {
         {/* MOBİL HEADER */}
         <div className="pointer-events-auto mx-auto max-w-[1400px] rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] shadow-[var(--map-shadow)] backdrop-blur md:hidden">
           <div className="flex items-center gap-2 p-2.5">
-            <BrandMark size="sm" className="mr-auto" />
+            <Link href="/" className="mr-auto">
+              <BrandMark size="sm" />
+            </Link>
             <button
               type="button"
               onClick={() => {
@@ -499,7 +502,9 @@ export function MapApp() {
         {/* MASAÜSTÜ HEADER */}
         <div className="pointer-events-auto mx-auto hidden w-full max-w-[1400px] rounded-3xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] p-3 shadow-[var(--map-shadow)] backdrop-blur lg:p-4 md:block">
           <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <BrandMark size="md" className="shrink-0" />
+            <Link href="/" className="shrink-0">
+              <BrandMark size="md" />
+            </Link>
 
             <input
               value={q}
