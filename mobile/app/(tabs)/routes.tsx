@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -51,9 +52,24 @@ export default function RoutesScreen() {
     }, [load]),
   );
 
-  async function remove(id: string) {
-    await api.deleteSavedRoute(id);
-    setRoutes((prev) => prev.filter((r) => r.id !== id));
+  function remove(id: string) {
+    Alert.alert("Rotayı sil", "Bu kayıtlı rota silinsin mi?", [
+      { text: "Vazgeç", style: "cancel" },
+      {
+        text: "Sil",
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            try {
+              await api.deleteSavedRoute(id);
+              setRoutes((prev) => prev.filter((r) => r.id !== id));
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Silinemedi");
+            }
+          })();
+        },
+      },
+    ]);
   }
 
   function openOnMap(route: SavedRouteSummary) {

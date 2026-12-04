@@ -19,7 +19,7 @@ type Props = {
   descriptors: Record<string, { options: { title?: string } }>;
   navigateToTab?: (routeKey: string) => void;
   navigation?: {
-    navigate: (name: string) => void;
+    navigate: (name: string, params?: Record<string, unknown>) => void;
     emit?: (event: {
       type: string;
       target: string;
@@ -60,7 +60,13 @@ export function GlassTabBar({
               descriptors[route.key]?.options.title ?? route.name;
             const icon = ICONS[route.name] ?? "ellipse-outline";
             const onPress = () => {
-              if (focused) return;
+              if (focused) {
+                // Ayarlar alt sayfasındayken aynı taba basınca köke dön
+                if (route.name === "settings") {
+                  navigation?.navigate("settings", { screen: "index" });
+                }
+                return;
+              }
               if (navigateToTab) {
                 navigateToTab(route.key);
                 return;

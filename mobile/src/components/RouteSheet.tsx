@@ -236,6 +236,14 @@ export function RouteSheet({
     }
   }, [driving]);
 
+  // Plan varken form adımında kalma (tab dönüşü / remount)
+  useEffect(() => {
+    if (!open || driving) return;
+    if (plan?.ok && step === "form") {
+      setStep("result");
+    }
+  }, [open, plan?.ok, driving, step]);
+
   useEffect(() => {
     function schedule(
       query: string,
@@ -399,24 +407,88 @@ export function RouteSheet({
 
   if (collapsed && showCollapsedPeek) {
     return (
-      <Pressable
+      <View
         style={[styles.peek, { bottom: bottomOffset, paddingBottom: bottomPad }]}
-        onPress={onToggleCollapsed}
       >
-        <View style={styles.handleLight} />
-        <View style={styles.peekRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.peekBrand}>{peekEyebrow}</Text>
-            <Text style={styles.peekTitle} numberOfLines={1}>
-              {peekTitle}
-              <Text style={styles.peekMeta}> {peekMeta}</Text>
-            </Text>
+        <Pressable onPress={onToggleCollapsed}>
+          <View style={styles.handleLight} />
+          <View style={styles.peekRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.peekBrand}>{peekEyebrow}</Text>
+              <Text style={styles.peekTitle} numberOfLines={1}>
+                {peekTitle}
+                <Text style={styles.peekMeta}> {peekMeta}</Text>
+              </Text>
+            </View>
+            <View style={styles.peekOpen}>
+              <Text style={styles.peekOpenText}>Detay</Text>
+            </View>
           </View>
-          <View style={styles.peekOpen}>
-            <Text style={styles.peekOpenText}>Aç</Text>
+        </Pressable>
+        {plan || driving ? (
+          <View style={styles.peekActions}>
+            {driving ? (
+              <Pressable
+                style={styles.peekActionBtn}
+                onPress={onStopDriving}
+              >
+                <Text style={styles.peekActionText}>Sürüşü bitir</Text>
+              </Pressable>
+            ) : null}
+            {plan ? (
+              <Pressable
+                style={[styles.peekActionBtn, styles.peekActionDanger]}
+                onPress={() => {
+                  onStopDriving();
+                  onClearPlan();
+                  setStep("form");
+                }}
+              >
+                <Text style={styles.peekActionDangerText}>Rotayı kapat</Text>
+              </Pressable>
+            ) : null}
           </View>
-        </View>
-      </Pressable>
+        ) : null}
+      </View>
+    );
+  }
+
+  // İstasyon detayı öndeyken bile sürüş/rota için mini çıkış çubuğu
+  if (collapsed && (driving || plan)) {
+    return (
+      <View
+        style={[
+          styles.peekMini,
+          { bottom: bottomOffset, paddingBottom: bottomPad },
+        ]}
+      >
+        <Pressable
+          style={styles.peekMiniBtn}
+          onPress={() => {
+            onToggleCollapsed?.();
+          }}
+        >
+          <Text style={styles.peekOpenText}>
+            {driving ? "Sürüş detayı" : "Rota detayı"}
+          </Text>
+        </Pressable>
+        {driving ? (
+          <Pressable style={styles.peekMiniBtn} onPress={onStopDriving}>
+            <Text style={styles.peekActionText}>Bitir</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            style={styles.peekMiniBtn}
+            onPress={() => {
+              onStopDriving();
+              onClearPlan();
+              setStep("form");
+            }}
+          >
+            <Text style={styles.peekActionDangerText}>Kapat</Text>
+          </Pressable>
+        )}
+      </View>
     );
   }
 
@@ -1119,6 +1191,38 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   peekOpenText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  peekActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 10,
+  },
+  peekActionBtn: {
+    flex: 1,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  peekActionText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  peekActionDanger: {
+    backgroundColor: "rgba(220,38,38,0.25)",
+  },
+  peekActionDangerText: { color: "#FECACA", fontWeight: "800", fontSize: 13 },
+  peekMini: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    zIndex: 40,
+    flexDirection: "row",
+    gap: 8,
+  },
+  peekMiniBtn: {
+    flex: 1,
+    borderRadius: 14,
+    backgroundColor: "rgba(18,32,26,0.94)",
+    paddingVertical: 12,
+    alignItems: "center",
+  },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   eyebrow: {

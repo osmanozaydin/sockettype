@@ -67,6 +67,7 @@ export default function MapScreen() {
   const progressRef = useRef(0);
   const routePresetKey = useRef(0);
   const routePlanRef = useRef<RoutePlan | null>(null);
+  const drivingRef = useRef(false);
 
   const [stations, setStations] = useState<StationSummary[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
@@ -93,6 +94,10 @@ export default function MapScreen() {
   const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
   const [planImportKey, setPlanImportKey] = useState<number | null>(null);
   routePlanRef.current = routePlan;
+  drivingRef.current = driving;
+  const hasActiveRoute = Boolean(routePlan) || driving;
+  // Plan/sürüş varken sheet asla tamamen kaybolmasın
+  const routeSheetOpen = routeOpen || hasActiveRoute;
 
   const loadStations = useCallback(async () => {
     setLoading(true);
@@ -153,7 +158,16 @@ export default function MapScreen() {
         setPlanImportKey(pending.key);
         setRouteOpen(true);
         setSheetCollapsed(false);
+      } else if (routePlanRef.current || drivingRef.current) {
+        // Ayarlar vb. tab'dan dönüşte rota/sürüş UI'sini geri getir
+        setRouteOpen(true);
+        if (drivingRef.current) {
+          setSheetCollapsed(false);
+          setSelected(null);
+        }
       }
+
+      void loadVehicles();
 
       if (!user) {
         setFavoriteBrands([]);
@@ -172,7 +186,7 @@ export default function MapScreen() {
           setFavoriteBrands([]);
         }
       })();
-    }, [user, consumePending]),
+    }, [user, consumePending, loadVehicles]),
   );
 
   useEffect(() => {
@@ -320,14 +334,23 @@ export default function MapScreen() {
     Keyboard.dismiss();
     searchRef.current?.blur();
     setSelected(station);
-    setSheetCollapsed(false);
-    setRouteOpen(false);
-    mapRef.current?.animateTo(station.lat, station.lng, 0.03);
+    // Aktif rota/sürüş varken sheet'i öldürme — peek'e indir, istasyon detayı öne gelsin
+    if (routePlanRef.current || drivingRef.current) {
+      setRouteOpen(true);
+      setSheetCollapsed(true);
+    } else {
+      setRouteOpen(false);
+      setSheetCollapsed(false);
+    }
+    if (!drivingRef.current) {
+      mapRef.current?.animateTo(station.lat, station.lng, 0.03);
+    }
   }, []);
 
   const selectStationById = useCallback(
     (stationId: number) => {
       setFocusedStopId(stationId);
+      // Sürüşte harita kamerasını bozmadan sadece odak + detay
       const fromList = stations.find((s) => s.id === stationId);
       if (fromList) {
         selectStation(fromList);
@@ -411,8 +434,13 @@ export default function MapScreen() {
         focusedStopId={focusedStopId}
         hideStations={Boolean(routePlan) || driving}
         onMapPress={() => {
-          if (!(routeOpen || selected)) return;
+          if (!(routeSheetOpen || selected || hasActiveRoute)) return;
           Keyboard.dismiss();
+          if (selected) {
+            setSelected(null);
+            setSheetCollapsed(false);
+            return;
+          }
           setSheetCollapsed((v) => !v);
         }}
       />
@@ -429,13 +457,23 @@ export default function MapScreen() {
               />
               <View style={styles.topActions}>
                 <Pressable
-                  style={[styles.pillBtn, routeOpen && styles.pillBtnActive]}
+                  style={[
+                    styles.pillBtn,
+                    (routeSheetOpen || hasActiveRoute) && styles.pillBtnActive,
+                  ]}
                   onPress={() => {
                     if (!user) {
                       router.push("/auth");
                       return;
                     }
                     Keyboard.dismiss();
+                    if (hasActiveRoute) {
+                      // Aktif rotada pill = sheet aç/kapa (peek), planı silme
+                      setSelected(null);
+                      setRouteOpen(true);
+                      setSheetCollapsed((v) => !v);
+                      return;
+                    }
                     setRouteOpen((v) => {
                       const next = !v;
                       if (next) {
@@ -449,7 +487,8 @@ export default function MapScreen() {
                   <Text
                     style={[
                       styles.pillText,
-                      routeOpen && styles.pillTextActive,
+                      (routeSheetOpen || hasActiveRoute) &&
+                        styles.pillTextActive,
                     ]}
                   >
                     Rota
@@ -541,7 +580,7 @@ export default function MapScreen() {
       ) : null}
 
       <RouteSheet
-        open={routeOpen}
+        open={routeSheetOpen}
         userLoggedIn={Boolean(user)}
         vehicles={vehicles}
         plan={routePlan}
@@ -555,23 +594,31 @@ export default function MapScreen() {
         planImportKey={planImportKey}
         onRequireAuth={() => router.push("/auth")}
         onOpenVehicles={() => setVehiclesOpen(true)}
-        onToggleCollapsed={() => setSheetCollapsed((v) => !v)}
+        onToggleCollapsed={() => {
+          setSelected(null);
+          setSheetCollapsed((v) => !v);
+        }}
         onPlanReady={(plan) => {
           setRoutePlan(plan);
+          setRouteOpen(true);
+          setSheetCollapsed(false);
           setFocusedStopId(null);
           setPlanImportKey(null);
         }}
         onClearPlan={() => {
           setRoutePlan(null);
           setDriving(false);
+          setRouteOpen(true);
           setSheetCollapsed(false);
           setNavFrame(null);
           setGpsError(null);
           setFocusedStopId(null);
           setPlanImportKey(null);
+          setSelected(null);
         }}
         onStartDriving={() => {
           setDriving(true);
+          setRouteOpen(true);
           setSheetCollapsed(false);
           setSelected(null);
           setFocusedStopId(null);
@@ -579,6 +626,7 @@ export default function MapScreen() {
         }}
         onStopDriving={() => {
           setDriving(false);
+          setRouteOpen(true);
           setSheetCollapsed(false);
           setNavFrame(null);
           setGpsError(null);
@@ -607,8 +655,15 @@ export default function MapScreen() {
             : undefined
         }
         onClose={() => {
+          // Aktif rota/sürüş: kapatma = peek; plansız: tamamen kapat
+          if (hasActiveRoute) {
+            setSelected(null);
+            setRouteOpen(true);
+            setSheetCollapsed(true);
+            return;
+          }
           setRouteOpen(false);
-          if (!driving) setSheetCollapsed(false);
+          setSheetCollapsed(false);
         }}
       />
 
@@ -619,12 +674,24 @@ export default function MapScreen() {
           loading={detailLoading}
           isFavorite={favorites.includes(selected.id)}
           loggedIn={Boolean(user)}
-          collapsed={sheetCollapsed}
+          collapsed={false}
           onClose={() => {
             setSelected(null);
-            setSheetCollapsed(false);
+            // Rota/sürüş varsa detay sheet'i geri aç
+            if (routePlanRef.current || drivingRef.current) {
+              setRouteOpen(true);
+              setSheetCollapsed(false);
+            } else {
+              setSheetCollapsed(false);
+            }
           }}
-          onToggleCollapsed={() => setSheetCollapsed((v) => !v)}
+          onToggleCollapsed={() => {
+            setSelected(null);
+            if (routePlanRef.current || drivingRef.current) {
+              setRouteOpen(true);
+              setSheetCollapsed(false);
+            }
+          }}
           onToggleFavorite={() => void toggleFavorite(selected.id)}
           onRequireAuth={() => router.push("/auth")}
           onGo={goToStation}
