@@ -193,6 +193,9 @@ export const api = {
     startSoc: number;
     endSoc: number;
     chargeTargetSoc: number;
+    preferredBrands?: string[];
+    allowOtherBrands?: boolean;
+    useLlm?: boolean;
   }) {
     return request<RoutePlan>("/api/route/plan", {
       method: "POST",

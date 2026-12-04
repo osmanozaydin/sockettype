@@ -652,6 +652,7 @@ export function MapApp() {
           onFocusStop={selectStationById}
           defaultEndSoc={userSettings?.defaultEndSoc ?? 20}
           defaultChargeTargetSoc={userSettings?.chargeTargetSoc ?? 80}
+          favoriteBrands={favoriteBrands}
           onSaveRoute={user ? (plan) => saveRoute(plan) : undefined}
           onRequireAuth={() => setAuthOpen(true)}
           onOpenVehicles={() => setVehiclesOpen(true)}

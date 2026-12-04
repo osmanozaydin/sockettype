@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { api } from "@/src/api/client";
 import type {
+  BrandItem,
   GeoPlace,
   RoutePlan,
   RoutePreset,
@@ -53,6 +54,7 @@ type Props = {
   onClose: () => void;
   defaultEndSoc?: number;
   defaultChargeTargetSoc?: number;
+  favoriteBrands?: BrandItem[];
   onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
 };
 
@@ -116,6 +118,7 @@ export function RouteSheet({
   onClose,
   defaultEndSoc = 20,
   defaultChargeTargetSoc = 80,
+  favoriteBrands = [],
   onSaveRoute,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -133,6 +136,9 @@ export function RouteSheet({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [brandFallbackPrompt, setBrandFallbackPrompt] = useState<string | null>(
+    null,
+  );
   const [shareHint, setShareHint] = useState<string | null>(null);
   const lastPresetKey = useRef<number | null>(null);
   const advanceToSocWhenReady = useRef(false);
@@ -247,7 +253,7 @@ export function RouteSheet({
     setStep("soc");
   }
 
-  async function calculateRoute() {
+  async function calculateRoute(allowOtherBrands = false) {
     if (!selectedVehicle || !origin || !destination) return;
     if (endSoc >= startSoc) {
       setError("Varış şarjı, başlangıç şarjından düşük olmalı");
@@ -255,7 +261,9 @@ export function RouteSheet({
     }
     setBusy(true);
     setError(null);
+    setBrandFallbackPrompt(null);
     try {
+      const preferredBrands = favoriteBrands.map((b) => b.name);
       const data = await api.planRoute({
         origin,
         destination,
@@ -263,7 +271,18 @@ export function RouteSheet({
         startSoc,
         endSoc,
         chargeTargetSoc,
+        preferredBrands:
+          preferredBrands.length > 0 ? preferredBrands : undefined,
+        allowOtherBrands,
       });
+      if (data.code === "NEEDS_OTHER_BRANDS") {
+        setBrandFallbackPrompt(
+          data.error ??
+            "Favori firmaların istasyonlarıyla bu rota kurulamadı. Diğer firmalarla rota oluşturayım mı?",
+        );
+        setStep("soc");
+        return;
+      }
       onPlanReady(data);
       setStep("result");
     } catch (e) {
@@ -485,14 +504,58 @@ export function RouteSheet({
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
+            {brandFallbackPrompt ? (
+              <View style={styles.fallbackCard}>
+                <Text style={styles.fallbackText}>{brandFallbackPrompt}</Text>
+                <View style={styles.row}>
+                  <Pressable
+                    style={styles.secondaryBtn}
+                    disabled={busy}
+                    onPress={() => setBrandFallbackPrompt(null)}
+                  >
+                    <Text style={styles.secondaryBtnText}>Hayır</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[
+                      styles.primaryBtn,
+                      { flex: 1 },
+                      busy && { opacity: 0.6 },
+                    ]}
+                    disabled={busy}
+                    onPress={() => void calculateRoute(true)}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>
+                        Evet, diğer firmalarla
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
+            {favoriteBrands.length > 0 && !brandFallbackPrompt ? (
+              <Text style={styles.muted}>
+                Öncelik: {favoriteBrands.map((b) => b.name).join(", ")}
+              </Text>
+            ) : null}
+
             <View style={styles.row}>
-              <Pressable style={styles.secondaryBtn} onPress={() => setStep("form")}>
+              <Pressable
+                style={styles.secondaryBtn}
+                onPress={() => {
+                  setBrandFallbackPrompt(null);
+                  setStep("form");
+                }}
+              >
                 <Text style={styles.secondaryBtnText}>Geri</Text>
               </Pressable>
               <Pressable
                 style={[styles.primaryBtn, { flex: 1 }, busy && { opacity: 0.6 }]}
-                disabled={busy}
-                onPress={() => void calculateRoute()}
+                disabled={busy || Boolean(brandFallbackPrompt)}
+                onPress={() => void calculateRoute(false)}
               >
                 {busy ? (
                   <ActivityIndicator color="#fff" />
@@ -508,6 +571,21 @@ export function RouteSheet({
           <View style={styles.block}>
             {!plan.ok && plan.error ? (
               <Text style={styles.error}>{plan.error}</Text>
+            ) : null}
+
+            {plan.brandMode || plan.llmNotes ? (
+              <Text style={styles.muted}>
+                {plan.brandMode === "preferred"
+                  ? "Favori firmalarla planlandı"
+                  : plan.brandMode === "all" &&
+                      (plan.preferredBrands?.length ?? 0) > 0
+                    ? "Tüm firmalarla planlandı"
+                    : ""}
+                {plan.usedBrands?.length
+                  ? ` · ${plan.usedBrands.join(", ")}`
+                  : ""}
+                {plan.llmNotes ? ` · ${plan.llmNotes}` : ""}
+              </Text>
             ) : null}
 
             <View style={styles.stats}>
@@ -870,6 +948,20 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     overflow: "hidden",
+  },
+  fallbackCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.accentSoft,
+    padding: 12,
+    gap: 10,
+  },
+  fallbackText: {
+    color: colors.ink,
+    fontWeight: "600",
+    fontSize: 13,
+    lineHeight: 18,
   },
   warn: {
     color: colors.warn,

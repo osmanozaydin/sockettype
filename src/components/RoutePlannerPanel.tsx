@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { estimateEtaSeconds, type NavFrame } from "@/lib/navigation";
 import { formatDuration } from "@/lib/route-planner";
 import { shareRouteToTesla } from "@/lib/share-route";
-import type { GeoPlace, RoutePlan, UserVehicle } from "@/lib/types";
+import type { BrandItem, GeoPlace, RoutePlan, UserVehicle } from "@/lib/types";
 
 export type RoutePreset = {
   key: number;
@@ -22,6 +22,7 @@ type Props = {
   navFrame: NavFrame | null;
   gpsError?: string | null;
   presetDestination?: RoutePreset | null;
+  favoriteBrands?: BrandItem[];
   onRequireAuth: () => void;
   onOpenVehicles: () => void;
   onToggleSheetCollapsed?: () => void;
@@ -49,6 +50,7 @@ export function RoutePlannerPanel({
   navFrame,
   gpsError = null,
   presetDestination = null,
+  favoriteBrands = [],
   onRequireAuth,
   onOpenVehicles,
   onToggleSheetCollapsed,
@@ -75,6 +77,9 @@ export function RoutePlannerPanel({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [brandFallbackPrompt, setBrandFallbackPrompt] = useState<string | null>(
+    null,
+  );
   const [shareHint, setShareHint] = useState<string | null>(null);
   const lastPresetKey = useRef<number | null>(null);
   const advanceToSocWhenReady = useRef(false);
@@ -212,7 +217,7 @@ export function RoutePlannerPanel({
     setStep("soc");
   }
 
-  async function calculateRoute() {
+  async function calculateRoute(allowOtherBrands = false) {
     if (!selectedVehicle || !origin || !destination) return;
     if (endSoc >= startSoc) {
       setError("Varış şarjı, başlangıç şarjından düşük olmalı");
@@ -220,7 +225,9 @@ export function RoutePlannerPanel({
     }
     setBusy(true);
     setError(null);
+    setBrandFallbackPrompt(null);
     try {
+      const preferredBrands = favoriteBrands.map((b) => b.name);
       const res = await fetch("/api/route/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,11 +238,22 @@ export function RoutePlannerPanel({
           startSoc,
           endSoc,
           chargeTargetSoc,
+          preferredBrands:
+            preferredBrands.length > 0 ? preferredBrands : undefined,
+          allowOtherBrands,
         }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as RoutePlan & { error?: string };
       if (!res.ok) {
         setError(data.error ?? "Rota hesaplanamadı");
+        return;
+      }
+      if (data.code === "NEEDS_OTHER_BRANDS") {
+        setBrandFallbackPrompt(
+          data.error ??
+            "Favori firmaların istasyonlarıyla bu rota kurulamadı. Diğer firmalarla rota oluşturayım mı?",
+        );
+        setStep("soc");
         return;
       }
       if (!data.ok) {
@@ -497,18 +515,53 @@ export function RoutePlannerPanel({
             </p>
           )}
 
+          {brandFallbackPrompt && (
+            <div className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--accent-soft)] px-3 py-3">
+              <p className="text-sm font-medium text-[var(--ink)]">
+                {brandFallbackPrompt}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setBrandFallbackPrompt(null)}
+                  className="rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm font-semibold hover:bg-[var(--bg)] disabled:opacity-60"
+                >
+                  Hayır
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void calculateRoute(true)}
+                  className="flex-1 rounded-2xl bg-[var(--accent)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:opacity-60"
+                >
+                  {busy ? "Hesaplanıyor…" : "Evet, diğer firmalarla"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {favoriteBrands.length > 0 && !brandFallbackPrompt ? (
+            <p className="text-xs text-[var(--muted)]">
+              Öncelik: {favoriteBrands.map((b) => b.name).join(", ")}
+            </p>
+          ) : null}
+
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setStep("form")}
+              onClick={() => {
+                setBrandFallbackPrompt(null);
+                setStep("form");
+              }}
               className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)]"
             >
               Geri
             </button>
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void calculateRoute()}
+              disabled={busy || Boolean(brandFallbackPrompt)}
+              onClick={() => void calculateRoute(false)}
               className="flex-1 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:opacity-60"
             >
               {busy ? "Hesaplanıyor…" : "Rota Oluştur"}
@@ -524,6 +577,20 @@ export function RoutePlannerPanel({
               {plan.error}
             </p>
           )}
+
+          {plan.brandMode || plan.llmNotes ? (
+            <p className="rounded-2xl bg-[var(--bg)] px-3 py-2 text-xs text-[var(--muted)]">
+              {plan.brandMode === "preferred"
+                ? "Favori firmalarla planlandı"
+                : plan.brandMode === "all" && (plan.preferredBrands?.length ?? 0) > 0
+                  ? "Tüm firmalarla planlandı"
+                  : null}
+              {plan.usedBrands?.length
+                ? ` · ${plan.usedBrands.join(", ")}`
+                : ""}
+              {plan.llmNotes ? ` · ${plan.llmNotes}` : ""}
+            </p>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">

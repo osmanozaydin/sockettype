@@ -115,6 +115,7 @@ export type RoutePlanStop = {
 export type RoutePlan = {
   ok: boolean;
   error?: string;
+  code?: "NEEDS_OTHER_BRANDS" | string;
   effectiveWltpKm: number;
   totalDistanceKm: number;
   durationSec: number;
@@ -126,6 +127,11 @@ export type RoutePlan = {
   startSoc: number;
   endSoc: number;
   chargeTargetSoc: number;
+  preferredBrands?: string[];
+  brandMode?: "preferred" | "all";
+  usedBrands?: string[];
+  llmNotes?: string;
+  llmUsed?: boolean;
 };
 
 export type SavedRouteSummary = {

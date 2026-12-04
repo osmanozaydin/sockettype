@@ -503,6 +503,7 @@ export default function MapScreen() {
         onFocusStop={selectStationById}
         defaultEndSoc={userSettings?.defaultEndSoc ?? 20}
         defaultChargeTargetSoc={userSettings?.chargeTargetSoc ?? 80}
+        favoriteBrands={favoriteBrands}
         onSaveRoute={
           user
             ? async (plan) => {

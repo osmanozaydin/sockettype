@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { filterStationsByBrands, uniqueStopBrands } from "@/lib/brand-filter";
 import { getStations } from "@/lib/epdk";
+import { evrenConfigured } from "@/lib/evren";
+import { fetchOsrmRoute } from "@/lib/osrm";
 import { planChargingRoute } from "@/lib/route-planner";
+import { smartPlanChargingRoute } from "@/lib/smart-route";
 
 const schema = z.object({
   origin: z.object({
@@ -18,52 +22,101 @@ const schema = z.object({
   startSoc: z.number().min(5).max(100),
   endSoc: z.number().min(5).max(100),
   chargeTargetSoc: z.number().min(40).max(100).optional(),
+  preferredBrands: z.array(z.string()).optional(),
+  allowOtherBrands: z.boolean().optional(),
+  useLlm: z.boolean().optional(),
 });
-
-async function fetchOsrmRoute(
-  points: Array<{ lat: number; lng: number }>,
-) {
-  const path = points.map((p) => `${p.lng},${p.lat}`).join(";");
-  const url = `https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&steps=false`;
-  const res = await fetch(url, {
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`OSRM ${res.status}`);
-  const data = await res.json();
-  if (data.code !== "Ok" || !data.routes?.[0]) {
-    throw new Error("Rota bulunamadı");
-  }
-  const route = data.routes[0];
-  return {
-    distanceKm: route.distance / 1000,
-    durationSec: route.duration,
-    coords: route.geometry.coordinates as [number, number][],
-  };
-}
 
 export async function POST(request: NextRequest) {
   try {
     const body = schema.parse(await request.json());
-    if (body.endSoc > body.startSoc && body.startSoc < 50) {
-      // allowed but unusual; no hard fail
-    }
+    const preferredBrands = Array.from(
+      new Set(
+        (body.preferredBrands ?? [])
+          .map((b) => b.trim())
+          .filter(Boolean),
+      ),
+    );
+    const allowOtherBrands = body.allowOtherBrands === true;
+    const useLlm = body.useLlm ?? evrenConfigured();
+    const chargeTargetSoc = body.chargeTargetSoc ?? 80;
 
     const base = await fetchOsrmRoute([body.origin, body.destination]);
-    const { stations } = await getStations();
+    const { stations: allStations } = await getStations();
 
-    const plan = planChargingRoute({
-      coords: base.coords,
-      distanceKm: base.distanceKm,
-      durationSec: base.durationSec,
-      wltpKm: body.wltpKm,
-      startSoc: body.startSoc,
-      endSoc: body.endSoc,
-      chargeTargetSoc: body.chargeTargetSoc ?? 80,
-      stations,
-    });
+    const preferredStations = filterStationsByBrands(
+      allStations,
+      preferredBrands,
+    );
+    const restrictToPreferred =
+      preferredBrands.length > 0 && !allowOtherBrands;
 
-    // Waypoint'lerle daha gerçekçi rota (şarj durakları dahil)
+    if (restrictToPreferred) {
+      const preferredPlan = planChargingRoute({
+        coords: base.coords,
+        distanceKm: base.distanceKm,
+        durationSec: base.durationSec,
+        wltpKm: body.wltpKm,
+        startSoc: body.startSoc,
+        endSoc: body.endSoc,
+        chargeTargetSoc,
+        stations: preferredStations,
+      });
+
+      if (!preferredPlan.ok) {
+        return NextResponse.json({
+          ...preferredPlan,
+          ok: false,
+          code: "NEEDS_OTHER_BRANDS",
+          error:
+            preferredPlan.error?.includes("şarj istasyonu")
+              ? "Favori firmaların istasyonlarıyla bu rota kurulamadı. Diğer firmalarla rota oluşturayım mı?"
+              : `${preferredPlan.error ?? "Favori markalarla plan oluşturulamadı"} Diğer firmalarla denemek ister misin?`,
+          preferredBrands,
+          brandMode: "preferred",
+          usedBrands: uniqueStopBrands(preferredPlan.stops),
+          origin: body.origin,
+          destination: body.destination,
+          startSoc: body.startSoc,
+          endSoc: body.endSoc,
+          chargeTargetSoc,
+          llmUsed: false,
+        });
+      }
+    }
+
+    const brandMode = restrictToPreferred ? "preferred" : "all";
+    const stationPool = restrictToPreferred
+      ? preferredStations
+      : allStations;
+
+    const plan = useLlm
+      ? await smartPlanChargingRoute({
+          coords: base.coords,
+          distanceKm: base.distanceKm,
+          durationSec: base.durationSec,
+          wltpKm: body.wltpKm,
+          startSoc: body.startSoc,
+          endSoc: body.endSoc,
+          chargeTargetSoc,
+          stations: stationPool,
+          preferredBrands,
+          brandMode,
+        })
+      : {
+          ...planChargingRoute({
+            coords: base.coords,
+            distanceKm: base.distanceKm,
+            durationSec: base.durationSec,
+            wltpKm: body.wltpKm,
+            startSoc: body.startSoc,
+            endSoc: body.endSoc,
+            chargeTargetSoc,
+            stations: stationPool,
+          }),
+          llmUsed: false as const,
+        };
+
     let finalCoords = plan.coords;
     let finalDistance = plan.totalDistanceKm;
     let finalDuration = plan.durationSec;
@@ -93,7 +146,10 @@ export async function POST(request: NextRequest) {
       destination: body.destination,
       startSoc: body.startSoc,
       endSoc: body.endSoc,
-      chargeTargetSoc: body.chargeTargetSoc ?? 80,
+      chargeTargetSoc,
+      preferredBrands,
+      brandMode,
+      usedBrands: uniqueStopBrands(plan.stops),
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
