@@ -12,6 +12,7 @@ model User {
   email          String              @unique
   name           String
   passwordHash   String
+  role           String              @default("USER")
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   favorites      Favorite[]
@@ -19,6 +20,7 @@ model User {
   settings       UserSettings?
   favoriteBrands UserFavoriteBrand[]
   savedRoutes    SavedRoute[]
+  llmLogs        LlmLog[]
 }
 
 model Favorite {
@@ -95,4 +97,31 @@ model SavedRoute {
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model LlmLog {
+  id           String   @id @default(cuid())
+  provider     String
+  kind         String
+  model        String
+  status       String
+  durationMs   Int
+  requestJson  String
+  responseJson String?
+  error        String?
+  userId       String?
+  metaJson     String?
+  createdAt    DateTime @default(now())
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([kind])
+  @@index([provider])
+  @@index([userId])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

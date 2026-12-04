@@ -16,7 +16,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Region } from "react-native-maps";
@@ -131,25 +131,27 @@ export default function MapScreen() {
     void loadVehicles();
   }, [loadVehicles]);
 
-  useEffect(() => {
-    if (!user) {
-      setFavoriteBrands([]);
-      setUserSettings(null);
-      return;
-    }
-    void (async () => {
-      try {
-        const [favBrands, settings] = await Promise.all([
-          api.getFavoriteBrands(),
-          api.getSettings(),
-        ]);
-        setFavoriteBrands(favBrands.brands ?? []);
-        setUserSettings(settings.settings ?? null);
-      } catch {
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) {
         setFavoriteBrands([]);
+        setUserSettings(null);
+        return;
       }
-    })();
-  }, [user]);
+      void (async () => {
+        try {
+          const [favBrands, settings] = await Promise.all([
+            api.getFavoriteBrands(),
+            api.getSettings(),
+          ]);
+          setFavoriteBrands(favBrands.brands ?? []);
+          setUserSettings(settings.settings ?? null);
+        } catch {
+          setFavoriteBrands([]);
+        }
+      })();
+    }, [user]),
+  );
 
   useEffect(() => {
     (async () => {

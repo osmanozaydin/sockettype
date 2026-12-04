@@ -1,3 +1,6 @@
+import { getAppSettings } from "@/lib/app-settings";
+import { writeLlmLog } from "@/lib/llm-log";
+
 const DEFAULT_BASE = "https://evren-llmapi.ssyz.org.tr/v1";
 const DEFAULT_MODEL = "deepseek-v4.1-flash";
 
@@ -40,15 +43,31 @@ export async function evrenChat(params: {
   toolChoice?: "auto" | "none" | { type: "function"; function: { name: string } };
   maxTokens?: number;
   timeoutMs?: number;
+  userId?: string | null;
 }): Promise<EvrenMessage> {
   const apiKey = process.env.EVREN_API_KEY?.trim();
   if (!apiKey) throw new Error("EVREN_API_KEY tanımlı değil");
 
+  const settings = await getAppSettings().catch(() => null);
   const base = (process.env.EVREN_API_BASE?.trim() || DEFAULT_BASE).replace(
     /\/$/,
     "",
   );
-  const model = process.env.EVREN_MODEL?.trim() || DEFAULT_MODEL;
+  const model =
+    settings?.llm.chatModel?.trim() ||
+    process.env.EVREN_MODEL?.trim() ||
+    DEFAULT_MODEL;
+
+  const payload = {
+    model,
+    messages: params.messages,
+    tools: params.tools,
+    tool_choice: params.toolChoice ?? (params.tools ? "auto" : undefined),
+    max_tokens: params.maxTokens ?? 2048,
+    stream: false,
+  };
+
+  const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
@@ -62,27 +81,69 @@ export async function evrenChat(params: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        messages: params.messages,
-        tools: params.tools,
-        tool_choice: params.toolChoice ?? (params.tools ? "auto" : undefined),
-        max_tokens: params.maxTokens ?? 2048,
-        stream: false,
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
       cache: "no-store",
     });
 
     const data = (await res.json()) as EvrenChatResponse;
+    const durationMs = Date.now() - started;
     if (!res.ok) {
-      throw new Error(
-        data.error?.message ?? `Evren LLM hatası (${res.status})`,
-      );
+      const err =
+        data.error?.message ?? `Evren LLM hatası (${res.status})`;
+      await writeLlmLog({
+        provider: "evren",
+        kind: "chat",
+        model,
+        status: "error",
+        durationMs,
+        request: payload,
+        response: data,
+        error: err,
+        userId: params.userId,
+      });
+      throw new Error(err);
     }
     const message = data.choices?.[0]?.message;
-    if (!message) throw new Error("Evren LLM boş yanıt döndü");
+    if (!message) {
+      await writeLlmLog({
+        provider: "evren",
+        kind: "chat",
+        model,
+        status: "error",
+        durationMs,
+        request: payload,
+        response: data,
+        error: "Evren LLM boş yanıt döndü",
+        userId: params.userId,
+      });
+      throw new Error("Evren LLM boş yanıt döndü");
+    }
+    await writeLlmLog({
+      provider: "evren",
+      kind: "chat",
+      model,
+      status: "ok",
+      durationMs,
+      request: payload,
+      response: data,
+      userId: params.userId,
+    });
     return message;
+  } catch (error) {
+    if (!(error instanceof Error && error.message.includes("Evren"))) {
+      await writeLlmLog({
+        provider: "evren",
+        kind: "chat",
+        model,
+        status: "error",
+        durationMs: Date.now() - started,
+        request: payload,
+        error: error instanceof Error ? error.message : "unknown",
+        userId: params.userId,
+      });
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getAppSettings } from "@/lib/app-settings";
+import { getSessionUser } from "@/lib/auth";
 import { filterStationsByBrands, uniqueStopBrands } from "@/lib/brand-filter";
 import { getStations } from "@/lib/epdk";
 import { evrenConfigured } from "@/lib/evren";
 import { fetchOsrmRoute } from "@/lib/osrm";
+import { prisma } from "@/lib/prisma";
 import { planChargingRoute } from "@/lib/route-planner";
 import { smartPlanChargingRoute } from "@/lib/smart-route";
 
@@ -30,16 +33,32 @@ const schema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = schema.parse(await request.json());
+    const sessionUser = await getSessionUser();
+    let dbFavoriteBrands: string[] = [];
+    if (sessionUser) {
+      const rows = await prisma.userFavoriteBrand.findMany({
+        where: { userId: sessionUser.id },
+        include: { brand: true },
+      });
+      dbFavoriteBrands = rows.map((r) => r.brand.name);
+    }
     const preferredBrands = Array.from(
       new Set(
-        (body.preferredBrands ?? [])
+        [...(body.preferredBrands ?? []), ...dbFavoriteBrands]
           .map((b) => b.trim())
           .filter(Boolean),
       ),
     );
     const allowOtherBrands = body.allowOtherBrands === true;
-    const useLlm = body.useLlm ?? evrenConfigured();
+    const appSettings = await getAppSettings().catch(() => null);
+    const useLlm =
+      body.useLlm ??
+      (Boolean(appSettings?.llm.enabled) &&
+        evrenConfigured() &&
+        Boolean(appSettings?.llm.useDeepSeekTools || appSettings?.llm.useLayaGate));
     const chargeTargetSoc = body.chargeTargetSoc ?? 80;
+    const routeUsesFavoriteBrands =
+      appSettings?.mobile.routeUsesFavoriteBrands !== false;
 
     const base = await fetchOsrmRoute([body.origin, body.destination]);
     const { stations: allStations } = await getStations();
@@ -49,7 +68,9 @@ export async function POST(request: NextRequest) {
       preferredBrands,
     );
     const restrictToPreferred =
-      preferredBrands.length > 0 && !allowOtherBrands;
+      routeUsesFavoriteBrands &&
+      preferredBrands.length > 0 &&
+      !allowOtherBrands;
 
     if (restrictToPreferred) {
       const preferredPlan = planChargingRoute({

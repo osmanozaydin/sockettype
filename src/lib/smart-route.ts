@@ -1,3 +1,4 @@
+import { getAppSettings } from "@/lib/app-settings";
 import { distanceToPolylineMeters } from "@/lib/geo";
 import { evrenChat, type EvrenMessage, type EvrenTool } from "@/lib/evren";
 import { layaConfigured, layaScore, layaSystemOne, layaYes } from "@/lib/laya";
@@ -9,7 +10,6 @@ import type { StationSummary } from "@/lib/types";
 
 const CORRIDOR_METERS = 8000;
 const MAX_LIST = 80;
-const MAX_TOOL_ROUNDS = 6;
 
 export type SmartRouteInput = {
   coords: [number, number][];
@@ -156,9 +156,13 @@ export async function smartPlanChargingRoute(
   input: SmartRouteInput,
 ): Promise<SmartRouteOutput> {
   const deterministic = runPlan(input, input.stations);
+  const settings = await getAppSettings().catch(() => null);
+  const useLayaGate = settings?.llm.useLayaGate !== false;
+  const useDeepSeek = settings?.llm.useDeepSeekTools !== false;
+  const maxToolRounds = settings?.llm.maxToolRounds ?? 6;
 
   // Laya: hızlı karar — iyi deterministik planı DeepSeek ile gereksiz iyileştirme.
-  if (layaConfigured() && deterministic.ok) {
+  if (useLayaGate && layaConfigured() && deterministic.ok) {
     try {
       const answers = await layaSystemOne({
         state: [
@@ -195,9 +199,24 @@ export async function smartPlanChargingRoute(
           llmNotes: `Laya onayladı (güven ${confidence.toFixed(2)}).`,
         };
       }
+      if (!useDeepSeek) {
+        return {
+          ...deterministic,
+          llmUsed: true,
+          llmNotes: `Laya skoru ${confidence.toFixed(2)}; DeepSeek kapalı.`,
+        };
+      }
     } catch (error) {
       console.error("laya gate failed, continuing with DeepSeek", error);
     }
+  }
+
+  if (!useDeepSeek) {
+    return {
+      ...deterministic,
+      llmUsed: false,
+      llmNotes: undefined,
+    };
   }
 
   try {
@@ -236,7 +255,7 @@ export async function smartPlanChargingRoute(
       },
     ];
 
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    for (let round = 0; round < maxToolRounds; round++) {
       const assistant = await evrenChat({
         messages,
         tools,
