@@ -8,4 +8,8 @@ if [ -f ./node_modules/prisma/build/index.js ] || command -v npx >/dev/null 2>&1
   npx prisma db push --skip-generate --schema=./prisma/schema.prisma
 fi
 
+if [ -f ./scripts/ensure-admin.mjs ]; then
+  node ./scripts/ensure-admin.mjs
+fi
+
 exec "$@"

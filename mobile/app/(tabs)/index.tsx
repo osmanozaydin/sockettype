@@ -10,12 +10,15 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { BlurView } from "expo-blur";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -207,7 +210,8 @@ export default function MapScreen() {
 
     let sub: Location.LocationSubscription | null = null;
     let cancelled = false;
-    const { coords, cumKm } = buildRouteMetrics(routePlan.coords);
+    const plan = routePlan;
+    const { coords, cumKm } = buildRouteMetrics(plan.coords);
 
     void (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -217,13 +221,49 @@ export default function MapScreen() {
         return;
       }
 
+      // İlk konumu hemen al — navigasyon kamerası boş beklemesin
+      try {
+        const first = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.BestForNavigation,
+        });
+        if (!cancelled) {
+          const gps = {
+            lat: first.coords.latitude,
+            lng: first.coords.longitude,
+          };
+          const frame = frameFromGps({
+            coords,
+            cumKm,
+            stops: plan.stops,
+            gps,
+            headingDeg: first.coords.heading,
+            speedMps: first.coords.speed,
+            accuracyM: first.coords.accuracy,
+            previousProgressKm: progressRef.current,
+          });
+          progressRef.current = frame.progressKm;
+          setNavFrame(frame);
+          mapRef.current?.animateCameraTo({
+            lat: frame.position.lat,
+            lng: frame.position.lng,
+            heading: frame.bearing || frame.routeBearing || 0,
+            zoom: 17.5,
+            pitch: 55,
+          });
+        }
+      } catch {
+        // watch devam eder
+      }
+
       sub = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.BestForNavigation,
           timeInterval: 1000,
-          distanceInterval: 3,
+          distanceInterval: 2,
+          mayShowUserSettingsDialog: true,
         },
         (pos) => {
+          if (cancelled) return;
           const gps = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
@@ -231,7 +271,7 @@ export default function MapScreen() {
           const frame = frameFromGps({
             coords,
             cumKm,
-            stops: routePlan.stops,
+            stops: plan.stops,
             gps,
             headingDeg: pos.coords.heading,
             speedMps: pos.coords.speed,
@@ -251,7 +291,9 @@ export default function MapScreen() {
       cancelled = true;
       sub?.remove();
     };
-  }, [driving, routePlan]);
+    // coords kimliği değişince yeniden bağlan; her render'da routePlan objesi yetmez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driving, routePlan?.coords, routePlan?.stops]);
 
   const selectStation = useCallback((station: StationSummary) => {
     Keyboard.dismiss();
@@ -441,6 +483,8 @@ export default function MapScreen() {
 
       {!driving ? (
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Konumuma git"
           style={[
             styles.locateBtn,
             {
@@ -452,7 +496,20 @@ export default function MapScreen() {
           ]}
           onPress={() => void recenter()}
         >
-          <Text style={styles.locateText}>GPS</Text>
+          {Platform.OS === "ios" ? (
+            <BlurView
+              intensity={48}
+              tint="light"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, styles.locateFill]} />
+          )}
+          <Ionicons
+            name="navigate"
+            size={20}
+            color={colors.accentStrong}
+          />
         </Pressable>
       ) : null}
 
@@ -673,16 +730,19 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: colors.line,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.55)",
+    backgroundColor: "rgba(255,255,255,0.28)",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#12201A",
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    elevation: 5,
   },
-  locateText: { fontWeight: "800", color: colors.accentStrong, fontSize: 12 },
+  locateFill: {
+    backgroundColor: "rgba(255,255,255,0.78)",
+  },
 });

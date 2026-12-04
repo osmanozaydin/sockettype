@@ -1,5 +1,11 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
+import { StyleSheet, View } from "react-native";
 import MapView, {
   Circle,
   Marker,
@@ -68,9 +74,14 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
     ref,
   ) {
     const mapRef = useRef<MapView>(null);
+    const lastCamAt = useRef(0);
+    const lastHeading = useRef(0);
+    const drivingRef = useRef(driving);
+    drivingRef.current = driving;
 
     useImperativeHandle(ref, () => ({
       animateTo(lat, lng, delta = 0.04) {
+        if (drivingRef.current) return;
         mapRef.current?.animateToRegion(
           {
             latitude: lat,
@@ -95,7 +106,6 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
     }));
 
     const visible = useMemo(() => {
-      // Rota varken yalnızca rota durak marker'ları gösterilir (aşağıda).
       if (hideStations || driving || routePlan) return [];
       const filtered = stations.filter((s) => inBounds(s, region));
       if (filtered.length <= 250) return filtered;
@@ -112,19 +122,55 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
       return { done: [] as [number, number][], remaining: coords };
     }, [routePlan, driving, navFrame]);
 
+    // Sürüşe girince hemen navigasyon kamerasına geç
+    useEffect(() => {
+      if (!driving) {
+        lastCamAt.current = 0;
+        return;
+      }
+      const lat = navFrame?.position.lat ?? routePlan?.origin.lat;
+      const lng = navFrame?.position.lng ?? routePlan?.origin.lng;
+      if (lat == null || lng == null) return;
+      const heading =
+        navFrame?.bearing ||
+        navFrame?.routeBearing ||
+        lastHeading.current ||
+        0;
+      lastHeading.current = heading;
+      mapRef.current?.animateCamera(
+        {
+          center: { latitude: lat, longitude: lng },
+          heading,
+          pitch: 55,
+          zoom: 17.5,
+        },
+        { duration: 500 },
+      );
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [driving]);
+
+    // GPS frame'leri: throttle ile kamera takip (region state'e yazma)
     useEffect(() => {
       if (!driving || !navFrame) return;
+      const now = Date.now();
+      if (now - lastCamAt.current < 700) return;
+      lastCamAt.current = now;
+
+      const heading =
+        navFrame.bearing || navFrame.routeBearing || lastHeading.current || 0;
+      lastHeading.current = heading;
+
       mapRef.current?.animateCamera(
         {
           center: {
             latitude: navFrame.position.lat,
             longitude: navFrame.position.lng,
           },
-          heading: navFrame.bearing || navFrame.routeBearing || 0,
-          pitch: 50,
-          zoom: 17,
+          heading,
+          pitch: 55,
+          zoom: 17.5,
         },
-        { duration: 280 },
+        { duration: 400 },
       );
     }, [driving, navFrame]);
 
@@ -146,15 +192,23 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         style={StyleSheet.absoluteFill}
         provider={PROVIDER_DEFAULT}
         initialRegion={region}
-        onRegionChangeComplete={onRegionChangeComplete}
-        onPress={() => onMapPress?.()}
-        showsUserLocation
-        showsMyLocationButton={Platform.OS === "android"}
+        onRegionChangeComplete={(next) => {
+          // Sürüşte kamera animasyonu region state'i güncellerse sonsuz döngü/donma olur
+          if (drivingRef.current) return;
+          onRegionChangeComplete(next);
+        }}
+        onPress={() => {
+          if (drivingRef.current) return;
+          onMapPress?.();
+        }}
+        showsUserLocation={!driving}
+        showsMyLocationButton={false}
         showsCompass={!driving}
         rotateEnabled
-        pitchEnabled={driving}
+        pitchEnabled
         scrollEnabled={!driving}
         zoomEnabled={!driving}
+        toolbarEnabled={false}
       >
         {visible.map((station) => {
           const selected = station.id === selectedId;
@@ -201,15 +255,17 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
 
         {routePlan ? (
           <>
-            <Marker
-              coordinate={{
-                latitude: routePlan.origin.lat,
-                longitude: routePlan.origin.lng,
-              }}
-              pinColor="#2563EB"
-              title="Başlangıç"
-              tracksViewChanges={false}
-            />
+            {!driving ? (
+              <Marker
+                coordinate={{
+                  latitude: routePlan.origin.lat,
+                  longitude: routePlan.origin.lng,
+                }}
+                pinColor="#2563EB"
+                title="Başlangıç"
+                tracksViewChanges={false}
+              />
+            ) : null}
             <Marker
               coordinate={{
                 latitude: routePlan.destination.lat,
@@ -228,7 +284,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 }
                 title={`${stop.order}. ${stop.title}`}
                 description={stop.brand}
-                onPress={() =>
+                onPress={() => {
+                  if (drivingRef.current) return;
                   onSelect({
                     id: stop.stationId,
                     lat: stop.lat,
@@ -238,8 +295,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                     green: "HAYIR",
                     sockets: [],
                     available: stop.available,
-                  })
-                }
+                  });
+                }}
                 tracksViewChanges={false}
               />
             ))}
@@ -253,9 +310,9 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 latitude: navFrame.rawPosition.lat,
                 longitude: navFrame.rawPosition.lng,
               }}
-              radius={Math.max(8, navFrame.accuracyM ?? 20)}
-              strokeColor="rgba(37,99,235,0.45)"
-              fillColor="rgba(59,130,246,0.18)"
+              radius={Math.max(10, navFrame.accuracyM ?? 20)}
+              strokeColor="rgba(37,99,235,0.35)"
+              fillColor="rgba(59,130,246,0.14)"
             />
             <Marker
               coordinate={{
@@ -264,10 +321,11 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
               }}
               anchor={{ x: 0.5, y: 0.5 }}
               flat
-              rotation={0}
+              rotation={navFrame.bearing || navFrame.routeBearing || 0}
               tracksViewChanges={false}
             >
               <View style={styles.car}>
+                <View style={styles.carNose} />
                 <View style={styles.carBody} />
               </View>
             </Marker>
@@ -281,9 +339,20 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
 const styles = StyleSheet.create({
   car: {
     width: 28,
-    height: 28,
+    height: 36,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
+  },
+  carNose: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderBottomWidth: 10,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderBottomColor: colors.accentStrong,
+    marginBottom: -2,
   },
   carBody: {
     width: 14,

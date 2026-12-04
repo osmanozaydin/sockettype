@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin";
 
 const NAV = [
   { href: "/admin", label: "Özet" },
@@ -11,7 +13,16 @@ const NAV = [
   { href: "/admin/settings", label: "Ayarlar" },
 ];
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    redirect("/");
+  }
+
   return (
     <div className="min-h-screen bg-[#F3F6FB] text-[#1A2332]">
       <header className="border-b border-[#D5DEE8] bg-white/90 backdrop-blur">
@@ -21,6 +32,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               SocketType
             </p>
             <h1 className="text-lg font-bold">Admin Panel</h1>
+            <p className="text-xs text-[#5B6B7C]">{admin.email}</p>
           </div>
           <Link
             href="/"
