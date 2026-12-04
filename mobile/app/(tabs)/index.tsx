@@ -344,7 +344,7 @@ export default function MapScreen() {
         driving={driving}
         navFrame={navFrame}
         focusedStopId={focusedStopId}
-        hideStations={driving}
+        hideStations={Boolean(routePlan) || driving}
         onMapPress={() => {
           if (!(routeOpen || selected)) return;
           Keyboard.dismiss();
@@ -357,9 +357,10 @@ export default function MapScreen() {
           <View style={styles.card}>
             <View style={styles.brandRow}>
               <Image
-                source={require("../../assets/logo-sm.png")}
+                source={require("../../assets/logo-header.png")}
                 style={styles.logo}
                 resizeMode="contain"
+                accessibilityLabel="SocketType"
               />
               <View style={styles.topActions}>
                 <Pressable
@@ -583,11 +584,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 10,
-    gap: 8,
+    gap: 10,
+    minHeight: 44,
   },
   logo: {
-    width: 148,
-    height: 34,
+    width: 128,
+    height: 42,
+    marginLeft: -2,
   },
   topActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   pillBtn: {

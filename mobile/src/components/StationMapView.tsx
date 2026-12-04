@@ -95,12 +95,13 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
     }));
 
     const visible = useMemo(() => {
-      if (hideStations || driving) return [];
+      // Rota varken yalnızca rota durak marker'ları gösterilir (aşağıda).
+      if (hideStations || driving || routePlan) return [];
       const filtered = stations.filter((s) => inBounds(s, region));
       if (filtered.length <= 250) return filtered;
       const step = Math.ceil(filtered.length / 250);
       return filtered.filter((_, i) => i % step === 0);
-    }, [stations, region, hideStations, driving]);
+    }, [stations, region, hideStations, driving, routePlan]);
 
     const routeSplit = useMemo(() => {
       if (!routePlan?.coords?.length) return null;
