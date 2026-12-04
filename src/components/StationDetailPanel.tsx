@@ -283,13 +283,19 @@ export function StationDetailPanel({
           </div>
 
           {(detail.reportUrl || detail.reservationUrl) && (
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div
+              className={`grid gap-2 pt-1 ${
+                detail.reportUrl && detail.reservationUrl
+                  ? "grid-cols-2"
+                  : "grid-cols-1"
+              }`}
+            >
               {detail.reportUrl && (
                 <a
                   href={detail.reportUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-2xl border border-[var(--line)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg)]"
+                  className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-semibold hover:bg-[var(--bg)]"
                 >
                   Operatör sitesi
                 </a>
@@ -299,7 +305,7 @@ export function StationDetailPanel({
                   href={detail.reservationUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-2xl border border-[var(--line)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg)]"
+                  className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-semibold hover:bg-[var(--bg)]"
                 >
                   Rezervasyon
                 </a>
