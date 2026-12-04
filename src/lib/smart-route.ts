@@ -1,7 +1,12 @@
 import { getAppSettings } from "@/lib/app-settings";
 import { distanceToPolylineMeters } from "@/lib/geo";
 import { evrenChat, type EvrenMessage, type EvrenTool } from "@/lib/evren";
-import { layaConfigured, layaScore, layaSystemOne, layaYes } from "@/lib/laya";
+import {
+  layaConfigured,
+  layaScore01,
+  layaSystemOne,
+  layaYes,
+} from "@/lib/laya";
 import {
   planChargingRoute,
   type RoutePlanResult,
@@ -164,6 +169,12 @@ export async function smartPlanChargingRoute(
   // Laya: hızlı karar — iyi deterministik planı DeepSeek ile gereksiz iyileştirme.
   if (useLayaGate && layaConfigured() && deterministic.ok) {
     try {
+      const planConfidenceCriteria = [
+        "yetersiz: varış SoC riskli, çok fazla durak veya favori markalara uyumsuz",
+        "zayıf: kabul edilebilir ama durak/marka/SoC iyileştirilebilir",
+        "yeterli: güvenli varış SoC, makul durak sayısı, marka uyumu iyi",
+        "çok iyi: iyileştirmeye gerek yok, plan net ve güvenli",
+      ];
       const answers = await layaSystemOne({
         state: [
           `EV şarj rota planı: ${input.distanceKm.toFixed(1)} km,`,
@@ -179,18 +190,23 @@ export async function smartPlanChargingRoute(
           plan_confidence: {
             type: "score",
             instructions:
-              "Bu deterministik şarj planının yeterlilik skoru (0-1). Az durak, güvenli varış SoC ve tercih markalarına uyum yüksek skor verir.",
+              "Bu deterministik EV şarj planı ne kadar yeterli? Az durak, güvenli varış SoC ve tercih markalarına uyum daha yüksek seviye demektir.",
+            criteria: planConfidenceCriteria,
           },
           refine_with_llm: {
             type: "noul",
             instructions:
-              "Planı ek bir LLM ile iyileştirmek gerekir mi? Evet = iyileştir, Hayır = mevcut plan yeterli.",
+              "Bu planı ek bir LLM ile yeniden iyileştirmek gerekir mi?",
+            criteria: {
+              true: "plan zayıf veya riskli; LLM ile durak/marka seçimini iyileştirmek gerekir",
+              false: "mevcut plan yeterli; ek LLM iyileştirmesi gereksiz",
+            },
           },
         },
         timeoutMs: 6_000,
       });
 
-      const confidence = layaScore(answers, "plan_confidence") ?? 0;
+      const confidence = layaScore01(answers, "plan_confidence") ?? 0;
       const shouldRefine = layaYes(answers, "refine_with_llm", 0.55);
       if (!shouldRefine && confidence >= 0.55) {
         return {
