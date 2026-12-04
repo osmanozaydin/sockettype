@@ -290,7 +290,7 @@ export function SettingsPanel({
         <form onSubmit={(e) => void saveProfile(e)} className="space-y-4">
           <div className="panel-2 flex items-center gap-4 p-4">
             <span
-              className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold text-[#041021]"
+              className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold text-white"
               style={{ background: "var(--grad)" }}
             >
               {user.name.trim().charAt(0).toLocaleUpperCase("tr-TR")}
@@ -392,7 +392,7 @@ export function SettingsPanel({
             }}
           >
             <p className="flex items-center gap-2 text-sm font-semibold">
-              <Plus size={16} className="text-[#7fd9ff]" />
+              <Plus size={16} className="text-[var(--accent)]" />
               Yeni araç ekle
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -494,7 +494,7 @@ export function SettingsPanel({
             <div key={s.label} className="panel-2 p-4">
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-medium">{s.label}</span>
-                <span className="num font-display text-2xl font-bold">%{s.value}</span>
+                <span className="num font-display text-2xl">%{s.value}</span>
               </div>
               <input
                 type="range"
@@ -543,7 +543,7 @@ export function SettingsPanel({
                 <label
                   key={b.id}
                   className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition ${
-                    checked ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"
+                    checked ? "bg-black/[0.06]" : "hover:bg-black/[0.03]"
                   }`}
                 >
                   <input

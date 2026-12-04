@@ -87,13 +87,14 @@ export default function SocialDiscoverScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  title: { fontSize: 32, fontWeight: "900", color: colors.ink },
+  title: { letterSpacing: -0.8,
+    fontSize: 32, fontWeight: "600", color: colors.ink },
   sub: { marginTop: 6, color: colors.muted, marginBottom: 18 },
   section: {
     marginTop: 18,
     marginBottom: 10,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
   },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -111,8 +112,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  topicTitle: { fontSize: 17, fontWeight: "800", color: colors.ink },
+  topicTitle: { fontSize: 17, fontWeight: "600", color: colors.ink },
   topicCopy: { marginTop: 4, color: colors.muted, lineHeight: 20 },
   topicMeta: { marginTop: 8, color: colors.accent, fontWeight: "700", fontSize: 12 },
-  like: { marginTop: 8, color: colors.social, fontWeight: "800" },
+  like: { marginTop: 8, color: colors.social, fontWeight: "600" },
 });

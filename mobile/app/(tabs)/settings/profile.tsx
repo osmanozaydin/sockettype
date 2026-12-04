@@ -106,11 +106,11 @@ const styles = StyleSheet.create({
   btn: {
     marginTop: 8,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
     alignItems: "center",
   },
-  btnText: { color: colors.onAccent, fontWeight: "800" },
+  btnText: { color: colors.onAccent, fontWeight: "600" },
   error: {
     color: colors.danger,
     backgroundColor: colors.dangerSoft,

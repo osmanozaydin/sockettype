@@ -129,7 +129,8 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
   },
-  value: { marginTop: 2, fontSize: 22, fontWeight: "800", color: colors.ink },
+  value: { marginTop: 2, letterSpacing: -0.8,
+    fontSize: 22, fontWeight: "600", color: colors.ink },
   stepper: { flexDirection: "row", gap: 8 },
   stepBtn: {
     width: 40,
@@ -145,11 +146,11 @@ const styles = StyleSheet.create({
   btn: {
     marginTop: 8,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
     alignItems: "center",
   },
-  btnText: { color: colors.onAccent, fontWeight: "800" },
+  btnText: { color: colors.onAccent, fontWeight: "600" },
   error: {
     color: colors.danger,
     backgroundColor: colors.dangerSoft,

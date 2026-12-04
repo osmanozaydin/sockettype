@@ -6,13 +6,13 @@ type BrandMarkProps = {
 };
 
 const sizeMap = {
-  sm: { mark: 28, text: "text-[17px]" },
-  md: { mark: 34, text: "text-[20px]" },
-  lg: { mark: 44, text: "text-[26px]" },
+  sm: { mark: 24, text: "text-[15px]" },
+  md: { mark: 28, text: "text-[17px]" },
+  lg: { mark: 40, text: "text-[22px]" },
 } as const;
 
 /**
- * Koyu zemin logosu: renkli pin işareti + yazı.
+ * Logo: grafit kare işaret + Geist yazı.
  * Link değildir; gerekiyorsa çağıran taraf <Link> ile sarar.
  */
 export function BrandMark({
@@ -29,7 +29,7 @@ export function BrandMark({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/brand/sockettype-mark-dark.png"
+        src="/brand/sockettype-mark-relay.png"
         alt=""
         width={dims.mark}
         height={dims.mark}
@@ -39,9 +39,9 @@ export function BrandMark({
       />
       {!markOnly && (
         <span
-          className={`font-display font-bold leading-none tracking-[-0.04em] text-[var(--ink)] ${dims.text}`}
+          className={`font-display leading-none tracking-[-0.03em] text-[var(--ink)] ${dims.text}`}
         >
-          Socket<span className="text-grad">Type</span>
+          SocketType
         </span>
       )}
     </span>

@@ -14,7 +14,7 @@ import {
   MessageCircle,
   Plus,
   Send,
-  Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -208,7 +208,7 @@ export default function SosyalPage() {
           <div className="flex flex-wrap items-end justify-between gap-3 px-1">
             <div>
               <p className="eyebrow">Topluluk</p>
-              <h1 className="font-display mt-2 text-[40px] font-extrabold leading-none md:text-[56px]">
+              <h1 className="font-display mt-2 text-[40px] leading-none md:text-[56px]">
                 ST <span className="text-grad-social">Sosyal</span>
               </h1>
             </div>
@@ -217,10 +217,10 @@ export default function SosyalPage() {
           {/* Hikayeler */}
           <div className="no-scrollbar -mx-4 mt-6 flex gap-3.5 overflow-x-auto px-5 pb-2 md:mx-0 md:px-1">
             <label className="flex w-[68px] shrink-0 cursor-pointer flex-col items-center gap-1.5">
-              <span className="relative grid h-[64px] w-[64px] place-items-center rounded-full border-2 border-dashed border-[var(--line-strong)] bg-white/[0.03] transition hover:border-[#ff8fb4]">
+              <span className="relative grid h-[64px] w-[64px] place-items-center rounded-full border-2 border-dashed border-[var(--line-strong)] bg-black/[0.03] transition hover:border-[#ff8fb4]">
                 {user ? <Avatar name={user.name} size={52} /> : null}
                 <span
-                  className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-[var(--bg)] text-[#1c0610]"
+                  className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-[var(--bg)] text-white"
                   style={{ background: "var(--grad-social)" }}
                 >
                   <Plus size={14} strokeWidth={3} />
@@ -281,7 +281,7 @@ export default function SosyalPage() {
                   {user ? (
                     <Avatar name={user.name} size={40} />
                   ) : (
-                    <span className="h-10 w-10 shrink-0 rounded-full bg-white/[0.06]" />
+                    <span className="h-10 w-10 shrink-0 rounded-full bg-black/[0.06]" />
                   )}
                   <textarea
                     value={text}
@@ -300,7 +300,7 @@ export default function SosyalPage() {
                     <img
                       src={imageUrl}
                       alt=""
-                      className="max-h-56 rounded-2xl border border-[var(--line)] object-cover"
+                      className="max-h-56 rounded-[14px] border border-[var(--line)] object-cover"
                     />
                     <button
                       type="button"
@@ -314,7 +314,7 @@ export default function SosyalPage() {
                 ) : null}
                 <div className="mt-3 flex items-center gap-2 border-t border-[var(--line)] pt-3 sm:ml-[52px]">
                   <label
-                    className="btn btn-quiet btn-sm btn-icon cursor-pointer text-[#ff8fb4]"
+                    className="btn btn-quiet btn-sm btn-icon cursor-pointer text-[var(--pink)]"
                     aria-label="Görsel ekle"
                     title="Görsel ekle"
                   >
@@ -369,7 +369,7 @@ export default function SosyalPage() {
               <div className="mt-4 space-y-3">
                 {posts.length === 0 && (
                   <div className="panel flex flex-col items-center px-6 py-14 text-center">
-                    <Sparkles size={26} className="text-[#ff8fb4]" />
+                    <Users size={26} className="text-[var(--pink)]" />
                     <p className="mt-3 font-semibold">Akış şimdilik sessiz</p>
                     <p className="mt-1 text-sm text-[var(--muted)]">İlk paylaşımı sen yap.</p>
                   </div>
@@ -417,7 +417,7 @@ export default function SosyalPage() {
                         type="button"
                         onClick={() => void toggleLike(post.id)}
                         className={`btn btn-sm btn-quiet gap-1.5 ${
-                          post.likedByMe ? "!text-[#ff5c93]" : ""
+                          post.likedByMe ? "!text-[var(--pink)]" : ""
                         }`}
                         aria-pressed={post.likedByMe}
                       >
@@ -433,7 +433,7 @@ export default function SosyalPage() {
                           <button
                             key={tag}
                             type="button"
-                            className="rounded-lg px-2 py-1 text-xs font-semibold text-[#ff8fb4] transition hover:bg-[var(--pink-soft)]"
+                            className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--pink)] transition hover:bg-[var(--pink-soft)]"
                             onClick={() => filterBy(`hashtag=${encodeURIComponent(tag)}`)}
                           >
                             #{tag}
@@ -451,7 +451,7 @@ export default function SosyalPage() {
             <div className="mt-5 space-y-4">
               <div className="panel p-5">
                 <h2 className="flex items-center gap-2 font-semibold">
-                  <Flame size={17} className="text-[#ff9f5a]" />
+                  <Flame size={17} className="text-[var(--accent)]" />
                   Gündemdeki etiketler
                 </h2>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -462,7 +462,7 @@ export default function SosyalPage() {
                       className="chip"
                       onClick={() => filterBy(`hashtag=${encodeURIComponent(h.tag)}`)}
                     >
-                      <span className="text-[#ff8fb4]">#</span>
+                      <span className="text-[var(--pink)]">#</span>
                       {h.tag}
                       <span className="num text-[var(--faint)]">{h.count}</span>
                     </button>
@@ -475,7 +475,7 @@ export default function SosyalPage() {
               <div className="space-y-2.5">
                 {(discover?.trending ?? []).map((item, i) => (
                   <div key={item.id} className="panel flex gap-4 p-4">
-                    <span className="num font-display w-6 shrink-0 text-2xl font-bold text-[var(--faint)]">
+                    <span className="num font-display w-6 shrink-0 text-2xl text-[var(--faint)]">
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -485,7 +485,7 @@ export default function SosyalPage() {
                       <p className="mt-1 line-clamp-3 text-[14.5px] leading-relaxed">
                         {item.text}
                       </p>
-                      <p className="mt-2 flex items-center gap-1 text-xs text-[#ff8fb4]">
+                      <p className="mt-2 flex items-center gap-1 text-xs text-[var(--pink)]">
                         <Heart size={12} fill="currentColor" />
                         <span className="num">{item.likeCount}</span>
                       </p>
@@ -505,11 +505,11 @@ export default function SosyalPage() {
                   className="group panel relative overflow-hidden p-5 text-left transition hover:border-[var(--line-strong)]"
                   onClick={() => filterBy(`topic=${encodeURIComponent(topic.slug)}`)}
                 >
-                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#ff5c93]/15 blur-2xl transition group-hover:bg-[#ff5c93]/25" />
-                  <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-[var(--pink-soft)] text-[#ff8fb4]">
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#ff5c93]/15 hidden blur-2xl transition group-hover:bg-[#ff5c93]/25" />
+                  <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-[var(--pink-soft)] text-[var(--pink)]">
                     <Hash size={18} />
                   </span>
-                  <p className="font-display relative mt-4 text-xl font-bold">{topic.name}</p>
+                  <p className="font-display relative mt-4 text-xl">{topic.name}</p>
                   <p className="relative mt-1 line-clamp-2 text-sm text-[var(--muted)]">
                     {topic.description}
                   </p>
@@ -524,7 +524,7 @@ export default function SosyalPage() {
 
         <aside className="hidden space-y-4 lg:block">
           <div className="panel sticky top-28 overflow-hidden p-5">
-            <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#ff5c93]/20 blur-3xl" />
+            <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#ff5c93]/20 hidden blur-3xl" />
             {user ? (
               <div className="relative">
                 <Avatar name={user.name} size={56} />
@@ -536,7 +536,7 @@ export default function SosyalPage() {
               </div>
             ) : (
               <div className="relative">
-                <p className="font-display text-2xl font-bold leading-tight">
+                <p className="font-display text-2xl leading-tight">
                   Topluluğa katıl
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
@@ -561,7 +561,7 @@ export default function SosyalPage() {
                       key={h.tag}
                       type="button"
                       onClick={() => filterBy(`hashtag=${encodeURIComponent(h.tag)}`)}
-                      className="flex w-full items-center justify-between rounded-xl px-2 py-2 text-left text-sm transition hover:bg-white/[0.04]"
+                      className="flex w-full items-center justify-between rounded-xl px-2 py-2 text-left text-sm transition hover:bg-black/[0.04]"
                     >
                       <span className="font-medium">#{h.tag}</span>
                       <span className="num text-xs text-[var(--faint)]">{h.count}</span>
@@ -584,7 +584,7 @@ export default function SosyalPage() {
           className="fixed inset-0 z-[2500] flex items-center justify-center bg-black/95 p-0 sm:p-6"
           onClick={() => setViewerStory(null)}
         >
-          <div className="relative h-full w-full overflow-hidden sm:h-auto sm:max-w-sm sm:rounded-[28px]">
+          <div className="relative h-full w-full overflow-hidden sm:h-auto sm:max-w-sm sm:rounded-[20px]">
             <div className="absolute inset-x-3 top-3 z-10 h-[3px] overflow-hidden rounded-full bg-white/25" style={{ top: "max(12px, env(safe-area-inset-top))" }}>
               <div className="h-full w-full rounded-full bg-white" />
             </div>

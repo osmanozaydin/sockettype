@@ -3,12 +3,14 @@ import {
   ArrowRight,
   ArrowUpRight,
   BatteryCharging,
-  Map as MapIcon,
+  MapPin,
   Navigation,
   Newspaper,
+  Route,
+  Search,
   Share2,
-  Sparkles,
   Star,
+  Users,
   Zap,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
@@ -17,26 +19,57 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+const MODULES = [
+  {
+    href: "/map",
+    icon: MapPin,
+    tone: "var(--c-blue)",
+    title: "Harita ve rota",
+    copy: "İstasyonları keşfet, menziline göre şarj duraklarını planla.",
+    tag: "Harita",
+  },
+  {
+    href: "/haberler",
+    icon: Newspaper,
+    tone: "var(--c-violet)",
+    title: "EV haberleri",
+    copy: "Elektrikli araç ve şarj dünyasından seçilmiş haberler.",
+    tag: "Gündem",
+  },
+  {
+    href: "/sosyal",
+    icon: Users,
+    tone: "var(--c-rose)",
+    title: "ST Sosyal",
+    copy: "Yolculuklarını paylaş, sürücüleri takip et, hikâye at.",
+    tag: "Topluluk",
+  },
+];
+
 const FEATURES = [
   {
     icon: Navigation,
+    tone: "var(--c-blue)",
     title: "Akıllı rota",
-    copy: "Aracının WLTP menziline göre şarj duraklarını otomatik planlar.",
+    copy: "WLTP menziline göre şarj durakları otomatik seçilir.",
   },
   {
     icon: Star,
+    tone: "var(--c-amber)",
     title: "Favori firmalar",
-    copy: "Sevdiğin operatörler öncelikli; gerekirse diğerlerine geçer.",
+    copy: "Sevdiğin operatörler öncelikli, gerekirse diğerleri.",
   },
   {
     icon: BatteryCharging,
+    tone: "var(--ok)",
     title: "Canlı müsaitlik",
     copy: "Soket durumu, güç ve ödeme seçenekleri tek bakışta.",
   },
   {
     icon: Share2,
-    title: "Tesla’ya gönder",
-    copy: "Rotayı tek dokunuşla araca ya da harita uygulamana paylaş.",
+    tone: "var(--c-teal)",
+    title: "Araca gönder",
+    copy: "Rotayı Tesla’na ya da harita uygulamana paylaş.",
   },
 ];
 
@@ -45,13 +78,12 @@ async function latestNews() {
     return await prisma.newsArticle.findMany({
       where: { published: true },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 3,
+      take: 5,
       select: {
         id: true,
         slug: true,
         title: true,
         summary: true,
-        coverImage: true,
         publishedAt: true,
         createdAt: true,
       },
@@ -61,305 +93,217 @@ async function latestNews() {
   }
 }
 
+async function platformStats() {
+  try {
+    const [brands, routes, posts, news] = await Promise.all([
+      prisma.chargingBrand.count(),
+      prisma.savedRoute.count(),
+      prisma.post.count(),
+      prisma.newsArticle.count({ where: { published: true } }),
+    ]);
+    return { brands, routes, posts, news };
+  } catch {
+    return null;
+  }
+}
+
+function fmt(n: number) {
+  return new Intl.NumberFormat("tr-TR").format(n);
+}
+
 export default async function HomePage() {
-  const news = await latestNews();
+  const [news, stats] = await Promise.all([latestNews(), platformStats()]);
+
+  const kpis = [
+    { label: "Şarj firması", value: stats?.brands, hint: "haritada" },
+    { label: "Planlanan rota", value: stats?.routes, hint: "kayıtlı" },
+    { label: "Paylaşım", value: stats?.posts, hint: "ST Sosyal" },
+    { label: "Haber", value: stats?.news, hint: "yayında" },
+  ].filter((k) => (k.value ?? 0) > 0);
 
   return (
     <div className="relative min-h-dvh dock-clear">
-      <div className="ambient" />
-      <PlatformHeader
-        mobileAction={
-          <Link href="/map" className="btn btn-primary btn-sm">
-            <MapIcon size={15} strokeWidth={2.4} />
-            Harita
-          </Link>
-        }
-      />
+      <PlatformHeader />
 
-      <main className="relative">
-        <div className="grid-lines pointer-events-none absolute inset-x-0 top-0 h-[720px]" />
-
-        {/* ── HERO ── */}
-        <section className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-16 pt-10 md:grid-cols-[1.15fr_0.85fr] md:items-center md:px-6 md:pb-24 md:pt-20">
-          <div className="stagger">
-            <span className="badge badge-teal">
-              <span className="dot pulse-live" />
-              Türkiye geneli şarj ağı
-            </span>
-            <h1 className="font-display mt-6 text-[44px] font-extrabold leading-[0.95] sm:text-6xl md:text-[80px]">
-              Şarjı bul.
-              <br />
-              Rotayı çiz.
-              <br />
-              <span className="text-grad">Yolda kal.</span>
-            </h1>
-            <p className="mt-6 max-w-md text-[16px] leading-relaxed text-[var(--muted)] md:text-lg">
-              Elektrikli yaşam için tek uygulama. İstasyonları keşfet, menziline
-              göre rota planla, gündemi takip et ve toplulukla paylaş.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/map" className="btn btn-primary btn-lg">
-                Haritayı aç
-                <ArrowRight size={18} strokeWidth={2.4} />
-              </Link>
-              <Link href="/sosyal" className="btn btn-ghost btn-lg">
-                ST Sosyal
-              </Link>
-            </div>
-          </div>
-
-          {/* Örnek rota kartı */}
-          <div className="relative mx-auto w-full max-w-[400px] md:mx-0 md:justify-self-end">
-            <div className="absolute -inset-8 rounded-[48px] bg-[radial-gradient(circle_at_30%_20%,rgba(61,139,255,0.35),transparent_60%),radial-gradient(circle_at_80%_90%,rgba(31,216,176,0.28),transparent_55%)] blur-2xl" />
-            <div className="glass-strong ring-grad animate-float relative rounded-[30px] p-5">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Örnek rota</span>
-                <span className="badge badge-muted num">452 km</span>
-              </div>
-              <p className="font-display mt-3 text-[26px] font-bold leading-tight">
-                İstanbul <span className="text-[var(--faint)]">→</span> Ankara
+      <main className="mx-auto max-w-6xl px-4 md:px-6">
+        {/* ── Hero ── */}
+        <section className="hero mt-4 md:mt-6">
+          <div className="grid-lines" />
+          <div className="relative grid gap-8 p-6 md:grid-cols-[1.15fr_1fr] md:p-10">
+            <div className="animate-rise">
+              <span className="badge badge-teal">
+                <span className="dot dot-live" />
+                Canlı istasyon verisi
+              </span>
+              <h1 className="font-display mt-5 text-[34px] leading-[1.05] md:text-[48px]">
+                Elektrikli yolculuğun
+                <br />
+                <span className="text-[var(--faint)]">tek kontrol paneli.</span>
+              </h1>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--muted)]">
+                Şarj istasyonlarını bul, aracının menziline göre rota çiz, EV
+                gündemini ve topluluğu tek yerden takip et.
               </p>
-
-              <div className="mt-5 space-y-0">
-                {[
-                  { label: "Başlangıç", meta: "%85", tone: "start" },
-                  { label: "1. şarj durağı", meta: "%22 → %80", tone: "stop" },
-                  { label: "Varış", meta: "%31", tone: "end" },
-                ].map((row, i, arr) => (
-                  <div key={row.label} className="relative flex gap-3 pb-4 last:pb-0">
-                    {i < arr.length - 1 && (
-                      <span className="absolute left-[13px] top-7 h-[calc(100%-20px)] w-[2px] rounded-full bg-gradient-to-b from-[#3d8bff] to-[#1fd8b0] opacity-60" />
-                    )}
-                    <span
-                      className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] text-[11px] font-bold ${
-                        row.tone === "stop"
-                          ? "bg-[var(--grad)] text-[#041021]"
-                          : row.tone === "end"
-                            ? "bg-[var(--teal)] text-[#041021]"
-                            : "bg-white text-[#041021]"
-                      }`}
-                      style={row.tone === "stop" ? { background: "var(--grad)" } : undefined}
-                    >
-                      {row.tone === "stop" ? <Zap size={14} strokeWidth={2.6} /> : row.tone === "end" ? "B" : "A"}
-                    </span>
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3 pt-0.5">
-                      <span className="text-sm font-medium text-[var(--ink-2)]">
-                        {row.label}
-                      </span>
-                      <span className="num text-sm text-[var(--ink)]">{row.meta}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5 rounded-2xl bg-white/[0.04] p-3.5">
-                <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-                  <span>Batarya</span>
-                  <span className="num text-[var(--teal)]">%80 hedef</span>
-                </div>
-                <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-                  <div
-                    className="h-full w-[80%] rounded-full"
-                    style={{ background: "var(--grad)" }}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                {[
-                  ["Süre", "4s 52dk"],
-                  ["Durak", "1"],
-                  ["Menzil", "410 km"],
-                ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl bg-white/[0.03] px-2 py-2.5">
-                    <p className="text-[10.5px] text-[var(--faint)]">{k}</p>
-                    <p className="num mt-0.5 text-[13px] text-[var(--ink)]">{v}</p>
-                  </div>
-                ))}
+              <div className="mt-7 flex flex-wrap gap-2">
+                <Link href="/map" className="btn btn-white btn-lg">
+                  <Route size={16} />
+                  Rota planla
+                </Link>
+                <Link href="/map" className="btn btn-ghost btn-lg">
+                  İstasyonları gör
+                  <ArrowRight size={15} />
+                </Link>
               </div>
             </div>
-          </div>
-        </section>
 
-        {/* ── BENTO ── */}
-        <section className="relative mx-auto max-w-6xl px-5 pb-20 md:px-6">
-          <div className="grid gap-4 md:grid-cols-6 md:grid-rows-[auto_auto]">
+            {/* Rota önizleme kartı */}
             <Link
               href="/map"
-              className="group panel relative overflow-hidden p-6 md:col-span-4 md:row-span-2 md:min-h-[380px] md:p-8"
+              className="group relative self-center rounded-[var(--radius-lg)] border border-[var(--line-2)] bg-[var(--surface)] shadow-[var(--shadow-md)] transition hover:border-[var(--line-3)]"
             >
-              <div className="absolute inset-0 opacity-70 transition duration-500 group-hover:opacity-100">
-                <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#3d8bff]/25 blur-3xl" />
-                <div className="absolute -bottom-24 left-10 h-72 w-72 rounded-full bg-[#1fd8b0]/20 blur-3xl" />
-                <svg
-                  className="absolute inset-0 h-full w-full opacity-60"
-                  viewBox="0 0 600 380"
-                  fill="none"
-                  preserveAspectRatio="xMidYMid slice"
-                >
-                  <path
-                    d="M40 330 C 160 300, 170 180, 290 190 S 430 90, 560 60"
-                    stroke="url(#g1)"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeDasharray="2 12"
-                  />
-                  <circle cx="290" cy="190" r="9" fill="#1fd8b0" />
-                  <circle cx="290" cy="190" r="20" stroke="#1fd8b0" strokeOpacity="0.35" strokeWidth="2" />
-                  <circle cx="40" cy="330" r="7" fill="#fff" />
-                  <circle cx="560" cy="60" r="7" fill="#3d8bff" />
-                  <defs>
-                    <linearGradient id="g1" x1="0" y1="0" x2="600" y2="0">
-                      <stop stopColor="#3d8bff" />
-                      <stop offset="1" stopColor="#1fd8b0" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              </div>
-              <div className="relative flex h-full flex-col">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.07] text-[#7fd9ff]">
-                  <MapIcon size={22} />
+              <div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-3">
+                <Search size={15} className="text-[var(--faint)]" />
+                <span className="flex-1 text-[13.5px] text-[var(--faint)]">
+                  Nereye gidiyorsun?
                 </span>
-                <div className="mt-auto pt-24 md:pt-0">
-                  <p className="eyebrow">Şarj</p>
-                  <h2 className="font-display mt-2 text-3xl font-bold md:text-5xl">
-                    Harita & Rota
-                  </h2>
-                  <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[var(--muted)]">
-                    Türkiye genelinde istasyonları keşfet, akıllı rota planla,
-                    sürüş modunda yolda kal.
-                  </p>
-                  <span className="btn btn-white btn-sm mt-6 w-fit">
-                    Haritaya gir
-                    <ArrowUpRight size={15} strokeWidth={2.4} />
-                  </span>
-                </div>
+                <span className="kbd">↵</span>
               </div>
-            </Link>
-
-            <Link
-              href="/haberler"
-              className="group panel relative overflow-hidden p-6 md:col-span-2"
-            >
-              <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#8b7bff]/25 blur-3xl transition group-hover:bg-[#8b7bff]/35" />
-              <div className="relative">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.07] text-[#b3a9ff]">
-                  <Newspaper size={20} />
-                </span>
-                <p className="eyebrow mt-10">Gündem</p>
-                <h2 className="font-display mt-1.5 text-2xl font-bold">EV Haberleri</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                  Elektrikli araç ve şarj dünyasından seçilmiş haberler.
-                </p>
+              <div className="space-y-0 px-4 py-3">
+                <RouteStep tone="var(--ink)" label="İstanbul" meta="Başlangıç · %82" />
+                <RouteStep
+                  tone="var(--c-blue)"
+                  label="Bolu Dağı · 180 kW"
+                  meta="Durak 1 · 18 dk şarj"
+                  icon
+                />
+                <RouteStep tone="var(--ok)" label="Ankara" meta="Varış · %24" last />
               </div>
-              <ArrowUpRight
-                size={20}
-                className="absolute right-5 top-6 text-[var(--faint)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ink)]"
-              />
-            </Link>
-
-            <Link
-              href="/sosyal"
-              className="group panel relative overflow-hidden p-6 md:col-span-2"
-            >
-              <div className="absolute -bottom-14 -right-10 h-48 w-48 rounded-full bg-[#ff5c93]/25 blur-3xl transition group-hover:bg-[#ff5c93]/35" />
-              <div className="relative">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.07] text-[#ff8fb4]">
-                  <Sparkles size={20} />
-                </span>
-                <p className="eyebrow mt-10">Topluluk</p>
-                <h2 className="font-display mt-1.5 text-2xl font-bold">ST Sosyal</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                  Paylaş, takip et, 24 saatlik hikayeler at.
-                </p>
+              <div className="grid grid-cols-3 border-t border-[var(--line)] text-center">
+                {[
+                  ["452", "km"],
+                  ["4s 51dk", "süre"],
+                  ["1", "durak"],
+                ].map(([v, l]) => (
+                  <div key={l} className="border-r border-[var(--line)] py-3 last:border-r-0">
+                    <div className="text-[15px] font-semibold tabular-nums tracking-tight">
+                      {v}
+                    </div>
+                    <div className="eyebrow mt-0.5">{l}</div>
+                  </div>
+                ))}
               </div>
-              <ArrowUpRight
-                size={20}
-                className="absolute right-5 top-6 text-[var(--faint)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ink)]"
-              />
             </Link>
           </div>
         </section>
 
-        {/* ── FEATURES ── */}
-        <section className="relative mx-auto max-w-6xl px-5 pb-20 md:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="font-display max-w-md text-3xl font-bold leading-tight md:text-4xl">
-              Yola çıkmadan önce
-              <br />
-              <span className="text-[var(--muted)]">bilmen gereken her şey.</span>
-            </h2>
-          </div>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icon, title, copy }) => (
-              <div key={title} className="panel p-5">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--accent-soft)] text-[#8db8ff]">
-                  <Icon size={19} />
+        {/* ── KPI ── */}
+        {kpis.length >= 2 && (
+          <section
+            className={`kpis mt-4 grid-cols-2 ${kpis.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}
+          >
+            {kpis.map((k) => (
+              <div key={k.label} className="kpi">
+                <div className="eyebrow">{k.label}</div>
+                <div className="kpi-value mt-2">{fmt(k.value ?? 0)}</div>
+                <div className="mt-1 text-[12px] text-[var(--faint)]">{k.hint}</div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* ── Modüller + haberler ── */}
+        <section className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <div className="panel overflow-hidden">
+            <div className="card-head">
+              <h3>Modüller</h3>
+              <span className="eyebrow">03</span>
+            </div>
+            {MODULES.map(({ href, icon: Icon, tone, title, copy, tag }) => (
+              <Link key={title} href={href} className="flow-row group">
+                <span className="tile" style={{ ["--tone" as string]: tone }}>
+                  <Icon size={16} />
                 </span>
-                <h3 className="mt-4 text-[15px] font-semibold">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{copy}</p>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="text-[14px] font-medium">{title}</span>
+                    <span className="eyebrow hidden sm:inline">{tag}</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">
+                    {copy}
+                  </span>
+                </span>
+                <ArrowUpRight
+                  size={16}
+                  className="text-[var(--faint)] transition group-hover:text-[var(--ink)]"
+                />
+              </Link>
+            ))}
+          </div>
+
+          <div className="panel overflow-hidden">
+            <div className="card-head">
+              <h3>Son haberler</h3>
+              <Link
+                href="/haberler"
+                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                Tümü
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+            {news.length === 0 ? (
+              <div className="px-5 py-10 text-center text-[13px] text-[var(--faint)]">
+                Henüz haber yok.
+              </div>
+            ) : (
+              news.map((a) => (
+                <Link key={a.id} href={`/haberler/${a.slug}`} className="flow-row group">
+                  <span className="mono w-14 shrink-0 text-[11px] uppercase tabular-nums text-[var(--faint)]">
+                    {(a.publishedAt ?? a.createdAt).toLocaleDateString("tr-TR", {
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium group-hover:text-[var(--accent)]">
+                    {a.title}
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        {/* ── Özellikler ── */}
+        <section className="mt-12">
+          <p className="eyebrow">Neler yapabilirsin</p>
+          <h2 className="font-display mt-2 text-[24px] leading-tight md:text-[28px]">
+            Yola çıkmadan önce her şey hazır.
+          </h2>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURES.map(({ icon: Icon, tone, title, copy }) => (
+              <div key={title} className="panel p-4">
+                <span className="tile" style={{ ["--tone" as string]: tone }}>
+                  <Icon size={16} />
+                </span>
+                <h3 className="mt-4 text-[14px] font-semibold tracking-tight">{title}</h3>
+                <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
+                  {copy}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* ── NEWS ── */}
-        {news.length > 0 && (
-          <section className="relative mx-auto max-w-6xl px-5 pb-20 md:px-6">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="eyebrow">Gündemden</p>
-                <h2 className="font-display mt-2 text-3xl font-bold">Son haberler</h2>
-              </div>
-              <Link href="/haberler" className="btn btn-ghost btn-sm">
-                Tümü
-                <ArrowRight size={15} />
-              </Link>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              {news.map((a) => (
-                <Link
-                  key={a.id}
-                  href={`/haberler/${a.slug}`}
-                  className="group panel overflow-hidden"
-                >
-                  <div className="relative h-40 overflow-hidden">
-                    {a.coverImage ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={a.coverImage}
-                        alt=""
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="h-full w-full" style={{ background: "var(--grad-news)" }} />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface)] to-transparent" />
-                  </div>
-                  <div className="p-5 pt-2">
-                    <p className="num text-xs text-[var(--faint)]">
-                      {(a.publishedAt ?? a.createdAt).toLocaleDateString("tr-TR")}
-                    </p>
-                    <h3 className="mt-1.5 line-clamp-2 text-[16px] font-semibold leading-snug">
-                      {a.title}
-                    </h3>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── FOOTER ── */}
-        <footer className="border-t border-[var(--line)]">
-          <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-6">
-            <div>
+        {/* ── Alt bilgi ── */}
+        <footer className="mt-14 border-t border-[var(--line)]">
+          <div className="flex flex-col gap-5 py-8 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-3">
               <BrandMark size="sm" />
-              <p className="mt-2 text-sm text-[var(--faint)]">
-                © {new Date().getFullYear()} SocketType
-              </p>
+              <span className="mono text-[11px] text-[var(--faint)]">
+                © {new Date().getFullYear()}
+              </span>
             </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--muted)]">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-[var(--muted)]">
               <Link href="/yasal/kullanim-kosullari" className="hover:text-[var(--ink)]">
                 Kullanım Koşulları
               </Link>
@@ -373,6 +317,42 @@ export default async function HomePage() {
           </div>
         </footer>
       </main>
+    </div>
+  );
+}
+
+function RouteStep({
+  tone,
+  label,
+  meta,
+  icon,
+  last,
+}: {
+  tone: string;
+  label: string;
+  meta: string;
+  icon?: boolean;
+  last?: boolean;
+}) {
+  return (
+    <div className="relative flex gap-3 pb-3 last:pb-0">
+      {!last && (
+        <span className="absolute left-[9px] top-5 h-[calc(100%-12px)] w-px bg-[var(--line-2)]" />
+      )}
+      <span
+        className="relative mt-0.5 grid h-[19px] w-[19px] shrink-0 place-items-center rounded-full border"
+        style={{
+          borderColor: `color-mix(in srgb, ${tone} 35%, transparent)`,
+          background: `color-mix(in srgb, ${tone} 12%, transparent)`,
+          color: tone,
+        }}
+      >
+        {icon ? <Zap size={10} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+      </span>
+      <div className="min-w-0">
+        <div className="text-[13.5px] font-medium leading-tight">{label}</div>
+        <div className="mt-0.5 text-[12px] text-[var(--faint)]">{meta}</div>
+      </div>
     </div>
   );
 }

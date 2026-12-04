@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -40,7 +40,7 @@ export default function AuthScreen() {
     return (
       <View style={styles.container}>
         <Image
-          source={require("../assets/mark-dark.png")}
+          source={require("../assets/mark-relay.png")}
           style={styles.logo}
           resizeMode="contain"
         />
@@ -64,7 +64,7 @@ export default function AuthScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Image
-        source={require("../assets/mark-dark.png")}
+        source={require("../assets/mark-relay.png")}
         style={styles.logo}
         resizeMode="contain"
       />
@@ -137,7 +137,7 @@ export default function AuthScreen() {
         >
           <View style={[styles.checkbox, acceptedTerms && styles.checkboxOn]}>
             {acceptedTerms ? (
-              <Ionicons name="checkmark" size={14} color={colors.onAccent} />
+              <Feather name="check" size={14} color={colors.onAccent} />
             ) : null}
           </View>
           <Text style={styles.termsText}>
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   title: {
     marginTop: 4,
     fontSize: 30,
-    fontWeight: "900",
+    fontWeight: "600",
     color: colors.ink,
     textAlign: "center",
     letterSpacing: -0.8,
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     padding: 4,
     borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: colors.tint,
     borderWidth: 1,
     borderColor: colors.line,
   },
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: colors.tint,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     padding: 12,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.03)",
+    backgroundColor: colors.tint,
   },
   checkbox: {
     width: 22,
@@ -279,17 +279,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
   },
-  btnPrimary: { backgroundColor: colors.white },
-  btnPrimaryText: { color: colors.onAccent, fontWeight: "900", fontSize: 16 },
+  btnPrimary: { backgroundColor: colors.ink },
+  btnPrimaryText: { color: colors.onAccent, fontWeight: "600", fontSize: 16 },
   btnDanger: {
     backgroundColor: colors.dangerSoft,
     marginTop: 24,
     borderWidth: 1,
-    borderColor: "rgba(255,93,108,0.25)",
+    borderColor: "rgba(207,61,54,0.22)",
   },
-  btnDangerText: { color: colors.danger, fontWeight: "800" },
+  btnDangerText: { color: colors.danger, fontWeight: "600" },
   error: {
-    color: "#FFB3BB",
+    color: colors.danger,
     backgroundColor: colors.dangerSoft,
     borderRadius: 14,
     padding: 12,

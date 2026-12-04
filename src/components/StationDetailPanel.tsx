@@ -97,10 +97,10 @@ export function StationDetailPanel({
           <button
             type="button"
             onClick={onToggleSheetCollapsed}
-            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[22px] p-2.5 pr-3 text-left"
+            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[20px] p-2.5 pr-3 text-left"
           >
             <span
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021] ${
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white ${
                 station.available ? "bg-[var(--teal)]" : "bg-[var(--amber)]"
               }`}
             >
@@ -116,7 +116,7 @@ export function StationDetailPanel({
       )}
 
       <aside
-        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[960] flex max-h-[78dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:right-4 md:top-[92px] md:max-h-none md:w-[390px] md:rounded-[26px] ${
+        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[960] flex max-h-[78dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:right-4 md:top-[92px] md:max-h-none md:w-[390px] md:rounded-[20px] ${
           collapsedMobile ? "max-md:hidden" : ""
         }`}
       >
@@ -134,7 +134,7 @@ export function StationDetailPanel({
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="eyebrow truncate">{station.brand}</p>
-              <h2 className="font-display mt-1.5 text-[24px] font-bold leading-[1.1]">
+              <h2 className="font-display mt-1.5 text-[24px] leading-[1.1]">
                 {title}
               </h2>
             </div>
@@ -214,7 +214,7 @@ export function StationDetailPanel({
                 onToggleFavorite();
               }}
               className={`btn btn-ghost btn-lg w-[52px] px-0 ${
-                isFavorite ? "!border-[rgba(255,181,71,0.35)] text-[var(--amber)]" : ""
+                isFavorite ? "!border-[rgba(183,119,15,0.35)] text-[var(--amber)]" : ""
               }`}
               aria-label={isFavorite ? "Favoriden çıkar" : "Favorile"}
               aria-pressed={isFavorite}
@@ -244,9 +244,9 @@ export function StationDetailPanel({
 
           {loading && (
             <div className="mt-5 space-y-2">
-              <div className="skeleton h-14 rounded-2xl" />
-              <div className="skeleton h-20 rounded-2xl" />
-              <div className="skeleton h-20 rounded-2xl" />
+              <div className="skeleton h-14 rounded-[14px]" />
+              <div className="skeleton h-20 rounded-[14px]" />
+              <div className="skeleton h-20 rounded-[14px]" />
             </div>
           )}
 
@@ -270,7 +270,7 @@ export function StationDetailPanel({
                               ? "bg-[var(--teal-soft)] text-[var(--teal)]"
                               : busyS
                                 ? "bg-[var(--amber-soft)] text-[var(--amber)]"
-                                : "bg-white/[0.06] text-[var(--muted)]"
+                                : "bg-black/[0.06] text-[var(--muted)]"
                           }`}
                         >
                           <PlugZap size={18} />
@@ -308,7 +308,7 @@ export function StationDetailPanel({
                       href={`https://www.google.com/maps/search/?api=1&query=${detail.lat},${detail.lng}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#7fd9ff] hover:underline"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                     >
                       Google Maps’te aç
                       <ArrowUpRight size={13} />
@@ -318,7 +318,7 @@ export function StationDetailPanel({
               </section>
 
               {/* Bilgiler */}
-              <section className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)]">
+              <section className="divide-y divide-[var(--line)] overflow-hidden rounded-[14px] border border-[var(--line)]">
                 {[
                   ["Operatör", detail.operatortitle],
                   [

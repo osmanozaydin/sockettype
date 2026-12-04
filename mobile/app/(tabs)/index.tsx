@@ -1,5 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
   Image,
@@ -10,403 +9,372 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, gradients, mono } from "@/src/theme";
+import { colors, eyebrow, hexA, mono, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
-type Tile = {
-  key: string;
-  eyebrow: string;
-  title: string;
-  copy: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  grad: readonly [string, string];
-  onPress: () => void;
-};
+type FeatherName = keyof typeof Feather.glyphMap;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const go = (href: string) => router.navigate(href as never);
 
-  const tiles: Tile[] = [
+  const quick: { label: string; icon: FeatherName; href: string }[] = [
+    { label: "Rotalarım", icon: "bookmark", href: "/(tabs)/routes" },
+    { label: "Araçlarım", icon: "battery-charging", href: "/(tabs)/settings/vehicles" },
+    { label: "Favori firmalar", icon: "star", href: "/(tabs)/settings/favorite-brands" },
+  ];
+
+  const modules: {
+    title: string;
+    tag: string;
+    copy: string;
+    icon: FeatherName;
+    tone: string;
+    onPress: () => void;
+  }[] = [
     {
-      key: "news",
-      eyebrow: "Gündem",
-      title: "EV Haberleri",
-      copy: "Elektrikli araç dünyasından seçilmiş gelişmeler.",
-      icon: "newspaper",
-      grad: gradients.news,
+      title: "Harita ve rota",
+      tag: "Harita",
+      copy: "İstasyonları keşfet, menziline göre durak planla.",
+      icon: "map-pin",
+      tone: colors.accent,
+      onPress: () => go("/(tabs)/map"),
+    },
+    {
+      title: "EV haberleri",
+      tag: "Gündem",
+      copy: "Elektrikli araç dünyasından seçilmiş haberler.",
+      icon: "book-open",
+      tone: colors.news,
       onPress: () => router.push("/news" as never),
     },
     {
-      key: "social",
-      eyebrow: "Topluluk",
       title: "ST Sosyal",
-      copy: "Paylaş, takip et, yolculuğunu anlat.",
-      icon: "sparkles",
-      grad: gradients.social,
-      onPress: () => router.navigate("/(tabs)/social" as never),
+      tag: "Topluluk",
+      copy: "Yolculuklarını paylaş, sürücüleri takip et.",
+      icon: "users",
+      tone: colors.social,
+      onPress: () => go("/(tabs)/social"),
     },
   ];
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={["rgba(61,139,255,0.22)", "rgba(31,216,176,0.06)", "transparent"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.8, y: 0.6 }}
-        style={styles.ambient}
-        pointerEvents="none"
-      />
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: insets.top + 12,
-          paddingBottom: glassTabClearance(insets) + 24,
-          paddingHorizontal: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <View style={styles.brand}>
-            <Image
-              source={require("../../assets/mark-dark.png")}
-              style={styles.mark}
-              resizeMode="contain"
-            />
-            <Text style={styles.wordmark}>
-              Socket<Text style={{ color: colors.teal }}>Type</Text>
-            </Text>
-          </View>
-          <Pressable
-            style={styles.headerBtn}
-            onPress={() => router.navigate("/(tabs)/settings" as never)}
-            accessibilityLabel="Hesap"
-          >
-            <Ionicons name="person" size={18} color={colors.ink} />
-          </Pressable>
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={{
+        paddingTop: insets.top + 10,
+        paddingBottom: glassTabClearance(insets) + 24,
+        paddingHorizontal: 16,
+      }}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Topbar */}
+      <View style={styles.topbar}>
+        <View style={styles.brand}>
+          <Image
+            source={require("../../assets/mark-relay.png")}
+            style={styles.mark}
+            resizeMode="contain"
+          />
+          <Text style={styles.brandText}>SocketType</Text>
         </View>
+        <Pressable
+          onPress={() => go("/(tabs)/settings")}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+          hitSlop={6}
+        >
+          <Feather name="user" size={16} color={colors.ink} />
+        </Pressable>
+      </View>
 
-        <View style={styles.liveBadge}>
+      {/* Hero */}
+      <View style={styles.hero}>
+        <View style={styles.badge}>
           <View style={styles.liveDot} />
-          <Text style={styles.liveText}>Türkiye geneli şarj ağı</Text>
+          <Text style={styles.badgeText}>Canlı istasyon verisi</Text>
         </View>
-
-        <Text style={styles.title}>Şarjı bul.</Text>
-        <Text style={styles.title}>Rotayı çiz.</Text>
-        <Text style={[styles.title, { color: colors.teal }]}>Yolda kal.</Text>
+        <Text style={styles.title}>
+          Elektrikli yolculuğun{"\n"}
+          <Text style={styles.titleMuted}>tek kontrol paneli.</Text>
+        </Text>
         <Text style={styles.copy}>
-          İstasyonları keşfet, menziline göre rota planla, gündemi takip et ve
-          toplulukla paylaş.
+          Şarj istasyonlarını bul, menziline göre rota çiz, gündemi ve
+          topluluğu takip et.
         </Text>
 
-        {/* Primary — map */}
         <Pressable
-          style={({ pressed }) => [styles.mapCard, pressed && styles.pressed]}
-          onPress={() => router.navigate("/(tabs)/map" as never)}
+          style={({ pressed }) => [styles.search, pressed && styles.pressed]}
+          onPress={() => go("/(tabs)/map")}
         >
-          <LinearGradient
-            colors={["#10213D", "#0B1424", "#0A1A1A"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.gridLines} pointerEvents="none">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <View key={i} style={[styles.gridLine, { top: 28 + i * 34 }]} />
-            ))}
+          <Feather name="search" size={15} color={colors.faint} />
+          <Text style={styles.searchText}>Nereye gidiyorsun?</Text>
+          <View style={styles.kbd}>
+            <Feather name="corner-down-left" size={11} color={colors.faint} />
           </View>
+        </Pressable>
 
-          <View style={styles.mapTop}>
-            <Text style={styles.cardEyebrow}>Örnek rota</Text>
-            <View style={styles.kmPill}>
-              <Text style={styles.kmText}>452 km</Text>
-            </View>
-          </View>
-          <Text style={styles.mapTitle}>
-            İstanbul <Text style={{ color: colors.faint }}>→</Text> Ankara
-          </Text>
-
-          <View style={styles.timeline}>
-            <View style={styles.tlLine} />
-            {[
-              { k: "A", label: "Başlangıç", val: "%85", tone: "white" },
-              { k: "⚡", label: "1. şarj durağı", val: "%22 → %80", tone: "grad" },
-              { k: "B", label: "Varış", val: "%31", tone: "teal" },
-            ].map((row) => (
-              <View key={row.label} style={styles.tlRow}>
-                {row.tone === "grad" ? (
-                  <LinearGradient colors={gradients.brand} style={styles.tlNode}>
-                    <Ionicons name="flash" size={13} color={colors.onAccent} />
-                  </LinearGradient>
-                ) : (
-                  <View
-                    style={[
-                      styles.tlNode,
-                      {
-                        backgroundColor:
-                          row.tone === "teal" ? colors.teal : colors.white,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.tlNodeText}>{row.k}</Text>
-                  </View>
-                )}
-                <Text style={styles.tlLabel}>{row.label}</Text>
-                <Text style={styles.tlVal}>{row.val}</Text>
-              </View>
-            ))}
-          </View>
-
-          <LinearGradient
-            colors={gradients.brand}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.mapCta}
+        <View style={styles.ctaRow}>
+          <Pressable
+            style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}
+            onPress={() => go("/(tabs)/map")}
           >
-            <Ionicons name="map" size={17} color={colors.onAccent} />
-            <Text style={styles.mapCtaText}>Haritayı aç</Text>
-            <Ionicons name="arrow-forward" size={17} color={colors.onAccent} />
-          </LinearGradient>
-        </Pressable>
+            <Feather name="navigation" size={15} color={colors.onAccent} />
+            <Text style={styles.btnPrimaryText}>Rota planla</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.btnGhost, pressed && styles.btnGhostPressed]}
+            onPress={() => go("/(tabs)/map")}
+          >
+            <Text style={styles.btnGhostText}>İstasyonlar</Text>
+            <Feather name="arrow-right" size={15} color={colors.ink} />
+          </Pressable>
+        </View>
+      </View>
 
-        <View style={styles.tiles}>
-          {tiles.map((t) => (
-            <Pressable
-              key={t.key}
-              onPress={t.onPress}
-              style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      {/* Quick actions */}
+      <View style={styles.quick}>
+        {quick.map((q, i) => (
+          <Pressable
+            key={q.label}
+            onPress={() => go(q.href)}
+            style={({ pressed }) => [
+              styles.quickCell,
+              i > 0 && styles.quickDivider,
+              pressed && { backgroundColor: colors.surface3 },
+            ]}
+          >
+            <Feather name={q.icon} size={16} color={colors.ink} />
+            <Text style={styles.quickLabel} numberOfLines={1}>
+              {q.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Modules card */}
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>Modüller</Text>
+          <Text style={eyebrow}>03</Text>
+        </View>
+        {modules.map((m, i) => (
+          <Pressable
+            key={m.title}
+            onPress={m.onPress}
+            style={({ pressed }) => [
+              styles.row,
+              i < modules.length - 1 && styles.rowDivider,
+              pressed && { backgroundColor: colors.surface3 },
+            ]}
+          >
+            <View
+              style={[
+                styles.tile,
+                { backgroundColor: hexA(m.tone, 0.11), borderColor: hexA(m.tone, 0.2) },
+              ]}
             >
-              <LinearGradient
-                colors={t.grad}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.tileIcon}
-              >
-                <Ionicons name={t.icon} size={20} color={colors.white} />
-              </LinearGradient>
-              <Text style={styles.tileEyebrow}>{t.eyebrow}</Text>
-              <Text style={styles.tileTitle}>{t.title}</Text>
-              <Text style={styles.tileCopy}>{t.copy}</Text>
-              <View style={styles.tileArrow}>
-                <Ionicons name="arrow-forward" size={15} color={colors.ink} />
+              <Feather name={m.icon} size={16} color={m.tone} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.rowTop}>
+                <Text style={styles.rowTitle}>{m.title}</Text>
+                <Text style={eyebrow}>{m.tag}</Text>
               </View>
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={styles.quickRow}>
-          {[
-            {
-              icon: "git-branch" as const,
-              label: "Rotalarım",
-              go: () => router.navigate("/(tabs)/routes" as never),
-            },
-            {
-              icon: "car-sport" as const,
-              label: "Araçlarım",
-              go: () => router.navigate("/(tabs)/settings/vehicles" as never),
-            },
-            {
-              icon: "star" as const,
-              label: "Favori firmalar",
-              go: () =>
-                router.navigate("/(tabs)/settings/favorite-brands" as never),
-            },
-          ].map((q) => (
-            <Pressable
-              key={q.label}
-              onPress={q.go}
-              style={({ pressed }) => [styles.quick, pressed && styles.pressed]}
-            >
-              <Ionicons name={q.icon} size={18} color={colors.accentStrong} />
-              <Text style={styles.quickText} numberOfLines={1}>
-                {q.label}
+              <Text style={styles.rowCopy} numberOfLines={1}>
+                {m.copy}
               </Text>
-            </Pressable>
-          ))}
-        </View>
+            </View>
+            <Feather name="arrow-up-right" size={16} color={colors.faint} />
+          </Pressable>
+        ))}
+      </View>
 
-        <Pressable onPress={() => router.push("/legal/kullanim-kosullari" as never)}>
-          <Text style={styles.legal}>Kullanım · Gizlilik · Çerez</Text>
-        </Pressable>
-      </ScrollView>
-    </View>
+      <Pressable onPress={() => router.push("/legal/kullanim-kosullari" as never)}>
+        <Text style={styles.legal}>KULLANIM · GİZLİLİK · ÇEREZ</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  ambient: { position: "absolute", top: 0, left: 0, right: 0, height: 420 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
-  header: {
+  pressed: { opacity: 0.85 },
+  topbar: {
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 26,
+    marginBottom: 12,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  mark: { width: 34, height: 34 },
-  wordmark: { color: colors.ink, fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
-  headerBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  mark: { width: 26, height: 26 },
+  brandText: {
+    fontSize: 16,
+    fontWeight: "600",
+    letterSpacing: -0.4,
+    color: colors.ink,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    ...shadow.sm,
+  },
+  hero: {
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.line,
+    backgroundColor: colors.surface,
+    padding: 20,
+    ...shadow.sm,
   },
-  liveBadge: {
+  badge: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    gap: 6,
+    height: 22,
+    paddingHorizontal: 8,
     borderRadius: 999,
-    backgroundColor: colors.tealSoft,
-    marginBottom: 16,
-  },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.teal },
-  liveText: { color: colors.teal, fontSize: 12, fontWeight: "700" },
-  title: {
-    fontSize: 44,
-    lineHeight: 47,
-    fontWeight: "900",
-    color: colors.ink,
-    letterSpacing: -1.6,
-  },
-  copy: {
-    marginTop: 14,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.muted,
-    maxWidth: 340,
-  },
-  mapCard: {
-    marginTop: 26,
-    borderRadius: 30,
-    overflow: "hidden",
-    padding: 20,
     borderWidth: 1,
-    borderColor: "rgba(61,139,255,0.28)",
+    borderColor: hexA(colors.teal, 0.22),
+    backgroundColor: hexA(colors.teal, 0.12),
   },
-  gridLines: { ...StyleSheet.absoluteFill, opacity: 0.5 },
-  gridLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.04)",
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
+  badgeText: { fontSize: 11.5, fontWeight: "500", color: colors.teal },
+  title: {
+    marginTop: 16,
+    fontSize: 30,
+    lineHeight: 33,
+    fontWeight: "700",
+    letterSpacing: -1,
+    color: colors.ink,
   },
-  mapTop: {
+  titleMuted: { color: colors.faint },
+  copy: {
+    marginTop: 10,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.muted,
+  },
+  search: {
+    marginTop: 18,
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.sm + 1,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.sunken,
+  },
+  searchText: { flex: 1, fontSize: 14, color: colors.faint },
+  kbd: {
+    width: 22,
+    height: 20,
+    borderRadius: 5,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface2,
+  },
+  ctaRow: { marginTop: 10, flexDirection: "row", gap: 8 },
+  btnPrimary: {
+    flex: 1,
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    borderRadius: radius.sm + 2,
+    backgroundColor: colors.ink,
+    ...shadow.sm,
+  },
+  btnPrimaryText: { color: colors.onAccent, fontSize: 14, fontWeight: "600" },
+  btnGhost: {
+    flex: 1,
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radius.sm + 2,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+    ...shadow.sm,
+  },
+  btnGhostPressed: { backgroundColor: colors.surface3 },
+  btnGhostText: { color: colors.ink, fontSize: 14, fontWeight: "500" },
+  quick: {
+    marginTop: 12,
+    flexDirection: "row",
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  quickCell: {
+    flex: 1,
+    alignItems: "center",
+    gap: 7,
+    paddingVertical: 14,
+  },
+  quickDivider: { borderLeftWidth: 1, borderLeftColor: colors.line },
+  quickLabel: { fontSize: 12, fontWeight: "500", color: colors.ink2 },
+  card: {
+    marginTop: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+    ...shadow.sm,
+  },
+  cardHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
-  cardEyebrow: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-  },
-  kmPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  kmText: { color: colors.ink2, fontSize: 12, fontWeight: "700", fontFamily: mono },
-  mapTitle: {
-    marginTop: 8,
-    color: colors.ink,
-    fontSize: 26,
-    fontWeight: "900",
-    letterSpacing: -0.8,
-  },
-  timeline: { marginTop: 18, gap: 14 },
-  tlLine: {
-    position: "absolute",
-    left: 13,
-    top: 14,
-    bottom: 14,
-    width: 2,
-    backgroundColor: "rgba(61,139,255,0.45)",
-  },
-  tlRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  tlNode: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tlNodeText: { color: colors.onAccent, fontWeight: "900", fontSize: 12 },
-  tlLabel: { flex: 1, color: colors.ink2, fontSize: 14, fontWeight: "600" },
-  tlVal: { color: colors.ink, fontSize: 14, fontWeight: "700", fontFamily: mono },
-  mapCta: {
-    marginTop: 22,
-    height: 52,
-    borderRadius: 18,
+  cardTitle: { fontSize: 13.5, fontWeight: "600", color: colors.ink, letterSpacing: -0.1 },
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
   },
-  mapCtaText: { color: colors.onAccent, fontWeight: "900", fontSize: 16 },
-  tiles: { flexDirection: "row", gap: 12, marginTop: 12 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
   tile: {
-    flex: 1,
-    borderRadius: 26,
-    padding: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  tileIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  tileEyebrow: {
-    color: colors.faint,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-  },
-  tileTitle: { marginTop: 4, color: colors.ink, fontSize: 18, fontWeight: "800" },
-  tileCopy: { marginTop: 6, color: colors.muted, fontSize: 13, lineHeight: 18 },
-  tileArrow: {
-    marginTop: 14,
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 8,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.07)",
   },
-  quickRow: { flexDirection: "row", gap: 8, marginTop: 12 },
-  quick: {
-    flex: 1,
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  quickText: { color: colors.ink2, fontSize: 12, fontWeight: "700" },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowTitle: { fontSize: 14, fontWeight: "600", color: colors.ink, letterSpacing: -0.2 },
+  rowCopy: { marginTop: 2, fontSize: 12.5, color: colors.muted },
   legal: {
-    marginTop: 26,
+    marginTop: 24,
     textAlign: "center",
     color: colors.faint,
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    fontFamily: mono,
   },
 });

@@ -22,21 +22,21 @@ import { colors } from "@/src/theme";
 const DRIVE_ALTITUDE = 520;
 const DRIVE_ZOOM = 17.2;
 const DRIVE_PITCH = 48;
-/** Google Maps (Android) gece stili — iOS'ta userInterfaceStyle="dark" kullanılır. */
-const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#0b111b" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#7d879a" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#05070b" }] },
+/** Google Maps (Android) sıcak kâğıt stili — iOS'ta Apple Maps açık modu kullanılır. */
+const PAPER_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#efeeeb" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#80868f" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#f5f4f1" }] },
   { featureType: "poi", stylers: [{ visibility: "off" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#1c2433" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#18202d" }] },
-  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#0b111b" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#243045" }] },
-  { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#a7b2c4" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#04101f" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#3a4a63" }] },
-  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#0a1019" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#d3d4d6" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#e1e0dc" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#e6e8ec" }] },
+  { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#d9dce2" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#cfd9e4" }] },
+  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#7b8794" }] },
+  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#e8e7e3" }] },
 ];
 const CAM_MIN_INTERVAL_MS = 900;
 const POLY_MIN_INTERVAL_MS = 2000;
@@ -282,8 +282,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         provider={PROVIDER_DEFAULT}
-        userInterfaceStyle="dark"
-        customMapStyle={DARK_MAP_STYLE}
+        userInterfaceStyle="light"
+        customMapStyle={PAPER_MAP_STYLE}
         initialRegion={region}
         onRegionChangeComplete={(next) => {
           if (drivingRef.current) return;
@@ -344,7 +344,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
               latitude: lat,
               longitude: lng,
             }))}
-            strokeColor={colors.teal}
+            strokeColor={colors.accent}
             strokeWidth={6}
             lineCap="round"
             lineJoin="round"
@@ -359,7 +359,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                   latitude: routePlan.origin.lat,
                   longitude: routePlan.origin.lng,
                 }}
-                pinColor={colors.accent}
+                pinColor={colors.ink}
                 title="Başlangıç"
                 tracksViewChanges={false}
               />
@@ -369,7 +369,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 latitude: routePlan.destination.lat,
                 longitude: routePlan.destination.lng,
               }}
-              pinColor={colors.teal}
+              pinColor={colors.accent}
               title="Varış"
               tracksViewChanges={false}
             />
@@ -378,7 +378,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 key={`stop-${stop.stationId}`}
                 coordinate={{ latitude: stop.lat, longitude: stop.lng }}
                 pinColor={
-                  focusedStopId === stop.stationId ? colors.white : colors.warn
+                  focusedStopId === stop.stationId ? colors.ink : colors.accent
                 }
                 title={`${stop.order}. ${stop.title}`}
                 description={stop.brand}
@@ -436,15 +436,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 10,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
-    borderBottomColor: colors.teal,
+    borderBottomColor: colors.accent,
     marginBottom: -2,
   },
   carBody: {
     width: 14,
     height: 22,
     borderRadius: 5,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     borderWidth: 3,
-    borderColor: colors.teal,
+    borderColor: colors.white,
   },
 });

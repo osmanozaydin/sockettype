@@ -63,10 +63,10 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
   return (
     <Sheet open={open} onClose={onClose} maxWidth="max-w-md" zIndex={2400} hideHeader>
       <div className="relative pt-4 sm:pt-6">
-        <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-[#3d8bff]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-[#3d8bff]/25 hidden blur-3xl" />
         <div className="relative flex flex-col items-center text-center">
           <BrandMark size="lg" markOnly />
-          <h2 className="font-display mt-4 text-[28px] font-bold leading-tight">
+          <h2 className="font-display mt-4 text-[28px] leading-tight">
             {mode === "login" ? "Tekrar hoş geldin" : "Aramıza katıl"}
           </h2>
           <p className="mt-1.5 max-w-xs text-sm text-[var(--muted)]">
@@ -141,7 +141,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
           </label>
 
           {mode === "register" && (
-            <label className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-3 text-[13px] leading-relaxed text-[var(--muted)]">
+            <label className="flex items-start gap-3 rounded-[14px] bg-black/[0.03] p-3 text-[13px] leading-relaxed text-[var(--muted)]">
               <input
                 required
                 type="checkbox"
@@ -150,11 +150,11 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
                 className="check mt-0.5"
               />
               <span>
-                <Link href="/yasal/kullanim-kosullari" className="font-semibold text-[#7fd9ff]">
+                <Link href="/yasal/kullanim-kosullari" className="font-semibold text-[var(--accent)]">
                   Kullanım Koşulları
                 </Link>{" "}
                 ve{" "}
-                <Link href="/yasal/gizlilik" className="font-semibold text-[#7fd9ff]">
+                <Link href="/yasal/gizlilik" className="font-semibold text-[var(--accent)]">
                   Gizlilik Politikası
                 </Link>
                 ’nı okudum, 18 yaşından büyüğüm.

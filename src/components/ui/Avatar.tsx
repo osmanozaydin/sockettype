@@ -5,13 +5,7 @@ type Props = {
   className?: string;
 };
 
-const GRADS = [
-  "linear-gradient(140deg,#ff5c93,#ff9f5a)",
-  "linear-gradient(140deg,#3d8bff,#1fd8b0)",
-  "linear-gradient(140deg,#8b7bff,#3d8bff)",
-  "linear-gradient(140deg,#1fd8b0,#b6ff6a)",
-  "linear-gradient(140deg,#ffb547,#ff5c93)",
-];
+const GRADS = ["#2f6fe0", "#12925c", "#6a4fe0", "#cc3f6c", "#b7770f", "#50565f"];
 
 function pick(name: string) {
   let h = 0;
@@ -23,7 +17,7 @@ export function Avatar({ name, src, size = 40, className = "" }: Props) {
   const initial = name.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
   return (
     <span
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-[#0b0610] ${className}`}
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full font-medium text-white ${className}`}
       style={{ width: size, height: size, fontSize: size * 0.4, background: pick(name) }}
     >
       {src ? (

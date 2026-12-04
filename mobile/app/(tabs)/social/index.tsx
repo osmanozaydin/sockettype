@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,7 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
-import { colors, gradients } from "@/src/theme";
+import { colors, gradients, eyebrow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Post = Awaited<ReturnType<typeof api.getSocialPosts>>["posts"][number];
@@ -165,8 +165,8 @@ export default function SocialFeedScreen() {
                   <View
                     style={[styles.likePill, post.likedByMe && styles.likePillOn]}
                   >
-                    <Ionicons
-                      name={post.likedByMe ? "heart" : "heart-outline"}
+                    <Feather
+                      name={post.likedByMe ? "heart" : "heart"}
                       size={16}
                       color={post.likedByMe ? colors.social : colors.muted}
                     />
@@ -211,20 +211,16 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   eyebrow: {
-    color: colors.social,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
+    ...eyebrow,
   },
-  title: { marginTop: 4, fontSize: 36, fontWeight: "900", color: colors.ink, letterSpacing: -1 },
+  title: { marginTop: 4, fontSize: 36, fontWeight: "600", color: colors.ink, letterSpacing: -0.8 },
   loginBtn: {
     backgroundColor: colors.social,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  loginText: { color: "#fff", fontWeight: "800" },
+  loginText: { color: "#fff", fontWeight: "600" },
   stories: { paddingHorizontal: 16, paddingVertical: 16, gap: 12 },
   storyItem: { width: 68, alignItems: "center" },
   storyRing: {
@@ -241,7 +237,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: colors.white, fontWeight: "900", fontSize: 15 },
+  avatarText: { color: colors.white, fontWeight: "600", fontSize: 15 },
   likePill: {
     flexDirection: "row",
     alignItems: "center",
@@ -249,7 +245,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: colors.tint,
   },
   likePillOn: { backgroundColor: colors.socialSoft },
   storyImg: { width: "100%", height: "100%", borderRadius: 29, borderWidth: 2, borderColor: colors.bg, backgroundColor: colors.surface2 },
@@ -261,7 +257,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  user: { fontWeight: "800", color: colors.ink },
+  user: { fontWeight: "600", color: colors.ink },
   text: { marginTop: 8, fontSize: 15, lineHeight: 22, color: colors.ink },
   postImage: {
     marginTop: 10,
@@ -271,7 +267,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
   },
   row: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10 },
-  like: { fontWeight: "800", color: colors.muted },
+  like: { fontWeight: "600", color: colors.muted },
   tags: { flex: 1, color: colors.accentStrong, fontSize: 12, fontWeight: "700" },
   viewer: {
     position: "absolute",

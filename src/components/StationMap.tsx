@@ -207,7 +207,7 @@ function RouteLayer({
 
     layer.addLayer(
       L.polyline(latLngs, {
-        color: "#1fd8b0",
+        color: "#2f6fe0",
         weight: 16,
         opacity: 0.16,
         lineJoin: "round",
@@ -216,7 +216,7 @@ function RouteLayer({
     );
 
     const line = L.polyline(latLngs, {
-      color: "#3d8bff",
+      color: "#2f6fe0",
       weight: 6,
       opacity: 0.9,
       lineJoin: "round",
@@ -319,7 +319,7 @@ function DriveNavLayer({
 
     const layer = L.layerGroup();
     const doneLine = L.polyline([], {
-      color: "#566074",
+      color: "#80868f",
       weight: 6,
       opacity: 0.75,
       lineJoin: "round",
@@ -327,7 +327,7 @@ function DriveNavLayer({
     const remainLine = L.polyline(
       coords.map(([lng, lat]) => L.latLng(lat, lng)),
       {
-        color: "#1fd8b0",
+        color: "#2f6fe0",
         weight: 7,
         opacity: 0.95,
         lineJoin: "round",
@@ -354,9 +354,9 @@ function DriveNavLayer({
 
     const accuracyCircle = L.circle([coords[0][1], coords[0][0]], {
       radius: 20,
-      color: "#3d8bff",
+      color: "#2f6fe0",
       weight: 1,
-      fillColor: "#3d8bff",
+      fillColor: "#2f6fe0",
       fillOpacity: 0.15,
     });
     // Heading-up modda harita döner; araç ikonu ekranda hep ileri bakar.

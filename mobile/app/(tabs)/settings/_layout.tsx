@@ -13,7 +13,7 @@ export default function SettingsStackLayout() {
           backgroundColor: colors.bg,
         },
         headerTitleStyle: {
-          fontWeight: "700",
+          fontWeight: "600",
           fontSize: 17,
           color: colors.ink,
         },

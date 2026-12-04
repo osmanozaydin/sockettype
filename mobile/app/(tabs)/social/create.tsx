@@ -160,7 +160,8 @@ export default function SocialCreateScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  title: { fontSize: 32, fontWeight: "900", color: colors.ink },
+  title: { letterSpacing: -0.8,
+    fontSize: 32, fontWeight: "600", color: colors.ink },
   modes: { flexDirection: "row", gap: 8, marginTop: 16, marginBottom: 12 },
   mode: {
     borderRadius: 999,
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
     padding: 14,
     alignItems: "center",
   },
-  pickText: { fontWeight: "800", color: colors.ink },
+  pickText: { fontWeight: "600", color: colors.ink },
   preview: {
     marginTop: 12,
     width: "100%",
@@ -206,5 +207,5 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
-  submitText: { color: "#fff", fontWeight: "900" },
+  submitText: { color: "#fff", fontWeight: "600" },
 });

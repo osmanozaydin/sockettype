@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   updated: { color: colors.muted, marginBottom: 16 },
   section: { marginBottom: 18 },
-  heading: { fontSize: 17, fontWeight: "800", color: colors.ink },
+  heading: { fontSize: 17, fontWeight: "600", color: colors.ink },
   body: { marginTop: 6, color: colors.muted, lineHeight: 22 },
   links: { marginTop: 12, gap: 10 },
   link: { color: colors.muted, fontWeight: "600" },

@@ -24,13 +24,13 @@ export function PlatformHeader({ mobileAction }: Props) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 top-safe px-3 md:px-6 md:pt-4">
-        <div className="glass mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-[20px] pl-3 pr-2 md:h-16 md:pl-4">
+      <header className="sticky top-0 z-40 top-safe border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:px-6">
           <Link href="/" className="shrink-0" aria-label="SocketType ana sayfa">
             <BrandMark size="sm" />
           </Link>
 
-          <nav className="hidden items-center gap-1 rounded-2xl bg-white/[0.03] p-1 md:flex">
+          <nav className="seg hidden md:inline-flex">
             {LINKS.map((link) => {
               const active =
                 link.href === "/"
@@ -40,16 +40,13 @@ export function PlatformHeader({ mobileAction }: Props) {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative rounded-xl px-4 py-2 text-[13.5px] font-medium transition ${
+                  className={`relative flex h-7 items-center rounded-[6px] px-3 text-[13px] font-medium transition ${
                     active
-                      ? "bg-white/[0.09] text-[var(--ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-sm),0_0_0_1px_var(--line)]"
+                      : "text-[var(--faint)] hover:text-[var(--ink)]"
                   }`}
                 >
                   {link.label}
-                  {active && (
-                    <span className="absolute inset-x-4 -bottom-[5px] h-[2px] rounded-full" style={{ background: "var(--grad)" }} />
-                  )}
                 </Link>
               );
             })}
@@ -57,9 +54,9 @@ export function PlatformHeader({ mobileAction }: Props) {
 
           <div className="flex items-center gap-2">
             <div className="md:hidden">{mobileAction}</div>
-            <Link href="/map" className="btn btn-primary btn-sm hidden md:inline-flex">
+            <Link href="/map" className="btn btn-white btn-sm hidden md:inline-flex">
               Haritayı aç
-              <ArrowUpRight size={16} strokeWidth={2.4} />
+              <ArrowUpRight size={15} />
             </Link>
           </div>
         </div>

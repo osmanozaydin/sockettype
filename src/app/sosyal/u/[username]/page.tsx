@@ -105,7 +105,7 @@ export default function SocialProfilePage() {
                     <span className="badge badge-pink">Bu sensin</span>
                   )}
                 </div>
-                <h1 className="font-display mt-4 text-[30px] font-extrabold leading-tight">
+                <h1 className="font-display mt-4 text-[30px] leading-tight">
                   {profile.name}
                 </h1>
                 <p className="text-[var(--muted)]">@{profile.username}</p>
@@ -121,7 +121,7 @@ export default function SocialProfilePage() {
                     ["Takip", profile.followingCount],
                   ].map(([k, v]) => (
                     <div key={k} className="panel-2 px-3 py-3 text-center">
-                      <p className="num font-display text-2xl font-bold">{v}</p>
+                      <p className="num font-display text-2xl">{v}</p>
                       <p className="text-xs text-[var(--muted)]">{k}</p>
                     </div>
                   ))}
@@ -151,7 +151,7 @@ export default function SocialProfilePage() {
                       className="mt-3 max-h-96 w-full rounded-[18px] border border-[var(--line)] object-cover"
                     />
                   ) : null}
-                  <p className="mt-3 flex items-center gap-1.5 text-sm text-[#ff8fb4]">
+                  <p className="mt-3 flex items-center gap-1.5 text-sm text-[var(--pink)]">
                     <Heart size={15} fill="currentColor" />
                     <span className="num">{post.likeCount}</span>
                   </p>
@@ -161,8 +161,8 @@ export default function SocialProfilePage() {
           </>
         ) : (
           <div className="mt-6 space-y-3">
-            <div className="skeleton h-72 rounded-[22px]" />
-            <div className="skeleton h-28 rounded-[22px]" />
+            <div className="skeleton h-72 rounded-[20px]" />
+            <div className="skeleton h-28 rounded-[20px]" />
           </div>
         )}
       </main>

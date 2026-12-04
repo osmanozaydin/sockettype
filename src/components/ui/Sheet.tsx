@@ -64,7 +64,7 @@ export function Sheet({
         onClick={onClose}
       />
       <div
-        className={`animate-sheet glass-strong relative flex max-h-[92dvh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-[30px] sm:rounded-[28px]`}
+        className={`animate-sheet glass-strong relative flex max-h-[92dvh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-[30px] sm:rounded-[20px]`}
       >
         <div className="flex shrink-0 justify-center pt-2.5 sm:hidden">
           <span className="grabber" />
@@ -84,7 +84,7 @@ export function Sheet({
             <div className="min-w-0">
               {eyebrow && <p className="eyebrow">{eyebrow}</p>}
               {title && (
-                <h2 className="font-display mt-1.5 text-[26px] font-bold leading-tight">
+                <h2 className="font-display mt-1.5 text-[26px] leading-tight">
                   {title}
                 </h2>
               )}
@@ -133,7 +133,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <div
-      className={`no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-white/[0.04] p-1 ${className}`}
+      className={`no-scrollbar flex gap-0.5 overflow-x-auto rounded-[9px] border border-[var(--line)] bg-[var(--bg-sunken)] p-0.5 ${className}`}
     >
       {items.map((item) => {
         const active = item.id === value;
@@ -142,10 +142,10 @@ export function Segmented<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`h-9 flex-1 shrink-0 whitespace-nowrap rounded-xl px-3 text-[13px] font-semibold transition ${
+            className={`h-8 flex-1 shrink-0 whitespace-nowrap rounded-[7px] px-3 text-[13px] font-medium transition ${
               active
-                ? "bg-white/[0.1] text-[var(--ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
-                : "text-[var(--muted)] hover:text-[var(--ink)]"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-sm),0_0_0_1px_var(--line)]"
+                : "text-[var(--faint)] hover:text-[var(--ink)]"
             }`}
           >
             {item.label}

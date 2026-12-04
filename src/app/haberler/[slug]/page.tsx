@@ -35,7 +35,7 @@ export default async function HaberDetailPage({ params }: Props) {
 
         <div className="mt-8 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
           <span
-            className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold text-[#041021]"
+            className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold text-white"
             style={{ background: "var(--grad-news)" }}
           >
             {article.author.name.trim().charAt(0).toLocaleUpperCase("tr-TR")}
@@ -47,7 +47,7 @@ export default async function HaberDetailPage({ params }: Props) {
           <span>{minutes} dk okuma</span>
         </div>
 
-        <h1 className="font-display mt-5 text-[34px] font-extrabold leading-[1.05] md:text-[52px]">
+        <h1 className="font-display mt-5 text-[34px] leading-[1.05] md:text-[52px]">
           {article.title}
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-[var(--ink-2)] md:text-xl">
@@ -59,7 +59,7 @@ export default async function HaberDetailPage({ params }: Props) {
           <img
             src={article.coverImage}
             alt=""
-            className="mt-10 max-h-[460px] w-full rounded-[26px] border border-[var(--line)] object-cover"
+            className="mt-10 max-h-[460px] w-full rounded-[20px] border border-[var(--line)] object-cover"
           />
         ) : null}
 

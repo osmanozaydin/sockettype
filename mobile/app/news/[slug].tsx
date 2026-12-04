@@ -71,8 +71,9 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   title: {
     marginTop: 8,
+    letterSpacing: -0.8,
     fontSize: 28,
-    fontWeight: "900",
+    fontWeight: "600",
     color: colors.ink,
     lineHeight: 34,
   },

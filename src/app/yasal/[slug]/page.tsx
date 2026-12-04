@@ -34,7 +34,7 @@ export default async function LegalPage({ params }: Props) {
                   href={`/yasal/${d.slug}`}
                   className={`shrink-0 rounded-xl px-3 py-2 text-sm transition ${
                     active
-                      ? "bg-white/[0.08] font-semibold text-[var(--ink)]"
+                      ? "bg-black/[0.08] font-semibold text-[var(--ink)]"
                       : "text-[var(--muted)] hover:text-[var(--ink)]"
                   }`}
                 >
@@ -50,7 +50,7 @@ export default async function LegalPage({ params }: Props) {
             <Shield size={12} />
             Yasal
           </span>
-          <h1 className="font-display mt-4 text-[36px] font-extrabold leading-[1.05] md:text-5xl">
+          <h1 className="font-display mt-4 text-[36px] leading-[1.05] md:text-[40px]">
             {doc.title}
           </h1>
           <p className="mt-3 text-sm text-[var(--faint)]">Son güncelleme: {doc.updatedAt}</p>

@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import type { CatalogVariant, UserVehicle } from "@/src/api/types";
-import { colors } from "@/src/theme";
+import { colors, eyebrow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Props = {
@@ -337,18 +337,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   header: { flexDirection: "row", gap: 12, marginBottom: 16 },
   eyebrow: {
-    color: colors.accent,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
+    ...eyebrow,
   },
   title: {
     marginTop: 4,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
   },
   sub: { marginTop: 4, color: colors.muted, fontSize: 14 },
   closeBtn: {
@@ -435,16 +431,16 @@ const styles = StyleSheet.create({
   primaryBtn: {
     marginTop: 14,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
     alignItems: "center",
   },
-  primaryBtnText: { color: colors.onAccent, fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "600" },
   sectionTitle: {
     marginTop: 22,
     marginBottom: 10,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
   },
   empty: { color: colors.muted },
@@ -459,7 +455,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 8,
   },
-  vehicleTitle: { fontWeight: "800", color: colors.ink },
+  vehicleTitle: { fontWeight: "600", color: colors.ink },
   vehicleMeta: { marginTop: 2, color: colors.muted, fontSize: 13 },
   delete: { color: colors.danger, fontWeight: "700" },
 });

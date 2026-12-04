@@ -1,15 +1,14 @@
 import { BlurView } from "expo-blur";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { usePathname } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, gradients } from "@/src/theme";
+import { colors, shadow } from "@/src/theme";
 import { GLASS_TAB_DOCK, GLASS_TAB_SIDE } from "@/src/theme/layout";
 
 type TabItem = {
   key: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof Feather.glyphMap;
   onPress: () => void;
   focused: boolean;
   label: string;
@@ -71,8 +70,8 @@ export function GlassTabBar({
     ? [
         {
           key: "exit",
-          icon: "flash",
-          label: "SocketType",
+          icon: "arrow-left",
+          label: "Ana",
           focused: false,
           onPress: () => goMain("index"),
         },
@@ -93,14 +92,14 @@ export function GlassTabBar({
         },
         {
           key: "create",
-          icon: "add-circle",
+          icon: "plus-circle",
           label: "Paylaş",
           focused: socialFocus("create"),
           onPress: () => navigation?.navigate("social", { screen: "create" }),
         },
         {
           key: "profile",
-          icon: "person",
+          icon: "user",
           label: "Profil",
           focused: socialFocus("profile"),
           onPress: () => navigation?.navigate("social", { screen: "profile" }),
@@ -109,12 +108,12 @@ export function GlassTabBar({
     : state.routes.map((route, index) => {
         const focused = state.index === index;
         const title = descriptors[route.key]?.options.title ?? route.name;
-        const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
+        const iconMap: Record<string, keyof typeof Feather.glyphMap> = {
           index: "home",
           map: "map",
-          routes: "git-branch",
-          settings: "person-circle",
-          social: "sparkles",
+          routes: "navigation",
+          settings: "user",
+          social: "users",
         };
         return {
           key: route.key,
@@ -133,7 +132,7 @@ export function GlassTabBar({
         };
       });
 
-  const activeGrad = socialMode ? gradients.social : gradients.brand;
+  const activeTone = socialMode ? colors.social : colors.ink;
 
   return (
     <View
@@ -146,51 +145,43 @@ export function GlassTabBar({
         },
       ]}
     >
-      <View style={[styles.dock, socialMode && styles.dockSocial]}>
+      <View style={styles.dock}>
         {Platform.OS === "ios" ? (
           <BlurView
-            intensity={60}
-            tint="systemChromeMaterialDark"
+            intensity={70}
+            tint="systemChromeMaterialLight"
             style={StyleSheet.absoluteFill}
           />
         ) : (
           <View style={[StyleSheet.absoluteFill, styles.androidFill]} />
         )}
-        <View style={styles.sheen} pointerEvents="none" />
         <View style={styles.row}>
           {items.map((item) => {
             const exit = socialMode && item.key === "exit";
+            const tone = item.focused ? activeTone : exit ? colors.ink : colors.faint;
             return (
               <Pressable
                 key={item.key}
                 onPress={item.onPress}
-                style={[styles.item, item.focused && styles.itemFocused]}
+                style={styles.item}
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
                 accessibilityState={item.focused ? { selected: true } : {}}
                 hitSlop={4}
               >
-                {item.focused ? (
-                  <LinearGradient
-                    colors={activeGrad}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.activePill}
+                <View style={[styles.cell, item.focused && styles.cellActive]}>
+                  <Feather name={item.icon} size={19} color={tone} />
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: item.focused ? colors.ink : colors.faint },
+                      item.focused && styles.labelActive,
+                    ]}
+                    numberOfLines={1}
                   >
-                    <Ionicons name={item.icon} size={19} color={colors.onAccent} />
-                    <Text style={styles.activeLabel} numberOfLines={1}>
-                      {item.label}
-                    </Text>
-                  </LinearGradient>
-                ) : (
-                  <View style={[styles.iconWrap, exit && styles.exitWrap]}>
-                    <Ionicons
-                      name={item.icon}
-                      size={21}
-                      color={exit ? colors.teal : colors.muted}
-                    />
-                  </View>
-                )}
+                    {item.label}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -213,68 +204,45 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 380,
     height: GLASS_TAB_DOCK + 8,
-    borderRadius: 30,
+    borderRadius: 22,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "rgba(10,14,22,0.42)",
-    shadowColor: "#000",
-    shadowOpacity: 0.45,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 14,
-  },
-  dockSocial: {
-    borderColor: "rgba(255,92,147,0.28)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(20,22,26,0.16)",
+    backgroundColor: "rgba(245,244,241,0.55)",
+    shadowColor: "#14161A",
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
   androidFill: {
-    backgroundColor: "rgba(12,16,25,0.97)",
-  },
-  sheen: {
-    position: "absolute",
-    top: 0,
-    left: 24,
-    right: 24,
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.18)",
+    backgroundColor: "rgba(255,255,255,0.97)",
   },
   row: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 6,
-    gap: 2,
+    paddingHorizontal: 5,
   },
   item: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
     height: "100%",
+    justifyContent: "center",
   },
-  itemFocused: { flex: 1.9 },
-  iconWrap: {
-    width: 44,
-    height: 40,
+  cell: {
+    marginHorizontal: 2,
+    height: 50,
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+    gap: 2,
   },
-  exitWrap: {
-    backgroundColor: "rgba(31,216,176,0.1)",
+  cellActive: {
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(20,22,26,0.14)",
+    ...shadow.sm,
   },
-  activePill: {
-    height: 44,
-    alignSelf: "stretch",
-    borderRadius: 22,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  activeLabel: {
-    color: colors.onAccent,
-    fontSize: 13,
-    fontWeight: "800",
-  },
+  label: { fontSize: 10.5, fontWeight: "500" },
+  labelActive: { fontWeight: "600" },
 });

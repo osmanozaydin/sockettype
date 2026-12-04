@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
   },
   itemText: { fontWeight: "700", color: colors.ink, flex: 1 },
-  check: { color: colors.accentStrong, fontWeight: "800", fontSize: 16 },
+  check: { color: colors.accentStrong, fontWeight: "600", fontSize: 16 },
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
   secondary: {
     borderRadius: 14,
@@ -193,11 +193,11 @@ const styles = StyleSheet.create({
   btn: {
     flex: 1,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
     alignItems: "center",
   },
-  btnText: { color: colors.onAccent, fontWeight: "800" },
+  btnText: { color: colors.onAccent, fontWeight: "600" },
   error: {
     color: colors.danger,
     backgroundColor: colors.dangerSoft,

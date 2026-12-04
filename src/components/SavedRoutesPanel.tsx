@@ -63,8 +63,8 @@ export function SavedRoutesPanel({ open, onClose, onOpenRoute }: Props) {
           ))}
         </div>
       ) : routes.length === 0 ? (
-        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[var(--line-strong)] px-6 py-12 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[#8db8ff]">
+        <div className="flex flex-col items-center rounded-[20px] border border-dashed border-[var(--line-strong)] px-6 py-12 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-[14px] bg-[var(--accent-soft)] text-[var(--accent)]">
             <Bookmark size={24} />
           </span>
           <p className="mt-4 font-semibold">Henüz kayıtlı rota yok</p>
@@ -78,7 +78,7 @@ export function SavedRoutesPanel({ open, onClose, onOpenRoute }: Props) {
             <div key={r.id} className="panel-2 group p-4">
               <div className="flex items-start gap-3">
                 <span
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[#041021]"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white"
                   style={{ background: "var(--grad)" }}
                 >
                   <RouteIcon size={18} strokeWidth={2.4} />

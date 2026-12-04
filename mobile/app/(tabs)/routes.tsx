@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useState } from "react";
 import {
@@ -18,7 +18,7 @@ import type { SavedRouteSummary } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { useRouteBridge } from "@/src/context/RouteBridgeContext";
 import { formatDuration } from "@/src/lib/navigation";
-import { colors, gradients, mono } from "@/src/theme";
+import { colors, gradients, eyebrow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 export default function RoutesScreen() {
@@ -93,7 +93,7 @@ export default function RoutesScreen() {
       {!user ? (
         <View style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
-            <Ionicons name="bookmark" size={22} color={colors.accentStrong} />
+            <Feather name="bookmark" size={22} color={colors.accentStrong} />
           </View>
           <Text style={styles.emptyTitle}>Rotaların burada toplanır</Text>
           <Text style={styles.emptyText}>
@@ -117,7 +117,7 @@ export default function RoutesScreen() {
           {!loading && routes.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="git-branch" size={22} color={colors.accentStrong} />
+                <Feather name="navigation" size={22} color={colors.accentStrong} />
               </View>
               <Text style={styles.emptyTitle}>Henüz kayıtlı rota yok</Text>
               <Text style={styles.emptyText}>
@@ -134,7 +134,7 @@ export default function RoutesScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.cardIcon}
                 >
-                  <Ionicons name="git-branch" size={18} color={colors.onAccent} />
+                  <Feather name="navigation" size={18} color={colors.onAccent} />
                 </LinearGradient>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle} numberOfLines={1}>
@@ -151,14 +151,14 @@ export default function RoutesScreen() {
                     <Text style={styles.badgeText}>{r.plan.totalDistanceKm} km</Text>
                   </View>
                   <View style={styles.badge}>
-                    <Ionicons name="time-outline" size={12} color={colors.ink2} />
+                    <Feather name="clock" size={12} color={colors.ink2} />
                     <Text style={styles.badgeText}>
                       {formatDuration(r.plan.durationSec ?? 0)}
                     </Text>
                   </View>
                   {r.plan.stops?.length ? (
                     <View style={[styles.badge, styles.badgeTeal]}>
-                      <Ionicons name="flash" size={12} color={colors.teal} />
+                      <Feather name="zap" size={12} color={colors.teal} />
                       <Text style={[styles.badgeText, { color: colors.teal }]}>
                         {r.plan.stops.length} durak
                       </Text>
@@ -172,13 +172,13 @@ export default function RoutesScreen() {
                   onPress={() => openOnMap(r)}
                 >
                   <Text style={styles.primaryBtnText}>Haritada aç</Text>
-                  <Ionicons name="arrow-forward" size={16} color={colors.onAccent} />
+                  <Feather name="arrow-right" size={16} color={colors.onAccent} />
                 </Pressable>
                 <Pressable
                   style={styles.dangerBtn}
                   onPress={() => void remove(r.id)}
                 >
-                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                  <Feather name="trash-2" size={18} color={colors.danger} />
                 </Pressable>
               </View>
             </View>
@@ -192,19 +192,15 @@ export default function RoutesScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   eyebrow: {
-    color: colors.accentStrong,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
+    ...eyebrow,
   },
   title: {
     marginTop: 4,
     marginBottom: 18,
     fontSize: 36,
-    fontWeight: "900",
+    fontWeight: "600",
     color: colors.ink,
-    letterSpacing: -1,
+    letterSpacing: -0.8,
   },
   emptyCard: {
     alignItems: "center",
@@ -224,7 +220,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
     marginBottom: 14,
   },
-  emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: "800" },
+  emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: "600" },
   emptyText: {
     marginTop: 6,
     marginBottom: 14,
@@ -257,7 +253,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  cardTitle: { fontWeight: "800", color: colors.ink, fontSize: 16 },
+  cardTitle: { fontWeight: "600", color: colors.ink, fontSize: 16 },
   cardMeta: { marginTop: 2, color: colors.muted, fontSize: 13 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
   badge: {
@@ -267,10 +263,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: colors.tint,
   },
   badgeTeal: { backgroundColor: colors.tealSoft },
-  badgeText: { color: colors.ink2, fontSize: 12, fontWeight: "700", fontFamily: mono },
+  badgeText: { color: colors.ink2, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
   row: { flexDirection: "row", gap: 8, marginTop: 14 },
   primaryBtn: {
     flex: 1,
@@ -278,17 +274,17 @@ const styles = StyleSheet.create({
     gap: 6,
     justifyContent: "center",
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 12,
     paddingHorizontal: 22,
     alignItems: "center",
   },
-  primaryBtnText: { color: colors.onAccent, fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "600" },
   dangerBtn: {
     width: 48,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,93,108,0.25)",
+    borderColor: "rgba(207,61,54,0.22)",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.dangerSoft,

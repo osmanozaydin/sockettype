@@ -18,10 +18,10 @@ import {
   RotateCcw,
   Route as RouteIcon,
   Share2,
-  Sparkles,
   Star,
   X,
   Zap,
+  Info,
 } from "lucide-react";
 import { estimateEtaSeconds, type NavFrame } from "@/lib/navigation";
 import { formatDuration } from "@/lib/route-planner";
@@ -363,10 +363,10 @@ export function RoutePlannerPanel({
           <button
             type="button"
             onClick={onToggleSheetCollapsed}
-            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[22px] p-2.5 pr-3 text-left"
+            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[20px] p-2.5 pr-3 text-left"
           >
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white"
               style={{ background: driving ? "#fff" : "var(--grad)" }}
             >
               {driving ? (
@@ -390,7 +390,7 @@ export function RoutePlannerPanel({
       )}
 
       <aside
-        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[950] flex max-h-[80dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:left-4 md:max-h-none md:w-[400px] md:rounded-[26px] ${
+        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[950] flex max-h-[80dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:left-4 md:max-h-none md:w-[400px] md:rounded-[20px] ${
           driving ? "md:top-4" : "md:top-[92px]"
         } ${collapsedMobile ? "max-md:hidden" : ""}`}
       >
@@ -406,7 +406,7 @@ export function RoutePlannerPanel({
         <div className="flex shrink-0 items-start justify-between gap-2 px-5 pb-3 pt-1 md:pt-5">
           <div>
             <p className="eyebrow">{driving ? "Navigasyon" : "Rota planlayıcı"}</p>
-            <h2 className="font-display mt-1 text-[26px] font-bold leading-none">
+            <h2 className="font-display mt-1 text-[26px] leading-none">
               {driving
                 ? "Sürüş modu"
                 : step === "result"
@@ -452,7 +452,7 @@ export function RoutePlannerPanel({
                   className="h-1 rounded-full transition-all duration-500"
                   style={{
                     background:
-                      i <= stepIndex ? "var(--grad)" : "rgba(255,255,255,0.08)",
+                      i <= stepIndex ? "var(--grad)" : "rgba(20,22,26,0.08)",
                   }}
                 />
                 <p
@@ -477,9 +477,9 @@ export function RoutePlannerPanel({
                   <button
                     type="button"
                     onClick={onOpenVehicles}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-3.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.04]"
+                    className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-[var(--line-strong)] px-4 py-3.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-black/[0.04]"
                   >
-                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--accent-soft)] text-[#8db8ff]">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
                       <Plus size={18} />
                     </span>
                     Garajına araç ekle
@@ -508,14 +508,14 @@ export function RoutePlannerPanel({
                 <button
                   type="button"
                   onClick={useMyLocation}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.04]"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-black/[0.04]"
                 >
-                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-full border-[3px] border-[var(--surface-2)] bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.4)]" />
+                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-full border-[3px] border-[var(--surface-2)] bg-white shadow-[0_0_0_1px_rgba(20,22,26,0.3)]" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[11px] text-[var(--faint)]">Başlangıç</span>
                     <span
                       className={`block truncate text-[14.5px] ${
-                        origin ? "text-[var(--ink)]" : "text-[#7fd9ff]"
+                        origin ? "text-[var(--ink)]" : "text-[var(--accent)]"
                       }`}
                     >
                       {locating
@@ -528,12 +528,12 @@ export function RoutePlannerPanel({
                   {locating ? (
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[var(--teal)]" />
                   ) : (
-                    <LocateFixed size={18} className="text-[#7fd9ff]" />
+                    <LocateFixed size={18} className="text-[var(--accent)]" />
                   )}
                 </button>
                 <div className="my-0.5 ml-11 mr-3 h-px bg-[var(--line)]" />
                 <label className="flex cursor-text items-center gap-3 rounded-xl px-3 py-2.5">
-                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-[6px] border-[3px] border-[var(--surface-2)] bg-[var(--teal)] shadow-[0_0_0_1px_rgba(31,216,176,0.6)]" />
+                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-[6px] border-[3px] border-[var(--surface-2)] bg-[var(--teal)] shadow-[0_0_0_1px_rgba(18,146,92,0.5)]" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[11px] text-[var(--faint)]">Varış</span>
                     <input
@@ -556,7 +556,7 @@ export function RoutePlannerPanel({
                     <button
                       key={`${r.lat}-${r.lng}-${r.label}`}
                       type="button"
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.05] hover:text-[var(--ink)]"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-black/[0.05] hover:text-[var(--ink)]"
                       onClick={() => {
                         setDestination(r);
                         setDestQuery(r.label);
@@ -589,18 +589,18 @@ export function RoutePlannerPanel({
               <div className="panel-2 flex items-center gap-4 p-4">
                 <div className="relative h-[68px] w-[38px] shrink-0 rounded-[10px] border-2 border-white/25 p-[3px]">
                   <span className="absolute -top-[6px] left-1/2 h-[4px] w-3 -translate-x-1/2 rounded-t-sm bg-white/25" />
-                  <div className="flex h-full w-full flex-col justify-end overflow-hidden rounded-[6px] bg-white/[0.05]">
+                  <div className="flex h-full w-full flex-col justify-end overflow-hidden rounded-[6px] bg-black/[0.05]">
                     <div
                       className="w-full rounded-[5px] transition-all duration-300"
                       style={{
                         height: `${startSoc}%`,
-                        background: "linear-gradient(0deg, #3d8bff, #1fd8b0)",
+                        background: "var(--accent)",
                       }}
                     />
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <p className="num font-display text-[40px] font-bold leading-none">
+                  <p className="num font-display text-[40px] leading-none">
                     %{startSoc}
                   </p>
                   <p className="mt-1.5 truncate text-sm text-[var(--muted)]">
@@ -695,7 +695,7 @@ export function RoutePlannerPanel({
                     </>
                   ) : (
                     <>
-                      <Sparkles size={17} strokeWidth={2.4} />
+                      <RouteIcon size={17} />
                       Rotayı oluştur
                     </>
                   )}
@@ -709,11 +709,11 @@ export function RoutePlannerPanel({
             <div className="space-y-4">
               {!plan.ok && <p className="notice notice-error">{plan.error}</p>}
 
-              <div className="ring-grad relative overflow-hidden rounded-[22px] bg-white/[0.03] p-4">
-                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#1fd8b0]/20 blur-2xl" />
+              <div className="ring-grad relative overflow-hidden rounded-[20px] bg-black/[0.03] p-4">
+                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#1fd8b0]/20 hidden blur-2xl" />
                 <div className="relative flex items-end justify-between gap-3">
                   <div>
-                    <p className="num font-display text-[38px] font-bold leading-none">
+                    <p className="num font-display text-[38px] leading-none">
                       {plan.totalDistanceKm}
                       <span className="ml-1 text-lg text-[var(--muted)]">km</span>
                     </p>
@@ -727,13 +727,13 @@ export function RoutePlannerPanel({
                   </span>
                 </div>
                 <div className="relative mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
+                  <div className="rounded-xl bg-black/[0.04] px-3 py-2.5">
                     <p className="text-[11px] text-[var(--faint)]">Efektif menzil</p>
                     <p className="num mt-0.5 text-[15px]">
                       {Math.round(plan.effectiveWltpKm)} km
                     </p>
                   </div>
-                  <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
+                  <div className="rounded-xl bg-black/[0.04] px-3 py-2.5">
                     <p className="text-[11px] text-[var(--faint)]">Varışta batarya</p>
                     <p className="num mt-0.5 text-[15px] text-[var(--teal)]">
                       %{plan.estimatedArrivalSoc}
@@ -744,7 +744,7 @@ export function RoutePlannerPanel({
 
               {plan.brandMode || plan.llmNotes ? (
                 <p className="notice notice-info text-xs">
-                  <Sparkles size={14} className="mt-0.5 shrink-0" />
+                  <Info size={14} className="mt-0.5 shrink-0" />
                   <span>
                     {plan.brandMode === "preferred"
                       ? "Favori firmalarla planlandı"
@@ -760,7 +760,7 @@ export function RoutePlannerPanel({
 
               {/* Zaman çizelgesi */}
               <div className="relative">
-                <span className="absolute bottom-6 left-[15px] top-6 w-[2px] rounded-full bg-gradient-to-b from-white/40 via-[#3d8bff]/60 to-[#1fd8b0]/70" />
+                <span className="absolute bottom-6 left-[15px] top-6 w-[2px] rounded-full bg-[var(--line-strong)]" />
                 <div className="flex items-center gap-3 py-2">
                   <span className="route-endpoint start relative z-10 shrink-0">A</span>
                   <p className="min-w-0 truncate text-sm text-[var(--ink-2)]">
@@ -779,12 +779,12 @@ export function RoutePlannerPanel({
                         key={s.stationId}
                         type="button"
                         onClick={() => onFocusStop?.(s.stationId)}
-                        className={`my-1 -ml-2 flex w-[calc(100%+8px)] items-start gap-3 rounded-2xl p-2 text-left transition ${
-                          focused ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"
+                        className={`my-1 -ml-2 flex w-[calc(100%+8px)] items-start gap-3 rounded-[14px] p-2 text-left transition ${
+                          focused ? "bg-black/[0.08]" : "hover:bg-black/[0.04]"
                         }`}
                       >
                         <span
-                          className={`relative z-10 ml-[1px] grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[13px] font-bold text-[#041021] ${
+                          className={`relative z-10 ml-[1px] grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[13px] font-bold text-white ${
                             focused ? "bg-white" : ""
                           }`}
                           style={focused ? undefined : { background: "var(--grad)" }}
@@ -891,15 +891,15 @@ export function RoutePlannerPanel({
                 </p>
               )}
 
-              <div className="relative overflow-hidden rounded-[24px] bg-[#f3f6fb] p-5 text-[#05070b]">
-                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#1fd8b0]/40 blur-2xl" />
+              <div className="relative overflow-hidden rounded-[20px] bg-[var(--ink)] p-5 text-[var(--bg)]">
+                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#1fd8b0]/40 hidden blur-2xl" />
                 <div className="relative">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#05070b]/50">
+                  <p className="text-[11px] font-semibold text-white/55">
                     Kalan mesafe
                   </p>
-                  <p className="num font-display mt-1 text-[52px] font-bold leading-none tracking-tight">
+                  <p className="num font-display mt-1 text-[34px] leading-none tracking-tight">
                     {navFrame ? navFrame.remainingKm.toFixed(1) : "—"}
-                    <span className="ml-1 text-xl text-[#05070b]/45">km</span>
+                    <span className="ml-1 text-xl text-white/50">km</span>
                   </p>
                   <div className="mt-4 grid grid-cols-3 gap-2">
                     {[
@@ -915,18 +915,18 @@ export function RoutePlannerPanel({
                         navFrame ? `%${Math.round(navFrame.progressRatio * 100)}` : "—",
                       ],
                     ].map(([k, v]) => (
-                      <div key={k} className="rounded-xl bg-[#05070b]/[0.06] px-2.5 py-2">
-                        <p className="text-[10.5px] text-[#05070b]/50">{k}</p>
+                      <div key={k} className="rounded-xl bg-white/10 px-2.5 py-2">
+                        <p className="text-[10.5px] text-white/55">{k}</p>
                         <p className="num mt-0.5 text-[13.5px] font-semibold">{v}</p>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#05070b]/10">
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
                     <div
                       className="h-full rounded-full transition-[width] duration-150"
                       style={{
                         width: `${Math.min(100, (navFrame?.progressRatio ?? 0) * 100)}%`,
-                        background: "linear-gradient(90deg,#3d8bff,#1fd8b0)",
+                        background: "var(--accent)",
                       }}
                     />
                   </div>
@@ -943,7 +943,7 @@ export function RoutePlannerPanel({
 
               <div className="panel-2 flex items-center gap-3 p-3.5">
                 <span
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021]"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white"
                   style={{ background: "var(--grad)" }}
                 >
                   {navFrame?.nextStop ? (

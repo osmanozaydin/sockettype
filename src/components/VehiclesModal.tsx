@@ -167,7 +167,7 @@ export function VehiclesModal({ open, onClose }: Props) {
 
       <form onSubmit={onSubmit} className="panel-2 mt-5 space-y-3 p-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <Plus size={16} className="text-[#7fd9ff]" />
+          <Plus size={16} className="text-[var(--accent)]" />
           Yeni araç ekle
         </p>
         <div className="grid gap-2.5 md:grid-cols-3">
@@ -224,7 +224,7 @@ export function VehiclesModal({ open, onClose }: Props) {
         </div>
 
         {selectedVariant && (
-          <div className="ring-grad flex items-center gap-4 rounded-2xl bg-white/[0.03] px-4 py-3">
+          <div className="ring-grad flex items-center gap-4 rounded-[14px] bg-black/[0.03] px-4 py-3">
             <Gauge size={22} className="text-[var(--teal)]" />
             <div>
               <p className="text-[11px] text-[var(--faint)]">WLTP menzil</p>
@@ -292,7 +292,7 @@ export function VehicleList({
   if (vehicles.length === 0) {
     return (
       <div className="flex items-center gap-4 rounded-[20px] border border-dashed border-[var(--line-strong)] p-5">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[#8db8ff]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[var(--accent-soft)] text-[var(--accent)]">
           <Car size={22} />
         </span>
         <div>
@@ -309,7 +309,7 @@ export function VehicleList({
       {vehicles.map((v) => (
         <div key={v.id} className="panel-2 flex items-center gap-3 p-3.5">
           <span
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-[#041021]"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] text-white"
             style={{ background: "var(--grad)" }}
           >
             <Car size={22} strokeWidth={2.2} />

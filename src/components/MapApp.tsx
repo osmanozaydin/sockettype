@@ -389,7 +389,7 @@ export function MapApp() {
       <div className="glass-strong animate-rise absolute right-0 top-[calc(100%+8px)] z-[1200] w-64 rounded-[20px] p-2">
         <div className="flex items-center gap-3 px-2.5 py-2">
           <span
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#041021]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
             style={{ background: "var(--grad)" }}
           >
             {initial}
@@ -424,7 +424,7 @@ export function MapApp() {
               setAccountOpen(false);
               onClick();
             }}
-            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-black/[0.06] hover:text-[var(--ink)]"
           >
             <Icon size={17} className="text-[var(--muted)]" />
             {label}
@@ -454,7 +454,7 @@ export function MapApp() {
           setAccountOpen((v) => !v);
           setFiltersOpen(false);
         }}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#041021] shadow-[0_0_0_2px_rgba(5,7,11,0.9),0_0_0_3.5px_rgba(255,255,255,0.15)] transition active:scale-95"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white shadow-[0_0_0_2px_#fff,0_0_0_3px_rgba(20,22,26,0.12)] transition active:scale-95"
         style={{ background: "var(--grad)" }}
         aria-label="Hesap"
         aria-expanded={accountOpen}
@@ -512,7 +512,7 @@ export function MapApp() {
         </select>
       </label>
       {favoriteBrands.length > 0 && !brand && (
-        <span className="chip pointer-events-none border-[rgba(255,181,71,0.25)] text-[var(--amber)]">
+        <span className="chip pointer-events-none border-[rgba(183,119,15,0.3)] text-[var(--amber)]">
           <Star size={13} fill="currentColor" />
           {favoriteBrands.length} favori firma
         </span>
@@ -528,7 +528,7 @@ export function MapApp() {
           driving ? "hidden" : ""
         }`}
       >
-        <div className="pointer-events-auto glass-strong flex h-14 items-center gap-2 rounded-[22px] pl-2 pr-2">
+        <div className="pointer-events-auto glass-strong flex h-14 items-center gap-2 rounded-[20px] pl-2 pr-2">
           <Link href="/" aria-label="Ana sayfa" className="grid h-10 w-10 shrink-0 place-items-center">
             <BrandMark size="sm" markOnly />
           </Link>
@@ -538,7 +538,7 @@ export function MapApp() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="İstasyon veya firma ara"
-              className="field h-10 rounded-xl border-transparent bg-white/[0.05] text-[14px]"
+              className="field h-10 rounded-xl border-transparent bg-black/[0.05] text-[14px]"
             />
           </div>
           <button
@@ -548,14 +548,14 @@ export function MapApp() {
               setAccountOpen(false);
             }}
             className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${
-              filtersOpen ? "bg-white text-[#041021]" : "bg-white/[0.05] text-[var(--ink)]"
+              filtersOpen ? "bg-white text-white" : "bg-black/[0.05] text-[var(--ink)]"
             }`}
             aria-label="Filtreler"
           >
             <SlidersHorizontal size={18} />
             {activeFilterCount > 0 && (
               <span
-                className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold text-[#041021]"
+                className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold text-white"
                 style={{ background: "var(--grad)" }}
               >
                 {activeFilterCount}
@@ -569,7 +569,7 @@ export function MapApp() {
           <button
             type="button"
             onClick={toggleRoute}
-            className={`chip shrink-0 ${routeOpen ? "" : "border-transparent text-[#041021]"}`}
+            className={`chip shrink-0 ${routeOpen ? "" : "border-transparent text-white"}`}
             style={routeOpen ? undefined : { background: "var(--grad)" }}
             data-active={routeOpen}
           >
@@ -606,7 +606,7 @@ export function MapApp() {
         }`}
       >
         <div className="flex items-start gap-3">
-          <div className="pointer-events-auto glass-strong flex h-[60px] w-[400px] shrink-0 items-center gap-3 rounded-[22px] pl-4 pr-2">
+          <div className="pointer-events-auto glass-strong flex h-[60px] w-[400px] shrink-0 items-center gap-3 rounded-[20px] pl-4 pr-2">
             <Link href="/" className="shrink-0" aria-label="Ana sayfa">
               <BrandMark size="sm" />
             </Link>
@@ -616,12 +616,12 @@ export function MapApp() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Ara…"
-                className="field h-11 rounded-[14px] border-transparent bg-white/[0.05] text-[14px]"
+                className="field h-11 rounded-[14px] border-transparent bg-black/[0.05] text-[14px]"
               />
             </div>
           </div>
 
-          <div className="pointer-events-auto glass-strong no-scrollbar flex h-[60px] min-w-0 flex-1 items-center gap-2 overflow-x-auto rounded-[22px] px-3">
+          <div className="pointer-events-auto glass-strong no-scrollbar flex h-[60px] min-w-0 flex-1 items-center gap-2 overflow-x-auto rounded-[20px] px-3">
             {filterChips}
             <span className="ml-auto shrink-0 pl-2 text-xs text-[var(--muted)]">
               <span className="num text-[var(--ink)]">
@@ -633,7 +633,7 @@ export function MapApp() {
             </span>
           </div>
 
-          <div className="pointer-events-auto glass-strong flex h-[60px] shrink-0 items-center gap-2 rounded-[22px] px-2.5">
+          <div className="pointer-events-auto glass-strong flex h-[60px] shrink-0 items-center gap-2 rounded-[20px] px-2.5">
             <button
               type="button"
               onClick={toggleRoute}
@@ -685,7 +685,7 @@ export function MapApp() {
         </div>
 
         {/* Üst kenar karartma: cam başlık okunur kalsın */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] h-40 bg-gradient-to-b from-[rgba(5,7,11,0.55)] to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] h-40 bg-gradient-to-b from-[rgba(245,244,241,0.7)] to-transparent" />
 
         {loading && (
           <div className="pointer-events-none absolute left-1/2 top-[8.5rem] z-[1050] -translate-x-1/2 md:top-24">

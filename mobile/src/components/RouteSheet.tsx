@@ -28,7 +28,7 @@ import {
 } from "@/src/lib/navigation";
 import { buildRouteLegs, formatPriceRange } from "@/src/lib/route-legs";
 import { shareStationOrRoute } from "@/src/lib/share";
-import { colors } from "@/src/theme";
+import { colors, eyebrow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Step = "form" | "soc" | "result";
@@ -1135,8 +1135,8 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
     paddingHorizontal: 16,
     paddingTop: 10,
-    shadowColor: "#000",
-    shadowOpacity: 0.5,
+    shadowColor: "#14161A",
+    shadowOpacity: 0.14,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
     elevation: 12,
@@ -1147,7 +1147,7 @@ const styles = StyleSheet.create({
     right: 12,
     zIndex: 40,
     borderRadius: 26,
-    backgroundColor: "rgba(14,19,29,0.96)",
+    backgroundColor: colors.glassStrong,
     borderWidth: 1,
     borderColor: colors.lineStrong,
     paddingHorizontal: 16,
@@ -1165,7 +1165,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.35)",
+    backgroundColor: "rgba(20,22,26,0.18)",
     marginBottom: 10,
   },
   collapseHint: {
@@ -1178,21 +1178,19 @@ const styles = StyleSheet.create({
   },
   peekRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   peekBrand: {
-    color: "rgba(255,255,255,0.6)",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "500",
   },
-  peekTitle: { color: "#fff", fontSize: 17, fontWeight: "800", marginTop: 2 },
-  peekMeta: { color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: "600" },
+  peekTitle: { color: colors.ink, fontSize: 17, fontWeight: "600", marginTop: 2 },
+  peekMeta: { color: colors.muted, fontSize: 13, fontWeight: "600" },
   peekOpen: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  peekOpenText: { color: colors.onAccent, fontWeight: "800", fontSize: 12 },
+  peekOpenText: { color: colors.onAccent, fontWeight: "600", fontSize: 12 },
   peekActions: {
     flexDirection: "row",
     gap: 8,
@@ -1201,15 +1199,15 @@ const styles = StyleSheet.create({
   peekActionBtn: {
     flex: 1,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: colors.tint,
     paddingVertical: 10,
     alignItems: "center",
   },
-  peekActionText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  peekActionText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
   peekActionDanger: {
-    backgroundColor: "rgba(255,93,108,0.22)",
+    backgroundColor: colors.dangerSoft,
   },
-  peekActionDangerText: { color: "#FFB3BB", fontWeight: "800", fontSize: 13 },
+  peekActionDangerText: { color: colors.danger, fontWeight: "600", fontSize: 13 },
   peekMini: {
     position: "absolute",
     left: 12,
@@ -1221,23 +1219,20 @@ const styles = StyleSheet.create({
   peekMiniBtn: {
     flex: 1,
     borderRadius: 26,
-    backgroundColor: "rgba(14,19,29,0.96)",
+    backgroundColor: colors.glassStrong,
     paddingVertical: 12,
     alignItems: "center",
   },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   eyebrow: {
-    color: colors.accent,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
+    ...eyebrow,
   },
   title: {
     marginTop: 2,
+    letterSpacing: -0.8,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
   },
   linkMuted: { color: colors.muted, fontWeight: "600" },
@@ -1366,11 +1361,11 @@ const styles = StyleSheet.create({
   primaryBtn: {
     marginTop: 4,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
     alignItems: "center",
   },
-  primaryBtnText: { color: colors.onAccent, fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "600" },
   secondaryBtn: {
     borderRadius: 16,
     borderWidth: 1,
@@ -1392,7 +1387,8 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 6,
   },
-  socValue: { fontSize: 22, fontWeight: "800", color: colors.ink, marginTop: 2 },
+  socValue: { letterSpacing: -0.8,
+    fontSize: 22, fontWeight: "600", color: colors.ink, marginTop: 2 },
   stepper: { flexDirection: "row", gap: 8 },
   stepBtn: {
     width: 40,
@@ -1413,7 +1409,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     padding: 10,
   },
-  statValue: { marginTop: 2, fontWeight: "800", color: colors.ink, fontSize: 16 },
+  statValue: { marginTop: 2, fontWeight: "600", color: colors.ink, fontSize: 16 },
   dashedEmpty: {
     borderRadius: 14,
     borderWidth: 1,
@@ -1445,8 +1441,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stopBadgeText: { color: "#fff", fontSize: 11, fontWeight: "800" },
-  stopTitle: { fontWeight: "800", color: colors.ink },
+  stopBadgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
+  stopTitle: { fontWeight: "600", color: colors.ink },
   driveCard: {
     borderRadius: 18,
     backgroundColor: colors.ink,
@@ -1454,15 +1450,14 @@ const styles = StyleSheet.create({
   },
   driveLabel: {
     color: "rgba(255,255,255,0.7)",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
+    fontSize: 13,
+    fontWeight: "500",
   },
   driveKm: {
     color: "#fff",
+    letterSpacing: -0.8,
     fontSize: 34,
-    fontWeight: "800",
+    fontWeight: "600",
     marginTop: 4,
   },
   driveMeta: { color: "rgba(255,255,255,0.8)", marginTop: 4 },
@@ -1504,7 +1499,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  detailToggleText: { fontWeight: "800", color: colors.ink },
+  detailToggleText: { fontWeight: "600", color: colors.ink },
   detailToggleChevron: { color: colors.muted, fontWeight: "700", fontSize: 16 },
   detailPanel: { gap: 8, marginTop: 2 },
   legCard: {
@@ -1522,7 +1517,7 @@ const styles = StyleSheet.create({
   },
   legKm: {
     minWidth: 52,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.accentStrong,
     fontSize: 13,
   },

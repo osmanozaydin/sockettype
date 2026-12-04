@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -48,7 +48,7 @@ import {
   frameFromGps,
   type NavFrame,
 } from "@/src/lib/navigation";
-import { colors, gradients, mono } from "@/src/theme";
+import { colors, gradients } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 const TURKEY: Region = {
@@ -450,17 +450,17 @@ export default function MapScreen() {
         <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
           <View style={styles.card}>
             {Platform.OS === "ios" ? (
-              <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+              <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
             ) : null}
             <View style={styles.searchRow}>
               <Image
-                source={require("../../assets/mark-dark.png")}
+                source={require("../../assets/mark-relay.png")}
                 style={styles.mark}
                 resizeMode="contain"
                 accessibilityLabel="SocketType"
               />
               <View style={styles.searchWrap}>
-                <Ionicons name="search" size={17} color={colors.muted} />
+                <Feather name="search" size={17} color={colors.muted} />
                 <TextInput
                   ref={searchRef}
                   value={q}
@@ -474,7 +474,7 @@ export default function MapScreen() {
                 />
                 {q ? (
                   <Pressable hitSlop={8} onPress={() => setQ("")}>
-                    <Ionicons name="close-circle" size={17} color={colors.muted} />
+                    <Feather name="x-circle" size={17} color={colors.muted} />
                   </Pressable>
                 ) : null}
               </View>
@@ -516,8 +516,8 @@ export default function MapScreen() {
                   style={StyleSheet.absoluteFill}
                 />
               )}
-              <Ionicons
-                name={routeSheetOpen || hasActiveRoute ? "git-branch" : "navigate"}
+              <Feather
+                name={routeSheetOpen || hasActiveRoute ? "navigation" : "navigation"}
                 size={14}
                 color={colors.onAccent}
               />
@@ -543,13 +543,13 @@ export default function MapScreen() {
               </Text>
             </Pressable>
             <View style={styles.countChip}>
-              <Ionicons name="flash" size={12} color={colors.teal} />
+              <Feather name="zap" size={12} color={colors.teal} />
               <Text style={styles.count}>{countLabel}</Text>
             </View>
           </View>
           {error ? (
             <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={colors.danger} />
+              <Feather name="alert-circle" size={16} color={colors.danger} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -574,14 +574,14 @@ export default function MapScreen() {
           {Platform.OS === "ios" ? (
             <BlurView
               intensity={48}
-              tint="dark"
+              tint="light"
               style={StyleSheet.absoluteFill}
             />
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.locateFill]} />
           )}
-          <Ionicons
-            name="navigate"
+          <Feather
+            name="navigation"
             size={20}
             color={colors.teal}
           />
@@ -734,14 +734,14 @@ const styles = StyleSheet.create({
     right: 12,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 18,
     overflow: "hidden",
-    backgroundColor: Platform.OS === "ios" ? "rgba(11,15,23,0.55)" : colors.glassStrong,
+    backgroundColor: Platform.OS === "ios" ? "rgba(245,244,241,0.6)" : colors.glassStrong,
     borderWidth: 1,
     borderColor: colors.lineStrong,
     padding: 6,
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
+    shadowColor: "#14161A",
+    shadowOpacity: 0.14,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 18,
     paddingHorizontal: 12,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: colors.tint,
   },
   search: {
     flex: 1,
@@ -779,8 +779,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
   },
-  routeChipOn: { backgroundColor: colors.white },
-  routeChipText: { color: colors.onAccent, fontWeight: "800", fontSize: 13 },
+  routeChipOn: { backgroundColor: colors.ink },
+  routeChipText: { color: colors.onAccent, fontWeight: "600", fontSize: 13 },
   filterChip: {
     height: 36,
     flexDirection: "row",
@@ -793,8 +793,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glassStrong,
   },
   filterChipActive: {
-    backgroundColor: "rgba(31,216,176,0.16)",
-    borderColor: "rgba(31,216,176,0.5)",
+    backgroundColor: colors.tealSoft,
+    borderColor: "rgba(18,146,92,0.3)",
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
   filterText: { fontWeight: "700", color: colors.ink2, fontSize: 13 },
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     backgroundColor: colors.glassStrong,
   },
-  count: { fontWeight: "700", color: colors.ink2, fontSize: 12, fontFamily: mono },
+  count: { fontWeight: "700", color: colors.ink2, fontSize: 12, fontVariant: ["tabular-nums"] },
   errorBox: {
     marginTop: 8,
     flexDirection: "row",
@@ -818,16 +818,16 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,93,108,0.3)",
-    backgroundColor: "rgba(40,12,18,0.92)",
+    borderColor: "rgba(207,61,54,0.22)",
+    backgroundColor: colors.glassStrong,
     padding: 11,
   },
-  errorText: { flex: 1, color: "#FFB3BB", fontWeight: "600" },
+  errorText: { flex: 1, color: colors.danger, fontWeight: "600" },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(5,7,11,0.35)",
+    backgroundColor: "rgba(245,244,241,0.4)",
   },
   locateBtn: {
     position: "absolute",
@@ -838,10 +838,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(11,15,23,0.55)",
+    backgroundColor: "rgba(245,244,241,0.6)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
+    shadowColor: "#14161A",
     shadowOpacity: 0.14,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },

@@ -29,7 +29,7 @@ export default async function HaberlerPage() {
               <Newspaper size={12} />
               Gündem
             </span>
-            <h1 className="font-display mt-4 text-[44px] font-extrabold leading-[0.95] md:text-[68px]">
+            <h1 className="font-display mt-4 text-[34px] leading-[0.95] md:text-[48px]">
               EV Haberleri
             </h1>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--muted)] md:text-base">
@@ -44,7 +44,7 @@ export default async function HaberlerPage() {
         {featured ? (
           <Link
             href={`/haberler/${featured.slug}`}
-            className="group relative mt-10 block overflow-hidden rounded-[30px] border border-[var(--line)]"
+            className="group relative mt-10 block overflow-hidden rounded-[20px] border border-[var(--line)]"
           >
             <div className="relative h-[340px] md:h-[460px]">
               {featured.coverImage ? (
@@ -57,29 +57,29 @@ export default async function HaberlerPage() {
               ) : (
                 <div className="h-full w-full" style={{ background: "var(--grad-news)" }} />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#05070b] via-[#05070b]/60 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
             </div>
             <div className="absolute inset-x-0 bottom-0 p-6 md:p-10">
               <div className="flex items-center gap-2">
-                <span className="badge bg-white text-[#05070b]">Öne çıkan</span>
+                <span className="badge bg-[var(--surface)] text-[var(--ink)]">Öne çıkan</span>
                 <span className="text-xs text-white/70">
                   {fmt(featured.publishedAt ?? featured.createdAt)}
                 </span>
               </div>
-              <h2 className="font-display mt-3 max-w-3xl text-[28px] font-bold leading-[1.08] md:text-5xl">
+              <h2 className="font-display mt-3 max-w-3xl text-[28px] leading-[1.08] md:text-[40px]">
                 {featured.title}
               </h2>
               <p className="mt-3 line-clamp-2 max-w-2xl text-[15px] leading-relaxed text-white/75">
                 {featured.summary}
               </p>
             </div>
-            <span className="absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md transition group-hover:bg-white group-hover:text-[#05070b]">
+            <span className="absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md transition group-hover:bg-[var(--surface-hover)] group-hover:text-[var(--ink)]">
               <ArrowUpRight size={20} />
             </span>
           </Link>
         ) : (
-          <div className="mt-10 flex flex-col items-center rounded-[28px] border border-dashed border-[var(--line-strong)] px-6 py-20 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[#8db8ff]">
+          <div className="mt-10 flex flex-col items-center rounded-[20px] border border-dashed border-[var(--line-strong)] px-6 py-20 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-[14px] bg-[var(--accent-soft)] text-[var(--accent)]">
               <Newspaper size={24} />
             </span>
             <p className="mt-4 font-semibold">Henüz yayınlanmış haber yok</p>
@@ -117,7 +117,7 @@ export default async function HaberlerPage() {
                   <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--muted)]">
                     {article.summary}
                   </p>
-                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-[#b3a9ff]">
+                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-[var(--news)]">
                     Oku
                     <ArrowUpRight size={15} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>

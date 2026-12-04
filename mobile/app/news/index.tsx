@@ -105,11 +105,11 @@ const styles = StyleSheet.create({
   cover: { width: "100%", height: 180, backgroundColor: colors.surface2 },
   coverFallback: { backgroundColor: colors.surface3 },
   body: { padding: 16 },
-  date: { color: "#B3A9FF", fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
+  date: { color: colors.news, fontSize: 13, fontWeight: "500", letterSpacing: 1 },
   title: {
     marginTop: 6,
     fontSize: 19,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
     letterSpacing: -0.3,
   },
