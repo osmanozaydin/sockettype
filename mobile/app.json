@@ -38,8 +38,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 220,
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 280,
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF"
         }

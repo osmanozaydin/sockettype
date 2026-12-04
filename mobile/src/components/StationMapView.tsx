@@ -4,10 +4,10 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import MapView, {
-  Circle,
   Marker,
   Polyline,
   PROVIDER_DEFAULT,
@@ -18,6 +18,13 @@ import type { NavFrame } from "@/src/lib/navigation";
 import { buildRouteMetrics, splitRouteCoords } from "@/src/lib/navigation";
 import { colors } from "@/src/theme";
 
+/** Apple Maps zoom yerine altitude kullanır; Google Maps zoom kullanır. */
+const DRIVE_ALTITUDE = 520;
+const DRIVE_ZOOM = 17.2;
+const DRIVE_PITCH = 48;
+const CAM_MIN_INTERVAL_MS = 900;
+const POLY_MIN_INTERVAL_MS = 2000;
+
 export type StationMapHandle = {
   animateTo: (lat: number, lng: number, delta?: number) => void;
   animateCameraTo: (opts: {
@@ -26,6 +33,7 @@ export type StationMapHandle = {
     heading?: number;
     zoom?: number;
     pitch?: number;
+    altitude?: number;
   }) => void;
 };
 
@@ -56,6 +64,22 @@ function inBounds(station: StationSummary, region: Region) {
   );
 }
 
+function driveCameraPayload(
+  lat: number,
+  lng: number,
+  heading: number,
+  pitch = DRIVE_PITCH,
+) {
+  return {
+    center: { latitude: lat, longitude: lng },
+    heading,
+    pitch,
+    ...(Platform.OS === "ios"
+      ? { altitude: DRIVE_ALTITUDE }
+      : { zoom: DRIVE_ZOOM }),
+  };
+}
+
 export const StationMapView = forwardRef<StationMapHandle, Props>(
   function StationMapView(
     {
@@ -77,11 +101,39 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
     const lastCamAt = useRef(0);
     const lastHeading = useRef(0);
     const drivingRef = useRef(driving);
+    const hasRouteRef = useRef(Boolean(routePlan));
+    const camBusyUntil = useRef(0);
     drivingRef.current = driving;
+    hasRouteRef.current = Boolean(routePlan);
+
+    const applyDriveCamera = (
+      lat: number,
+      lng: number,
+      heading: number,
+      mode: "animate" | "set",
+      duration = 450,
+    ) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const payload = driveCameraPayload(lat, lng, heading);
+      if (mode === "set") {
+        map.setCamera(payload);
+        return;
+      }
+      // Üst üste animateCamera Apple Maps'i kilitler
+      const now = Date.now();
+      if (now < camBusyUntil.current) {
+        map.setCamera(payload);
+        return;
+      }
+      camBusyUntil.current = now + duration + 80;
+      map.animateCamera(payload, { duration });
+    };
 
     useImperativeHandle(ref, () => ({
       animateTo(lat, lng, delta = 0.04) {
-        if (drivingRef.current) return;
+        // Sürüşte veya rota çiziliyken genel yakınlaştırma rotayı bozmasın
+        if (drivingRef.current || hasRouteRef.current) return;
         mapRef.current?.animateToRegion(
           {
             latitude: lat,
@@ -92,16 +144,14 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
           450,
         );
       },
-      animateCameraTo({ lat, lng, heading = 0, zoom = 17, pitch = 45 }) {
-        mapRef.current?.animateCamera(
-          {
-            center: { latitude: lat, longitude: lng },
-            heading,
-            pitch,
-            zoom,
-          },
-          { duration: 350 },
-        );
+      animateCameraTo({
+        lat,
+        lng,
+        heading = 0,
+        pitch = DRIVE_PITCH,
+      }) {
+        lastHeading.current = heading;
+        applyDriveCamera(lat, lng, heading, "animate", 550);
       },
     }));
 
@@ -113,19 +163,44 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
       return filtered.filter((_, i) => i % step === 0);
     }, [stations, region, hideStations, driving, routePlan]);
 
+    // Polyline progress: her GPS tick'te yeniden çizme (donma nedeni)
+    const [polyProgressKm, setPolyProgressKm] = useState(0);
+    const lastPolyAt = useRef(0);
+    const lastPolyKm = useRef(0);
+    useEffect(() => {
+      if (!driving) {
+        setPolyProgressKm(0);
+        lastPolyAt.current = 0;
+        lastPolyKm.current = 0;
+        return;
+      }
+      if (!navFrame) return;
+      const now = Date.now();
+      if (
+        now - lastPolyAt.current < POLY_MIN_INTERVAL_MS &&
+        Math.abs(navFrame.progressKm - lastPolyKm.current) < 0.12
+      ) {
+        return;
+      }
+      lastPolyAt.current = now;
+      lastPolyKm.current = navFrame.progressKm;
+      setPolyProgressKm(navFrame.progressKm);
+    }, [driving, navFrame]);
+
     const routeSplit = useMemo(() => {
       if (!routePlan?.coords?.length) return null;
       const { coords, cumKm } = buildRouteMetrics(routePlan.coords);
-      if (driving && navFrame) {
-        return splitRouteCoords(coords, cumKm, navFrame.progressKm);
+      if (driving) {
+        return splitRouteCoords(coords, cumKm, polyProgressKm);
       }
       return { done: [] as [number, number][], remaining: coords };
-    }, [routePlan, driving, navFrame]);
+    }, [routePlan, driving, polyProgressKm]);
 
-    // Sürüşe girince hemen navigasyon kamerasına geç
+    // Sürüşe girince navigasyon kamerasına geç (altitude ile)
     useEffect(() => {
       if (!driving) {
         lastCamAt.current = 0;
+        camBusyUntil.current = 0;
         return;
       }
       const lat = navFrame?.position.lat ?? routePlan?.origin.lat;
@@ -137,40 +212,30 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         lastHeading.current ||
         0;
       lastHeading.current = heading;
-      mapRef.current?.animateCamera(
-        {
-          center: { latitude: lat, longitude: lng },
-          heading,
-          pitch: 55,
-          zoom: 17.5,
-        },
-        { duration: 500 },
-      );
+      // Kısa gecikme: fitToCoordinates animasyonu bitsin
+      const t = setTimeout(() => {
+        applyDriveCamera(lat, lng, heading, "animate", 600);
+        lastCamAt.current = Date.now();
+      }, 120);
+      return () => clearTimeout(t);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [driving]);
 
-    // GPS frame'leri: throttle ile kamera takip (region state'e yazma)
+    // GPS takip: setCamera (animate yok) — kuyruk kilidi olmasın
     useEffect(() => {
       if (!driving || !navFrame) return;
       const now = Date.now();
-      if (now - lastCamAt.current < 700) return;
+      if (now - lastCamAt.current < CAM_MIN_INTERVAL_MS) return;
       lastCamAt.current = now;
 
       const heading =
         navFrame.bearing || navFrame.routeBearing || lastHeading.current || 0;
       lastHeading.current = heading;
-
-      mapRef.current?.animateCamera(
-        {
-          center: {
-            latitude: navFrame.position.lat,
-            longitude: navFrame.position.lng,
-          },
-          heading,
-          pitch: 55,
-          zoom: 17.5,
-        },
-        { duration: 400 },
+      applyDriveCamera(
+        navFrame.position.lat,
+        navFrame.position.lng,
+        heading,
+        "set",
       );
     }, [driving, navFrame]);
 
@@ -186,6 +251,16 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
       });
     }, [routePlan, driving]);
 
+    const carCoord = navFrame
+      ? {
+          latitude: navFrame.position.lat,
+          longitude: navFrame.position.lng,
+        }
+      : null;
+    const carHeading = navFrame
+      ? navFrame.bearing || navFrame.routeBearing || 0
+      : 0;
+
     return (
       <MapView
         ref={mapRef}
@@ -193,7 +268,6 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         provider={PROVIDER_DEFAULT}
         initialRegion={region}
         onRegionChangeComplete={(next) => {
-          // Sürüşte kamera animasyonu region state'i güncellerse sonsuz döngü/donma olur
           if (drivingRef.current) return;
           onRegionChangeComplete(next);
         }}
@@ -206,9 +280,11 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         showsCompass={!driving}
         rotateEnabled
         pitchEnabled
-        scrollEnabled={!driving}
-        zoomEnabled={!driving}
+        // Sürüşte kilitleme Apple Maps'i donduruyor; kullanıcı da yakınlaştırabilsin
+        scrollEnabled
+        zoomEnabled
         toolbarEnabled={false}
+        moveOnMarkerPress={false}
       >
         {visible.map((station) => {
           const selected = station.id === selectedId;
@@ -239,6 +315,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
             }))}
             strokeColor="#94A3B8"
             strokeWidth={5}
+            lineCap="round"
+            lineJoin="round"
           />
         ) : null}
 
@@ -250,6 +328,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
             }))}
             strokeColor={colors.accent}
             strokeWidth={6}
+            lineCap="round"
+            lineJoin="round"
           />
         ) : null}
 
@@ -303,33 +383,20 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
           </>
         ) : null}
 
-        {driving && navFrame ? (
-          <>
-            <Circle
-              center={{
-                latitude: navFrame.rawPosition.lat,
-                longitude: navFrame.rawPosition.lng,
-              }}
-              radius={Math.max(10, navFrame.accuracyM ?? 20)}
-              strokeColor="rgba(37,99,235,0.35)"
-              fillColor="rgba(59,130,246,0.14)"
-            />
-            <Marker
-              coordinate={{
-                latitude: navFrame.position.lat,
-                longitude: navFrame.position.lng,
-              }}
-              anchor={{ x: 0.5, y: 0.5 }}
-              flat
-              rotation={navFrame.bearing || navFrame.routeBearing || 0}
-              tracksViewChanges={false}
-            >
-              <View style={styles.car}>
-                <View style={styles.carNose} />
-                <View style={styles.carBody} />
-              </View>
-            </Marker>
-          </>
+        {driving && carCoord ? (
+          <Marker
+            coordinate={carCoord}
+            anchor={{ x: 0.5, y: 0.5 }}
+            flat
+            rotation={carHeading}
+            tracksViewChanges={false}
+            zIndex={999}
+          >
+            <View style={styles.car}>
+              <View style={styles.carNose} />
+              <View style={styles.carBody} />
+            </View>
+          </Marker>
         ) : null}
       </MapView>
     );

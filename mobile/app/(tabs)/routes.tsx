@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import type { SavedRouteSummary } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
+import { useRouteBridge } from "@/src/context/RouteBridgeContext";
 import { formatDuration } from "@/src/lib/navigation";
 import { colors } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
@@ -21,6 +22,7 @@ export default function RoutesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const { openSavedRoute } = useRouteBridge();
   const [routes, setRoutes] = useState<SavedRouteSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +54,15 @@ export default function RoutesScreen() {
   async function remove(id: string) {
     await api.deleteSavedRoute(id);
     setRoutes((prev) => prev.filter((r) => r.id !== id));
+  }
+
+  function openOnMap(route: SavedRouteSummary) {
+    if (!route.plan?.coords?.length) {
+      setError("Bu kayıtta çizilebilir rota verisi yok.");
+      return;
+    }
+    openSavedRoute(route);
+    router.push("/");
   }
 
   const padBottom = glassTabClearance(insets, 24);
@@ -96,14 +107,17 @@ export default function RoutesScreen() {
                 <Text style={styles.cardMeta}>
                   {r.plan.totalDistanceKm} km ·{" "}
                   {formatDuration(r.plan.durationSec ?? 0)}
+                  {r.plan.stops?.length
+                    ? ` · ${r.plan.stops.length} durak`
+                    : ""}
                 </Text>
               ) : null}
               <View style={styles.row}>
                 <Pressable
                   style={styles.primaryBtn}
-                  onPress={() => router.push("/")}
+                  onPress={() => openOnMap(r)}
                 >
-                  <Text style={styles.primaryBtnText}>Haritada aç</Text>
+                  <Text style={styles.primaryBtnText}>Haritada göster</Text>
                 </Pressable>
                 <Pressable
                   style={styles.dangerBtn}

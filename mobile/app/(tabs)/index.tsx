@@ -41,6 +41,7 @@ import {
 import { StationSheet } from "@/src/components/StationSheet";
 import { VehiclesSheet } from "@/src/components/VehiclesSheet";
 import { useAuth } from "@/src/context/AuthContext";
+import { useRouteBridge } from "@/src/context/RouteBridgeContext";
 import {
   buildRouteMetrics,
   frameFromGps,
@@ -60,10 +61,12 @@ export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, favorites, toggleFavorite } = useAuth();
+  const { consumePending } = useRouteBridge();
   const mapRef = useRef<StationMapHandle>(null);
   const searchRef = useRef<ElementRef<typeof TextInput>>(null);
   const progressRef = useRef(0);
   const routePresetKey = useRef(0);
+  const routePlanRef = useRef<RoutePlan | null>(null);
 
   const [stations, setStations] = useState<StationSummary[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
@@ -88,6 +91,8 @@ export default function MapScreen() {
   const [navFrame, setNavFrame] = useState<NavFrame | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
+  const [planImportKey, setPlanImportKey] = useState<number | null>(null);
+  routePlanRef.current = routePlan;
 
   const loadStations = useCallback(async () => {
     setLoading(true);
@@ -136,6 +141,20 @@ export default function MapScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const pending = consumePending();
+      if (pending?.plan) {
+        setDriving(false);
+        setNavFrame(null);
+        setGpsError(null);
+        setSelected(null);
+        setFocusedStopId(null);
+        setRoutePreset(null);
+        setRoutePlan(pending.plan);
+        setPlanImportKey(pending.key);
+        setRouteOpen(true);
+        setSheetCollapsed(false);
+      }
+
       if (!user) {
         setFavoriteBrands([]);
         setUserSettings(null);
@@ -153,7 +172,7 @@ export default function MapScreen() {
           setFavoriteBrands([]);
         }
       })();
-    }, [user]),
+    }, [user, consumePending]),
   );
 
   useEffect(() => {
@@ -163,6 +182,7 @@ export default function MapScreen() {
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
+      if (routePlanRef.current) return;
       const next = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -243,12 +263,13 @@ export default function MapScreen() {
           });
           progressRef.current = frame.progressKm;
           setNavFrame(frame);
+          // iOS Apple Maps: zoom değil altitude ile yakınlaş
           mapRef.current?.animateCameraTo({
             lat: frame.position.lat,
             lng: frame.position.lng,
             heading: frame.bearing || frame.routeBearing || 0,
-            zoom: 17.5,
-            pitch: 55,
+            altitude: 520,
+            pitch: 48,
           });
         }
       } catch {
@@ -257,9 +278,9 @@ export default function MapScreen() {
 
       sub = await Location.watchPositionAsync(
         {
-          accuracy: Location.Accuracy.BestForNavigation,
-          timeInterval: 1000,
-          distanceInterval: 2,
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 1200,
+          distanceInterval: 5,
           mayShowUserSettingsDialog: true,
         },
         (pos) => {
@@ -531,12 +552,14 @@ export default function MapScreen() {
         gpsError={gpsError}
         presetDestination={routePreset}
         focusedStopId={focusedStopId}
+        planImportKey={planImportKey}
         onRequireAuth={() => router.push("/auth")}
         onOpenVehicles={() => setVehiclesOpen(true)}
         onToggleCollapsed={() => setSheetCollapsed((v) => !v)}
         onPlanReady={(plan) => {
           setRoutePlan(plan);
           setFocusedStopId(null);
+          setPlanImportKey(null);
         }}
         onClearPlan={() => {
           setRoutePlan(null);
@@ -545,6 +568,7 @@ export default function MapScreen() {
           setNavFrame(null);
           setGpsError(null);
           setFocusedStopId(null);
+          setPlanImportKey(null);
         }}
         onStartDriving={() => {
           setDriving(true);

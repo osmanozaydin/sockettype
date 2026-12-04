@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -17,6 +17,7 @@ import type {
   GeoPlace,
   RoutePlan,
   RoutePreset,
+  StationDetail,
   UserVehicle,
 } from "@/src/api/types";
 import { useKeyboardHeight } from "@/src/hooks/useKeyboardHeight";
@@ -25,11 +26,13 @@ import {
   formatDuration,
   type NavFrame,
 } from "@/src/lib/navigation";
+import { buildRouteLegs, formatPriceRange } from "@/src/lib/route-legs";
 import { shareStationOrRoute } from "@/src/lib/share";
 import { colors } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Step = "form" | "soc" | "result";
+type PlaceField = "origin" | "destination";
 
 type Props = {
   open: boolean;
@@ -43,6 +46,8 @@ type Props = {
   gpsError?: string | null;
   presetDestination?: RoutePreset | null;
   focusedStopId?: number | null;
+  /** Kayıtlı rota / dışarıdan plan yüklendiğinde artan anahtar */
+  planImportKey?: number | null;
   onRequireAuth: () => void;
   onOpenVehicles: () => void;
   onToggleCollapsed?: () => void;
@@ -107,6 +112,7 @@ export function RouteSheet({
   gpsError = null,
   presetDestination = null,
   focusedStopId = null,
+  planImportKey = null,
   onRequireAuth,
   onOpenVehicles,
   onToggleCollapsed,
@@ -125,11 +131,13 @@ export function RouteSheet({
   const keyboardHeight = useKeyboardHeight();
   const [step, setStep] = useState<Step>("form");
   const [vehicleId, setVehicleId] = useState("");
+  const [originQuery, setOriginQuery] = useState("");
+  const [originResults, setOriginResults] = useState<GeoPlace[]>([]);
   const [destQuery, setDestQuery] = useState("");
   const [destResults, setDestResults] = useState<GeoPlace[]>([]);
   const [destination, setDestination] = useState<GeoPlace | null>(null);
   const [origin, setOrigin] = useState<GeoPlace | null>(null);
-  const [locating, setLocating] = useState(false);
+  const [locatingField, setLocatingField] = useState<PlaceField | null>(null);
   const [startSoc, setStartSoc] = useState(80);
   const [endSoc, setEndSoc] = useState(defaultEndSoc);
   const [chargeTargetSoc, setChargeTargetSoc] = useState(defaultChargeTargetSoc);
@@ -140,7 +148,13 @@ export function RouteSheet({
     null,
   );
   const [shareHint, setShareHint] = useState<string | null>(null);
+  const [driveDetailOpen, setDriveDetailOpen] = useState(false);
+  const [expandedStopId, setExpandedStopId] = useState<number | null>(null);
+  const [stopDetails, setStopDetails] = useState<
+    Record<number, StationDetail | "loading" | "error">
+  >({});
   const lastPresetKey = useRef<number | null>(null);
+  const lastImportKey = useRef<number | null>(null);
   const advanceToSocWhenReady = useRef(false);
 
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
@@ -178,9 +192,35 @@ export function RouteSheet({
     setDestResults([]);
     setStep("form");
     advanceToSocWhenReady.current = true;
-    void useMyLocation();
+    void useCurrentLocation("origin");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, presetDestination]);
+
+  useEffect(() => {
+    if (!open || planImportKey == null || !plan?.ok) return;
+    if (lastImportKey.current === planImportKey) return;
+    lastImportKey.current = planImportKey;
+    setOrigin(plan.origin);
+    setOriginQuery(plan.origin.label);
+    setOriginResults([]);
+    setDestination(plan.destination);
+    setDestQuery(plan.destination.label);
+    setDestResults([]);
+    setStartSoc(plan.startSoc ?? 80);
+    setEndSoc(plan.endSoc ?? defaultEndSoc);
+    setChargeTargetSoc(plan.chargeTargetSoc ?? defaultChargeTargetSoc);
+    setDriveDetailOpen(true);
+    setExpandedStopId(null);
+    setError(null);
+    setShareHint(null);
+    setStep("result");
+  }, [
+    open,
+    planImportKey,
+    plan,
+    defaultEndSoc,
+    defaultChargeTargetSoc,
+  ]);
 
   useEffect(() => {
     if (!open || !advanceToSocWhenReady.current) return;
@@ -190,46 +230,90 @@ export function RouteSheet({
   }, [open, userLoggedIn, vehicles.length, origin, destination]);
 
   useEffect(() => {
-    if (!destQuery.trim() || destination?.label === destQuery) {
-      setDestResults([]);
-      return;
+    if (!driving) {
+      setDriveDetailOpen(false);
+      setExpandedStopId(null);
     }
-    const handle = setTimeout(() => {
-      void (async () => {
-        try {
-          const data = await api.geocode(destQuery.trim());
-          setDestResults(data.results ?? []);
-        } catch {
-          setDestResults([]);
-        }
-      })();
-    }, 350);
-    return () => clearTimeout(handle);
-  }, [destQuery, destination]);
+  }, [driving]);
 
-  async function useMyLocation() {
-    setLocating(true);
+  useEffect(() => {
+    function schedule(
+      query: string,
+      selected: GeoPlace | null,
+      setResults: (v: GeoPlace[]) => void,
+    ) {
+      if (!query.trim() || selected?.label === query) {
+        setResults([]);
+        return () => {};
+      }
+      const handle = setTimeout(() => {
+        void (async () => {
+          try {
+            const data = await api.geocode(query.trim());
+            setResults(data.results ?? []);
+          } catch {
+            setResults([]);
+          }
+        })();
+      }, 350);
+      return () => clearTimeout(handle);
+    }
+    const clearOrigin = schedule(originQuery, origin, setOriginResults);
+    const clearDest = schedule(destQuery, destination, setDestResults);
+    return () => {
+      clearOrigin();
+      clearDest();
+    };
+  }, [originQuery, origin, destQuery, destination]);
+
+  async function useCurrentLocation(field: PlaceField) {
+    setLocatingField(field);
     setError(null);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setError("Konum izni reddedildi. Başlangıç için GPS izni gerekli.");
+        setError("Konum izni reddedildi. Mevcut konum için GPS izni gerekli.");
         return;
       }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.BestForNavigation,
       });
-      setOrigin({
+      const place: GeoPlace = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
-        label: "Mevcut konumum",
-      });
+        label: "Mevcut konum",
+      };
+      if (field === "origin") {
+        setOrigin(place);
+        setOriginQuery(place.label);
+        setOriginResults([]);
+      } else {
+        setDestination(place);
+        setDestQuery(place.label);
+        setDestResults([]);
+      }
     } catch {
       setError("GPS konumu alınamıyor.");
     } finally {
-      setLocating(false);
+      setLocatingField(null);
     }
   }
+
+  async function ensureStopDetail(stationId: number) {
+    if (stopDetails[stationId] && stopDetails[stationId] !== "error") return;
+    setStopDetails((prev) => ({ ...prev, [stationId]: "loading" }));
+    try {
+      const detail = await api.getStation(stationId);
+      setStopDetails((prev) => ({ ...prev, [stationId]: detail }));
+    } catch {
+      setStopDetails((prev) => ({ ...prev, [stationId]: "error" }));
+    }
+  }
+
+  const routeLegs = useMemo(
+    () => (plan?.ok ? buildRouteLegs(plan) : []),
+    [plan],
+  );
 
   function goToSocStep() {
     Keyboard.dismiss();
@@ -345,7 +429,12 @@ export function RouteSheet({
         {
           bottom: bottomOffset,
           paddingBottom: bottomPad,
-          maxHeight: keyboardHeight > 0 ? "44%" : "58%",
+          maxHeight:
+            keyboardHeight > 0
+              ? "48%"
+              : driving && driveDetailOpen
+                ? "72%"
+                : "58%",
         },
       ]}
     >
@@ -421,15 +510,45 @@ export function RouteSheet({
             )}
 
             <Text style={[styles.label, { marginTop: 12 }]}>Başlangıç</Text>
-            <Pressable style={styles.fieldBtn} onPress={() => void useMyLocation()}>
-              <Text style={styles.fieldBtnText}>
-                {locating
+            <TextInput
+              value={originQuery}
+              onChangeText={(t) => {
+                setOriginQuery(t);
+                setOrigin(null);
+              }}
+              placeholder="Şehir, ilçe, adres…"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              returnKeyType="search"
+            />
+            <Pressable
+              style={styles.locChip}
+              onPress={() => void useCurrentLocation("origin")}
+            >
+              <Text style={styles.locChipText}>
+                {locatingField === "origin"
                   ? "Konum alınıyor…"
-                  : origin
-                    ? origin.label
-                    : "Konumumu kullan"}
+                  : "Mevcut konum"}
               </Text>
             </Pressable>
+            {originResults.length > 0 && !origin ? (
+              <View style={styles.results}>
+                {originResults.map((r) => (
+                  <Pressable
+                    key={`o-${r.lat}-${r.lng}-${r.label}`}
+                    style={styles.resultRow}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setOrigin(r);
+                      setOriginQuery(r.label);
+                      setOriginResults([]);
+                    }}
+                  >
+                    <Text style={styles.resultText}>{r.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
 
             <Text style={[styles.label, { marginTop: 12 }]}>Nereye?</Text>
             <TextInput
@@ -443,12 +562,22 @@ export function RouteSheet({
               style={styles.input}
               returnKeyType="search"
             />
+            <Pressable
+              style={styles.locChip}
+              onPress={() => void useCurrentLocation("destination")}
+            >
+              <Text style={styles.locChipText}>
+                {locatingField === "destination"
+                  ? "Konum alınıyor…"
+                  : "Mevcut konum"}
+              </Text>
+            </Pressable>
 
             {destResults.length > 0 && !destination ? (
               <View style={styles.results}>
                 {destResults.map((r) => (
                   <Pressable
-                    key={`${r.lat}-${r.lng}-${r.label}`}
+                    key={`d-${r.lat}-${r.lng}-${r.label}`}
                     style={styles.resultRow}
                     onPress={() => {
                       Keyboard.dismiss();
@@ -612,33 +741,49 @@ export function RouteSheet({
             </View>
 
             <Text style={[styles.label, { marginTop: 4 }]}>
-              Şarj durakları ({plan.stops.length})
+              Rota dilimleri
             </Text>
             {plan.stops.length === 0 ? (
               <Text style={styles.dashedEmpty}>Ara şarj gerekmiyor.</Text>
-            ) : (
-              plan.stops.map((s) => {
-                const focused = focusedStopId === s.stationId;
-                return (
-                  <Pressable
-                    key={s.stationId}
-                    style={[styles.stopRow, focused && styles.stopRowFocused]}
-                    onPress={() => onFocusStop?.(s.stationId)}
+            ) : null}
+            {routeLegs.map((leg, idx) => {
+              const stop = leg.to.kind === "stop" ? leg.to.stop : null;
+              const focused =
+                stop != null && focusedStopId === stop.stationId;
+              return (
+                <Pressable
+                  key={`leg-${idx}-${leg.to.label}`}
+                  style={[styles.stopRow, focused && styles.stopRowFocused]}
+                  onPress={() => {
+                    if (stop) onFocusStop?.(stop.stationId);
+                  }}
+                  disabled={!stop}
+                >
+                  <View
+                    style={[
+                      styles.stopBadge,
+                      leg.to.kind === "dest" && styles.badgeRed,
+                      !stop && leg.to.kind !== "dest" && styles.badgeBlue,
+                    ]}
                   >
-                    <View style={styles.stopBadge}>
-                      <Text style={styles.stopBadgeText}>{s.order}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.stopTitle}>{s.title}</Text>
-                      <Text style={styles.muted}>
-                        {s.brand} · ~{s.alongRouteKm} km · %{s.arriveSoc} → %
-                        {s.departSoc}
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              })
-            )}
+                    <Text style={styles.stopBadgeText}>
+                      {stop?.order ?? (leg.to.kind === "dest" ? "★" : "•")}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.stopTitle} numberOfLines={2}>
+                      {leg.from.label} → {leg.to.label}
+                    </Text>
+                    <Text style={styles.muted}>
+                      {leg.distanceKm} km
+                      {stop
+                        ? ` · ${stop.brand} · %${stop.arriveSoc} → %${stop.departSoc}`
+                        : ""}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
 
             <Text style={[styles.muted, { marginTop: 8 }]}>
               {plan.origin.label} → {plan.destination.label}
@@ -753,7 +898,7 @@ export function RouteSheet({
             ) : null}
 
             <View style={styles.nextCard}>
-              <Text style={styles.muted}>Sıradaki şarj</Text>
+              <Text style={styles.muted}>Sıradaki</Text>
               {navFrame?.nextStop ? (
                 <>
                   <Text style={styles.stopTitle}>
@@ -765,9 +910,127 @@ export function RouteSheet({
                   </Text>
                 </>
               ) : (
-                <Text style={styles.stopTitle}>Varış · ara şarj yok</Text>
+                <Text style={styles.stopTitle}>
+                  Varış · {plan.destination.label}
+                </Text>
               )}
             </View>
+
+            <Pressable
+              style={styles.detailToggle}
+              onPress={() => setDriveDetailOpen((v) => !v)}
+            >
+              <Text style={styles.detailToggleText}>
+                {driveDetailOpen ? "Detayı gizle" : "Rota detayı"}
+              </Text>
+              <Text style={styles.detailToggleChevron}>
+                {driveDetailOpen ? "▾" : "▸"}
+              </Text>
+            </Pressable>
+
+            {driveDetailOpen ? (
+              <View style={styles.detailPanel}>
+                <Text style={styles.label}>Duraklar ve aralıklar</Text>
+                {routeLegs.map((leg, idx) => {
+                  const stop =
+                    leg.to.kind === "stop" ? leg.to.stop : null;
+                  const expanded =
+                    stop != null && expandedStopId === stop.stationId;
+                  const detail =
+                    stop != null ? stopDetails[stop.stationId] : null;
+                  const priceText =
+                    detail && typeof detail === "object"
+                      ? formatPriceRange(detail.sockets.map((s) => s.price))
+                      : null;
+                  const maxKw =
+                    detail && typeof detail === "object"
+                      ? Math.max(0, ...detail.sockets.map((s) => s.power || 0))
+                      : 0;
+                  return (
+                    <View
+                      key={`drive-leg-${idx}`}
+                      style={styles.legCard}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          if (!stop) return;
+                          const next =
+                            expandedStopId === stop.stationId
+                              ? null
+                              : stop.stationId;
+                          setExpandedStopId(next);
+                          if (next != null) {
+                            void ensureStopDetail(next);
+                            onFocusStop?.(next);
+                          }
+                        }}
+                        disabled={!stop}
+                      >
+                        <View style={styles.legTop}>
+                          <Text style={styles.legKm}>{leg.distanceKm} km</Text>
+                          <Text style={styles.legArrow}>→</Text>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.stopTitle} numberOfLines={2}>
+                              {leg.to.label}
+                            </Text>
+                            <Text style={styles.muted} numberOfLines={1}>
+                              {leg.from.label}
+                              {stop
+                                ? ` · ${stop.brand} · %${stop.arriveSoc}→%${stop.departSoc}`
+                                : ""}
+                            </Text>
+                          </View>
+                        </View>
+                      </Pressable>
+                      {expanded && stop ? (
+                        <View style={styles.legDetail}>
+                          {detail === "loading" ? (
+                            <ActivityIndicator color={colors.accent} />
+                          ) : detail === "error" || !detail ? (
+                            <Text style={styles.muted}>
+                              İstasyon detayı alınamadı
+                            </Text>
+                          ) : (
+                            <>
+                              {detail.address ? (
+                                <Text style={styles.muted}>{detail.address}</Text>
+                              ) : null}
+                              <Text style={styles.legDetailLine}>
+                                {priceText
+                                  ? `Fiyat ${priceText}/kWh`
+                                  : "Fiyat bilgisi yok"}
+                                {maxKw > 0 ? ` · max ${maxKw} kW` : ""}
+                              </Text>
+                              {detail.sockets.slice(0, 4).map((s) => (
+                                <Text
+                                  key={s.id}
+                                  style={styles.socketLine}
+                                >
+                                  {s.type}
+                                  {s.subType ? ` ${s.subType}` : ""} ·{" "}
+                                  {s.power || "—"} kW ·{" "}
+                                  {s.price > 0
+                                    ? `${s.price.toFixed(2)} ₺`
+                                    : "—"}
+                                </Text>
+                              ))}
+                              <Pressable
+                                style={styles.miniLink}
+                                onPress={() => onFocusStop?.(stop.stationId)}
+                              >
+                                <Text style={styles.miniLinkText}>
+                                  Haritada / tam detay
+                                </Text>
+                              </Pressable>
+                            </>
+                          )}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {navFrame?.accuracyM != null ? (
               <Text style={styles.muted}>
@@ -917,6 +1180,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   fieldBtnText: { fontWeight: "700", color: colors.ink },
+  locChip: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  locChipText: {
+    color: colors.accentStrong,
+    fontWeight: "700",
+    fontSize: 13,
+  },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
@@ -1109,4 +1386,53 @@ const styles = StyleSheet.create({
     padding: 10,
     overflow: "hidden",
   },
+  detailToggle: {
+    marginTop: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  detailToggleText: { fontWeight: "800", color: colors.ink },
+  detailToggleChevron: { color: colors.muted, fontWeight: "700", fontSize: 16 },
+  detailPanel: { gap: 8, marginTop: 2 },
+  legCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: "#fff",
+    overflow: "hidden",
+  },
+  legTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 12,
+  },
+  legKm: {
+    minWidth: 52,
+    fontWeight: "800",
+    color: colors.accentStrong,
+    fontSize: 13,
+  },
+  legArrow: { color: colors.muted, fontWeight: "700", marginTop: 1 },
+  legDetail: {
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+    backgroundColor: colors.bg,
+  },
+  legDetailLine: { color: colors.ink, fontWeight: "700", fontSize: 13 },
+  socketLine: { color: colors.muted, fontSize: 12 },
+  miniLink: { marginTop: 6, alignSelf: "flex-start" },
+  miniLinkText: { color: colors.accentStrong, fontWeight: "700", fontSize: 13 },
+  badgeBlue: { backgroundColor: "#2563EB" },
+  badgeRed: { backgroundColor: "#DC2626" },
 });

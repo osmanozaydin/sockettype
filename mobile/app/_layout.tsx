@@ -1,28 +1,31 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "@/src/context/AuthContext";
+import { RouteBridgeProvider } from "@/src/context/RouteBridgeContext";
 import { colors } from "@/src/theme";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerShadowVisible: false,
-          headerTintColor: colors.ink,
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="auth"
-          options={{
-            presentation: "modal",
-            title: "Hesap",
+      <RouteBridgeProvider>
+        <StatusBar style="dark" />
+        <Stack
+          screenOptions={{
+            headerShadowVisible: false,
+            headerTintColor: colors.ink,
+            contentStyle: { backgroundColor: colors.bg },
           }}
-        />
-      </Stack>
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="auth"
+            options={{
+              presentation: "modal",
+              title: "Hesap",
+            }}
+          />
+        </Stack>
+      </RouteBridgeProvider>
     </AuthProvider>
   );
 }
