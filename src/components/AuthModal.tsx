@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { Segmented, Sheet } from "@/components/ui/Sheet";
 import type { AuthUser } from "@/lib/types";
 
 type Mode = "login" | "register";
@@ -22,8 +24,6 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  if (!open) return null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -61,90 +61,100 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-[2000] grid place-items-end bg-[rgba(18,32,26,0.45)] p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
-      <div className="animate-rise mobile-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-5 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-6">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <BrandMark size="md" className="mb-3" />
-            <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
-              {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
-            </h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {mode === "login"
-                ? "Favorilerini ve ST Sosyal’i kullanmaya devam et."
-                : "18 yaş ve üzeri kullanıcılar kayıt olabilir."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-3 py-1 text-sm text-[var(--muted)] hover:bg-[var(--bg)]"
-          >
-            Kapat
-          </button>
+    <Sheet open={open} onClose={onClose} maxWidth="max-w-md" zIndex={2400} hideHeader>
+      <div className="relative pt-4 sm:pt-6">
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-[#3d8bff]/25 blur-3xl" />
+        <div className="relative flex flex-col items-center text-center">
+          <BrandMark size="lg" markOnly />
+          <h2 className="font-display mt-4 text-[28px] font-bold leading-tight">
+            {mode === "login" ? "Tekrar hoş geldin" : "Aramıza katıl"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-sm text-[var(--muted)]">
+            {mode === "login"
+              ? "Favorilerin, araçların ve rotaların seni bekliyor."
+              : "18 yaş ve üzeri kullanıcılar kayıt olabilir."}
+          </p>
         </div>
 
-        <form onSubmit={submit} className="space-y-3">
+        <Segmented
+          className="relative mt-6"
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            setError(null);
+          }}
+          items={[
+            { id: "login", label: "Giriş yap" },
+            { id: "register", label: "Kayıt ol" },
+          ]}
+        />
+
+        <form onSubmit={submit} className="relative mt-5 space-y-3">
           {mode === "register" && (
             <>
-              <label className="block text-sm">
-                <span className="mb-1 block text-[var(--muted)]">Ad Soyad</span>
+              <label className="block">
+                <span className="field-label">Ad Soyad</span>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+                  className="field"
+                  autoComplete="name"
                 />
               </label>
-              <label className="block text-sm">
-                <span className="mb-1 block text-[var(--muted)]">Doğum tarihi</span>
+              <label className="block">
+                <span className="field-label">Doğum tarihi</span>
                 <input
                   required
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+                  className="field"
                 />
               </label>
             </>
           )}
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--muted)]">E-posta</span>
+          <label className="block">
+            <span className="field-label">E-posta</span>
             <input
               required
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+              className="field"
+              autoComplete="email"
+              placeholder="ornek@mail.com"
             />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--muted)]">Şifre</span>
+          <label className="block">
+            <span className="field-label">Şifre</span>
             <input
               required
               type="password"
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 outline-none ring-[var(--accent)] focus:ring-2"
+              className="field"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              placeholder="En az 6 karakter"
             />
           </label>
 
           {mode === "register" && (
-            <label className="flex items-start gap-2 text-sm text-[var(--muted)]">
+            <label className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-3 text-[13px] leading-relaxed text-[var(--muted)]">
               <input
                 required
                 type="checkbox"
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="mt-1"
+                className="check mt-0.5"
               />
               <span>
-                <Link href="/yasal/kullanim-kosullari" className="font-semibold text-[var(--accent)]">
+                <Link href="/yasal/kullanim-kosullari" className="font-semibold text-[#7fd9ff]">
                   Kullanım Koşulları
                 </Link>{" "}
                 ve{" "}
-                <Link href="/yasal/gizlilik" className="font-semibold text-[var(--accent)]">
+                <Link href="/yasal/gizlilik" className="font-semibold text-[#7fd9ff]">
                   Gizlilik Politikası
                 </Link>
                 ’nı okudum, 18 yaşından büyüğüm.
@@ -152,34 +162,24 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
             </label>
           )}
 
-          {error && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
-          )}
+          {error && <p className="notice notice-error">{error}</p>}
 
           <button
             type="submit"
             disabled={loading || (mode === "register" && !acceptedTerms)}
-            className="w-full rounded-2xl bg-[var(--accent)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--accent-strong)] disabled:opacity-60"
+            className="btn btn-primary btn-lg mt-2 w-full"
           >
-            {loading ? "Bekleyin..." : mode === "login" ? "Giriş Yap" : "Kayıt Ol"}
+            {loading ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#041021]/25 border-t-[#041021]" />
+            ) : (
+              <>
+                {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
+                <ArrowRight size={18} strokeWidth={2.4} />
+              </>
+            )}
           </button>
         </form>
-
-        <button
-          type="button"
-          className="mt-4 w-full text-sm text-[var(--muted)] hover:text-[var(--ink)]"
-          onClick={() => {
-            setMode(mode === "login" ? "register" : "login");
-            setError(null);
-          }}
-        >
-          {mode === "login"
-            ? "Hesabın yok mu? Kayıt ol"
-            : "Zaten üye misin? Giriş yap"}
-        </button>
       </div>
-    </div>
+    </Sheet>
   );
 }

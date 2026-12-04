@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Car, Gauge, Plus, Trash2 } from "lucide-react";
+import { Sheet } from "@/components/ui/Sheet";
 import type { UserVehicle } from "@/lib/types";
 
 type CatalogVariant = {
@@ -147,181 +149,192 @@ export function VehiclesModal({ open, onClose }: Props) {
     setVehicles((prev) => prev.filter((v) => v.id !== id));
   }
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[2100] grid place-items-end bg-[rgba(18,32,26,0.45)] p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
-      <div className="animate-rise mobile-sheet max-h-[92dvh] w-full max-w-2xl overflow-auto rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-4 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-5 md:p-6">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent)] uppercase">
-              Garajım
+    <Sheet
+      open={open}
+      onClose={onClose}
+      eyebrow="Garaj"
+      title="Araçlarım"
+      description="Türkiye’deki elektrikli araçlardan seç; WLTP menzili otomatik gelir."
+      maxWidth="max-w-2xl"
+      zIndex={2300}
+    >
+      <VehicleList
+        vehicles={vehicles}
+        loading={loading}
+        onRemove={(id) => void removeVehicle(id)}
+      />
+
+      <form onSubmit={onSubmit} className="panel-2 mt-5 space-y-3 p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Plus size={16} className="text-[#7fd9ff]" />
+          Yeni araç ekle
+        </p>
+        <div className="grid gap-2.5 md:grid-cols-3">
+          <label className="block">
+            <span className="field-label">Marka</span>
+            <select
+              required
+              value={brand}
+              onChange={(e) => setBrand(e.target.value)}
+              className="field"
+            >
+              <option value="">Seçin</option>
+              {brands.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="field-label">Model</span>
+            <select
+              required
+              value={model}
+              disabled={!brand}
+              onChange={(e) => setModel(e.target.value)}
+              className="field"
+            >
+              <option value="">Seçin</option>
+              {models.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="field-label">Versiyon</span>
+            <select
+              required
+              value={catalogId}
+              disabled={!model}
+              onChange={(e) => setCatalogId(e.target.value)}
+              className="field"
+            >
+              <option value="">Seçin</option>
+              {variants.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.variant} · {v.wltpKm} km
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {selectedVariant && (
+          <div className="ring-grad flex items-center gap-4 rounded-2xl bg-white/[0.03] px-4 py-3">
+            <Gauge size={22} className="text-[var(--teal)]" />
+            <div>
+              <p className="text-[11px] text-[var(--faint)]">WLTP menzil</p>
+              <p className="num text-lg">
+                {selectedVariant.wltpKm} km
+                {selectedVariant.batteryKwh ? (
+                  <span className="ml-2 text-sm text-[var(--muted)]">
+                    · ~{selectedVariant.batteryKwh} kWh
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-2.5 md:grid-cols-2">
+          <label className="block">
+            <span className="field-label">Plaka (opsiyonel)</span>
+            <input
+              value={plate}
+              onChange={(e) => setPlate(e.target.value)}
+              placeholder="34 ABC 123"
+              className="field"
+            />
+          </label>
+          <label className="block">
+            <span className="field-label">Takma ad (opsiyonel)</span>
+            <input
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="Örn. Aile aracı"
+              className="field"
+            />
+          </label>
+        </div>
+
+        {error && <p className="notice notice-error">{error}</p>}
+        {okMessage && <p className="notice notice-success">{okMessage}</p>}
+
+        <button type="submit" disabled={saving} className="btn btn-primary btn-lg w-full">
+          {saving ? "Kaydediliyor…" : "Aracı ekle"}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function VehicleList({
+  vehicles,
+  loading,
+  onRemove,
+}: {
+  vehicles: UserVehicle[];
+  loading: boolean;
+  onRemove: (id: string) => void;
+}) {
+  if (loading && vehicles.length === 0) {
+    return (
+      <div className="space-y-2">
+        <div className="skeleton h-[76px] rounded-[18px]" />
+        <div className="skeleton h-[76px] rounded-[18px]" />
+      </div>
+    );
+  }
+  if (vehicles.length === 0) {
+    return (
+      <div className="flex items-center gap-4 rounded-[20px] border border-dashed border-[var(--line-strong)] p-5">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[#8db8ff]">
+          <Car size={22} />
+        </span>
+        <div>
+          <p className="font-semibold">Garajın boş</p>
+          <p className="text-sm text-[var(--muted)]">
+            Rota planlamak için en az bir araç ekle.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {vehicles.map((v) => (
+        <div key={v.id} className="panel-2 flex items-center gap-3 p-3.5">
+          <span
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-[#041021]"
+            style={{ background: "var(--grad)" }}
+          >
+            <Car size={22} strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">
+              {v.nickname ? `${v.nickname} · ` : ""}
+              {v.brand} {v.model}
             </p>
-            <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
-              Araçlarım
-            </h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Türkiye’deki elektrikli araç marka/modellerinden seçin. WLTP menzili
-              otomatik gelir, plaka isteğe bağlıdır.
-            </p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              <span className="badge badge-muted">{v.variant ?? "Standart"}</span>
+              <span className="badge badge-teal num">{v.wltpKm} km</span>
+              {v.plate && <span className="badge badge-muted num">{v.plate}</span>}
+            </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-full px-3 py-1 text-sm text-[var(--muted)] hover:bg-[var(--bg)]"
+            onClick={() => onRemove(v.id)}
+            className="btn btn-danger btn-sm btn-icon shrink-0"
+            aria-label="Aracı sil"
           >
-            Kapat
+            <Trash2 size={15} />
           </button>
         </div>
-
-        <form onSubmit={onSubmit} className="space-y-3 rounded-3xl border border-[var(--line)] bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">Marka</span>
-              <select
-                required
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2"
-              >
-                <option value="">Seçin</option>
-                {brands.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">Model</span>
-              <select
-                required
-                value={model}
-                disabled={!brand}
-                onChange={(e) => setModel(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2 disabled:opacity-50"
-              >
-                <option value="">Seçin</option>
-                {models.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">Versiyon</span>
-              <select
-                required
-                value={catalogId}
-                disabled={!model}
-                onChange={(e) => setCatalogId(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2 disabled:opacity-50"
-              >
-                <option value="">Seçin</option>
-                {variants.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.variant} · {v.wltpKm} km
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {selectedVariant && (
-            <div className="rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm text-[var(--accent-strong)]">
-              WLTP menzil: <strong>{selectedVariant.wltpKm} km</strong>
-              {selectedVariant.batteryKwh
-                ? ` · Batarya ~${selectedVariant.batteryKwh} kWh`
-                : ""}
-            </div>
-          )}
-
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">
-                Plaka <span className="opacity-70">(opsiyonel)</span>
-              </span>
-              <input
-                value={plate}
-                onChange={(e) => setPlate(e.target.value)}
-                placeholder="34 ABC 123"
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--muted)]">
-                Takma ad <span className="opacity-70">(opsiyonel)</span>
-              </span>
-              <input
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Örn. Aile aracı"
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2"
-              />
-            </label>
-          </div>
-
-          {error && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
-          )}
-          {okMessage && (
-            <p className="rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm text-[var(--accent-strong)]">
-              {okMessage}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:opacity-60"
-          >
-            {saving ? "Kaydediliyor..." : "Araç Ekle"}
-          </button>
-        </form>
-
-        <div className="mt-5">
-          <h3 className="mb-3 text-sm font-semibold text-[var(--muted)]">
-            Kayıtlı araçlar {loading ? "(yükleniyor...)" : `(${vehicles.length})`}
-          </h3>
-          {vehicles.length === 0 && !loading ? (
-            <p className="rounded-2xl border border-dashed border-[var(--line)] px-4 py-6 text-center text-sm text-[var(--muted)]">
-              Henüz araç eklemediniz.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {vehicles.map((v) => (
-                <div
-                  key={v.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-white px-4 py-3"
-                >
-                  <div>
-                    <p className="font-semibold">
-                      {v.nickname ? `${v.nickname} · ` : ""}
-                      {v.brand} {v.model}
-                    </p>
-                    <p className="text-sm text-[var(--muted)]">
-                      {v.variant ?? "Standart"} · WLTP {v.wltpKm} km
-                      {v.plate ? ` · ${v.plate}` : " · Plaka yok"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void removeVehicle(v.id)}
-                    className="rounded-xl border border-[var(--line)] px-3 py-1.5 text-xs font-semibold text-[var(--danger)] hover:bg-[#fff1eb]"
-                  >
-                    Sil
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

@@ -22,6 +22,22 @@ import { colors } from "@/src/theme";
 const DRIVE_ALTITUDE = 520;
 const DRIVE_ZOOM = 17.2;
 const DRIVE_PITCH = 48;
+/** Google Maps (Android) gece stili — iOS'ta userInterfaceStyle="dark" kullanılır. */
+const DARK_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#0b111b" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#7d879a" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#05070b" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#1c2433" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#18202d" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#0b111b" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#243045" }] },
+  { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#a7b2c4" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#04101f" }] },
+  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#3a4a63" }] },
+  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#0a1019" }] },
+];
 const CAM_MIN_INTERVAL_MS = 900;
 const POLY_MIN_INTERVAL_MS = 2000;
 
@@ -266,6 +282,8 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         provider={PROVIDER_DEFAULT}
+        userInterfaceStyle="dark"
+        customMapStyle={DARK_MAP_STYLE}
         initialRegion={region}
         onRegionChangeComplete={(next) => {
           if (drivingRef.current) return;
@@ -313,7 +331,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
               latitude: lat,
               longitude: lng,
             }))}
-            strokeColor="#94A3B8"
+            strokeColor={colors.faint}
             strokeWidth={5}
             lineCap="round"
             lineJoin="round"
@@ -326,7 +344,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
               latitude: lat,
               longitude: lng,
             }))}
-            strokeColor={colors.accent}
+            strokeColor={colors.teal}
             strokeWidth={6}
             lineCap="round"
             lineJoin="round"
@@ -341,7 +359,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                   latitude: routePlan.origin.lat,
                   longitude: routePlan.origin.lng,
                 }}
-                pinColor="#2563EB"
+                pinColor={colors.accent}
                 title="Başlangıç"
                 tracksViewChanges={false}
               />
@@ -351,7 +369,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 latitude: routePlan.destination.lat,
                 longitude: routePlan.destination.lng,
               }}
-              pinColor="#DC2626"
+              pinColor={colors.teal}
               title="Varış"
               tracksViewChanges={false}
             />
@@ -360,7 +378,7 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 key={`stop-${stop.stationId}`}
                 coordinate={{ latitude: stop.lat, longitude: stop.lng }}
                 pinColor={
-                  focusedStopId === stop.stationId ? "#EA580C" : "#F97316"
+                  focusedStopId === stop.stationId ? colors.white : colors.warn
                 }
                 title={`${stop.order}. ${stop.title}`}
                 description={stop.brand}
@@ -418,15 +436,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 10,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
-    borderBottomColor: colors.accentStrong,
+    borderBottomColor: colors.teal,
     marginBottom: -2,
   },
   carBody: {
     width: 14,
     height: 22,
     borderRadius: 5,
-    backgroundColor: colors.ink,
-    borderWidth: 2,
-    borderColor: "#fff",
+    backgroundColor: colors.white,
+    borderWidth: 3,
+    borderColor: colors.teal,
   },
 });

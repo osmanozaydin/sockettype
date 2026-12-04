@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Location from "expo-location";
@@ -47,7 +48,7 @@ import {
   frameFromGps,
   type NavFrame,
 } from "@/src/lib/navigation";
-import { colors } from "@/src/theme";
+import { colors, gradients, mono } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 const TURKEY: Region = {
@@ -70,7 +71,7 @@ export default function MapScreen() {
   const drivingRef = useRef(false);
 
   const [stations, setStations] = useState<StationSummary[]>([]);
-  const [brands, setBrands] = useState<string[]>([]);
+  const [, setBrands] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -446,95 +447,109 @@ export default function MapScreen() {
       />
 
       {!driving ? (
-        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
           <View style={styles.card}>
-            <View style={styles.brandRow}>
+            {Platform.OS === "ios" ? (
+              <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+            ) : null}
+            <View style={styles.searchRow}>
               <Image
-                source={require("../../assets/logo-header.png")}
-                style={styles.logo}
+                source={require("../../assets/mark-dark.png")}
+                style={styles.mark}
                 resizeMode="contain"
                 accessibilityLabel="SocketType"
               />
-              <View style={styles.topActions}>
-                <Pressable
-                  style={[
-                    styles.pillBtn,
-                    (routeSheetOpen || hasActiveRoute) && styles.pillBtnActive,
-                  ]}
-                  onPress={() => {
-                    if (!user) {
-                      router.push("/auth");
-                      return;
-                    }
-                    Keyboard.dismiss();
-                    if (hasActiveRoute) {
-                      // Aktif rotada pill = sheet aç/kapa (peek), planı silme
-                      setSelected(null);
-                      setRouteOpen(true);
-                      setSheetCollapsed((v) => !v);
-                      return;
-                    }
-                    setRouteOpen((v) => {
-                      const next = !v;
-                      if (next) {
-                        setSelected(null);
-                        setSheetCollapsed(false);
-                      }
-                      return next;
-                    });
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.pillText,
-                      (routeSheetOpen || hasActiveRoute) &&
-                        styles.pillTextActive,
-                    ]}
-                  >
-                    Rota
-                  </Text>
-                </Pressable>
+              <View style={styles.searchWrap}>
+                <Ionicons name="search" size={17} color={colors.muted} />
+                <TextInput
+                  ref={searchRef}
+                  value={q}
+                  onChangeText={setQ}
+                  placeholder="İstasyon veya marka ara"
+                  placeholderTextColor={colors.faint}
+                  style={styles.search}
+                  returnKeyType="search"
+                  blurOnSubmit
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                />
+                {q ? (
+                  <Pressable hitSlop={8} onPress={() => setQ("")}>
+                    <Ionicons name="close-circle" size={17} color={colors.muted} />
+                  </Pressable>
+                ) : null}
               </View>
             </View>
-            <TextInput
-              ref={searchRef}
-              value={q}
-              onChangeText={setQ}
-              placeholder="İstasyon veya marka ara"
-              placeholderTextColor={colors.muted}
-              style={styles.search}
-              returnKeyType="search"
-              blurOnSubmit
-              onSubmitEditing={() => Keyboard.dismiss()}
-            />
-            <View style={styles.filterRow}>
-              <Pressable
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setAvailableOnly((v) => !v);
-                }}
+          </View>
+          <View style={styles.filterRow}>
+            <Pressable
+              style={styles.routeChip}
+              onPress={() => {
+                if (!user) {
+                  router.push("/auth");
+                  return;
+                }
+                Keyboard.dismiss();
+                if (hasActiveRoute) {
+                  // Aktif rotada pill = sheet aç/kapa (peek), planı silme
+                  setSelected(null);
+                  setRouteOpen(true);
+                  setSheetCollapsed((v) => !v);
+                  return;
+                }
+                setRouteOpen((v) => {
+                  const next = !v;
+                  if (next) {
+                    setSelected(null);
+                    setSheetCollapsed(false);
+                  }
+                  return next;
+                });
+              }}
+            >
+              {routeSheetOpen || hasActiveRoute ? (
+                <View style={[StyleSheet.absoluteFill, styles.routeChipOn]} />
+              ) : (
+                <LinearGradient
+                  colors={gradients.brand}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              )}
+              <Ionicons
+                name={routeSheetOpen || hasActiveRoute ? "git-branch" : "navigate"}
+                size={14}
+                color={colors.onAccent}
+              />
+              <Text style={styles.routeChipText}>
+                {hasActiveRoute ? "Rotam" : routeSheetOpen ? "Rotayı kapat" : "Rota planla"}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setAvailableOnly((v) => !v);
+              }}
+              style={[styles.filterChip, availableOnly && styles.filterChipActive]}
+            >
+              <View
                 style={[
-                  styles.filterChip,
-                  availableOnly && styles.filterChipActive,
+                  styles.dot,
+                  { backgroundColor: availableOnly ? colors.teal : colors.faint },
                 ]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    availableOnly && styles.filterTextActive,
-                  ]}
-                >
-                  Müsait
-                </Text>
-              </Pressable>
+              />
+              <Text style={[styles.filterText, availableOnly && styles.filterTextActive]}>
+                Müsait
+              </Text>
+            </Pressable>
+            <View style={styles.countChip}>
+              <Ionicons name="flash" size={12} color={colors.teal} />
               <Text style={styles.count}>{countLabel}</Text>
-              {brands.length > 0 ? (
-                <Text style={styles.countMuted}>{brands.length} marka</Text>
-              ) : null}
             </View>
           </View>
           {error ? (
             <View style={styles.errorBox}>
+              <Ionicons name="alert-circle" size={16} color={colors.danger} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -559,7 +574,7 @@ export default function MapScreen() {
           {Platform.OS === "ios" ? (
             <BlurView
               intensity={48}
-              tint="light"
+              tint="dark"
               style={StyleSheet.absoluteFill}
             />
           ) : (
@@ -568,7 +583,7 @@ export default function MapScreen() {
           <Ionicons
             name="navigate"
             size={20}
-            color={colors.accentStrong}
+            color={colors.teal}
           />
         </Pressable>
       ) : null}
@@ -719,101 +734,100 @@ const styles = StyleSheet.create({
     right: 12,
   },
   card: {
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.96)",
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: Platform.OS === "ios" ? "rgba(11,15,23,0.55)" : colors.glassStrong,
     borderWidth: 1,
-    borderColor: colors.line,
-    padding: 12,
-    shadowColor: "#12201A",
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    borderColor: colors.lineStrong,
+    padding: 6,
+    shadowColor: "#000",
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
   },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-    gap: 10,
-    minHeight: 44,
-  },
-  logo: {
-    width: 128,
-    height: 42,
-    marginLeft: -2,
-  },
-  topActions: { flexDirection: "row", alignItems: "center", gap: 6 },
-  pillBtn: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: "#fff",
-  },
-  pillBtnActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  pillText: { fontWeight: "700", color: colors.ink, fontSize: 13 },
-  pillTextActive: { color: "#fff" },
-  accountBtn: {
-    minWidth: 40,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    backgroundColor: colors.elevated,
-  },
-  accountText: { fontWeight: "700", color: colors.ink },
-  search: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: colors.ink,
-    backgroundColor: "#fff",
-  },
-  filterRow: {
-    marginTop: 10,
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  mark: { width: 40, height: 40, marginLeft: 2 },
+  searchWrap: {
+    flex: 1,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    backgroundColor: "rgba(255,255,255,0.06)",
   },
+  search: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.ink,
+    paddingVertical: 0,
+  },
+  filterRow: {
+    marginTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  routeChip: {
+    height: 36,
+    borderRadius: 999,
+    overflow: "hidden",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+  },
+  routeChipOn: { backgroundColor: colors.white },
+  routeChipText: { color: colors.onAccent, fontWeight: "800", fontSize: 13 },
   filterChip: {
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    paddingHorizontal: 13,
+    backgroundColor: colors.glassStrong,
+  },
+  filterChipActive: {
+    backgroundColor: "rgba(31,216,176,0.16)",
+    borderColor: "rgba(31,216,176,0.5)",
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  filterText: { fontWeight: "700", color: colors.ink2, fontSize: 13 },
+  filterTextActive: { color: colors.teal },
+  countChip: {
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: "#fff",
+    backgroundColor: colors.glassStrong,
   },
-  filterChipActive: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-  },
-  filterText: { fontWeight: "700", color: colors.ink, fontSize: 13 },
-  filterTextActive: { color: colors.accentStrong },
-  count: { fontWeight: "700", color: colors.accentStrong, fontSize: 12 },
-  countMuted: { color: colors.muted, fontSize: 12 },
+  count: { fontWeight: "700", color: colors.ink2, fontSize: 12, fontFamily: mono },
   errorBox: {
     marginTop: 8,
-    borderRadius: 14,
-    backgroundColor: "#FFF1EB",
-    padding: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,93,108,0.3)",
+    backgroundColor: "rgba(40,12,18,0.92)",
+    padding: 11,
   },
-  errorText: { color: colors.danger, fontWeight: "600" },
+  errorText: { flex: 1, color: "#FFB3BB", fontWeight: "600" },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(243,246,244,0.35)",
+    backgroundColor: "rgba(5,7,11,0.35)",
   },
   locateBtn: {
     position: "absolute",
@@ -823,17 +837,17 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.55)",
-    backgroundColor: "rgba(255,255,255,0.28)",
+    borderColor: colors.lineStrong,
+    backgroundColor: "rgba(11,15,23,0.55)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#12201A",
+    shadowColor: "#000",
     shadowOpacity: 0.14,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
   locateFill: {
-    backgroundColor: "rgba(255,255,255,0.78)",
+    backgroundColor: colors.glassStrong,
   },
 });

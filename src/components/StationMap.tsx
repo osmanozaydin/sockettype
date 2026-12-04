@@ -68,7 +68,7 @@ function createPinIcon(station: StationSummary, selected: boolean) {
 
   return L.divIcon({
     className: "station-marker-icon",
-    html: `<div class="${classes}"><div class="station-pin">⚡</div></div>`,
+    html: `<div class="${classes}"><div class="station-pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg></div></div>`,
     iconSize: [30, 38],
     iconAnchor: [15, 37],
     popupAnchor: [0, -34],
@@ -205,9 +205,19 @@ function RouteLayer({
     const layer = L.layerGroup();
     const latLngs = routePlan.coords.map(([lng, lat]) => L.latLng(lat, lng));
 
+    layer.addLayer(
+      L.polyline(latLngs, {
+        color: "#1fd8b0",
+        weight: 16,
+        opacity: 0.16,
+        lineJoin: "round",
+        interactive: false,
+      }),
+    );
+
     const line = L.polyline(latLngs, {
-      color: "#0a6eff",
-      weight: 5,
+      color: "#3d8bff",
+      weight: 6,
       opacity: 0.9,
       lineJoin: "round",
     });
@@ -309,7 +319,7 @@ function DriveNavLayer({
 
     const layer = L.layerGroup();
     const doneLine = L.polyline([], {
-      color: "#94a3b8",
+      color: "#566074",
       weight: 6,
       opacity: 0.75,
       lineJoin: "round",
@@ -317,7 +327,7 @@ function DriveNavLayer({
     const remainLine = L.polyline(
       coords.map(([lng, lat]) => L.latLng(lat, lng)),
       {
-        color: "#0a6eff",
+        color: "#1fd8b0",
         weight: 7,
         opacity: 0.95,
         lineJoin: "round",
@@ -344,9 +354,9 @@ function DriveNavLayer({
 
     const accuracyCircle = L.circle([coords[0][1], coords[0][0]], {
       radius: 20,
-      color: "#2563eb",
+      color: "#3d8bff",
       weight: 1,
-      fillColor: "#3b82f6",
+      fillColor: "#3d8bff",
       fillOpacity: 0.15,
     });
     // Heading-up modda harita döner; araç ikonu ekranda hep ileri bakar.
@@ -502,7 +512,7 @@ export default function StationMap({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      {!driving && <ZoomControl position="bottomleft" />}
+      {!driving && <ZoomControl position="bottomright" />}
       <MapBackgroundClick enabled={mapTapEnabled} onClick={onMapClick} />
       <ClusterLayer
         stations={stations}

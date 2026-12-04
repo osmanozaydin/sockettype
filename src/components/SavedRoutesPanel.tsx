@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowRight, Bookmark, Clock, Route as RouteIcon, Trash2, Zap } from "lucide-react";
+import { Sheet } from "@/components/ui/Sheet";
 import { formatDuration } from "@/lib/route-planner";
 import type { RoutePlan, SavedRouteSummary } from "@/lib/types";
 
@@ -44,81 +46,90 @@ export function SavedRoutesPanel({ open, onClose, onOpenRoute }: Props) {
     setRoutes((prev) => prev.filter((r) => r.id !== id));
   }
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[2200] grid place-items-end bg-[rgba(26,35,50,0.45)] p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
-      <div className="animate-rise mobile-sheet max-h-[92dvh] w-full max-w-xl overflow-auto rounded-t-3xl border border-[var(--line)] bg-[var(--bg-elevated)] p-4 shadow-[var(--map-shadow)] sm:rounded-3xl sm:p-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent)] uppercase">
-              Rotalar
-            </p>
-            <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
-              Kayıtlı Rotalarım
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-3 py-1 text-sm text-[var(--muted)] hover:bg-[var(--bg)]"
-          >
-            Kapat
-          </button>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      eyebrow="Kütüphane"
+      title="Kayıtlı rotalarım"
+      maxWidth="max-w-xl"
+    >
+      {error && <p className="notice notice-error mb-3">{error}</p>}
+
+      {loading ? (
+        <div className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton h-[104px] rounded-[20px]" />
+          ))}
         </div>
-
-        {error ? (
-          <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-            {error}
+      ) : routes.length === 0 ? (
+        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[var(--line-strong)] px-6 py-12 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[#8db8ff]">
+            <Bookmark size={24} />
+          </span>
+          <p className="mt-4 font-semibold">Henüz kayıtlı rota yok</p>
+          <p className="mt-1 max-w-xs text-sm text-[var(--muted)]">
+            Bir rota planla ve “Kaydet”e dokun; burada seni bekler.
           </p>
-        ) : null}
-
-        {loading ? (
-          <p className="text-sm text-[var(--muted)]">Yükleniyor…</p>
-        ) : routes.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-[var(--line)] px-4 py-8 text-center text-sm text-[var(--muted)]">
-            Henüz kayıtlı rota yok. Rota planlayıp “Rotayı kaydet” deyin.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {routes.map((r) => (
-              <div
-                key={r.id}
-                className="rounded-2xl border border-[var(--line)] bg-white p-3"
-              >
-                <p className="font-semibold">{r.title}</p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {r.originLabel} → {r.destinationLabel}
-                </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {r.plan?.totalDistanceKm != null
-                    ? `${r.plan.totalDistanceKm} km · ${formatDuration(r.plan.durationSec ?? 0)}`
-                    : null}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenRoute(r.plan);
-                      onClose();
-                    }}
-                    className="flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white"
-                  >
-                    Aç
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(r.id)}
-                    className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm font-semibold text-[var(--danger)]"
-                  >
-                    Sil
-                  </button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {routes.map((r) => (
+            <div key={r.id} className="panel-2 group p-4">
+              <div className="flex items-start gap-3">
+                <span
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[#041021]"
+                  style={{ background: "var(--grad)" }}
+                >
+                  <RouteIcon size={18} strokeWidth={2.4} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{r.title}</p>
+                  <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                    {r.originLabel} → {r.destinationLabel}
+                  </p>
+                  {r.plan?.totalDistanceKm != null && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="badge badge-muted num">{r.plan.totalDistanceKm} km</span>
+                      <span className="badge badge-muted num">
+                        <Clock size={11} />
+                        {formatDuration(r.plan.durationSec ?? 0)}
+                      </span>
+                      {r.plan.stops?.length ? (
+                        <span className="badge badge-teal num">
+                          <Zap size={11} />
+                          {r.plan.stops.length} durak
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenRoute(r.plan);
+                    onClose();
+                  }}
+                  className="btn btn-white btn-sm flex-1"
+                >
+                  Haritada aç
+                  <ArrowRight size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void remove(r.id)}
+                  className="btn btn-danger btn-sm btn-icon"
+                  aria-label="Sil"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Sheet>
   );
 }

@@ -1,3 +1,5 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,7 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
-import { colors } from "@/src/theme";
+import { colors, gradients } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Post = Awaited<ReturnType<typeof api.getSocialPosts>>["posts"][number];
@@ -62,8 +64,10 @@ export default function SocialFeedScreen() {
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.eyebrow}>Uygulama içinde</Text>
-            <Text style={styles.title}>ST Sosyal</Text>
+            <Text style={styles.eyebrow}>Topluluk</Text>
+            <Text style={styles.title}>
+              ST <Text style={{ color: colors.social }}>Sosyal</Text>
+            </Text>
           </View>
           {!user ? (
             <Pressable
@@ -86,7 +90,12 @@ export default function SocialFeedScreen() {
               style={styles.storyItem}
               onPress={() => setViewer(group)}
             >
-              <View style={styles.storyRing}>
+              <LinearGradient
+                colors={gradients.social}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.storyRing}
+              >
                 <Image
                   source={{
                     uri:
@@ -96,7 +105,7 @@ export default function SocialFeedScreen() {
                   }}
                   style={styles.storyImg}
                 />
-              </View>
+              </LinearGradient>
               <Text numberOfLines={1} style={styles.storyName}>
                 {group.user.username}
               </Text>
@@ -105,13 +114,25 @@ export default function SocialFeedScreen() {
         </ScrollView>
 
         {loading && !posts.length ? (
-          <ActivityIndicator color="#C2410C" style={{ marginTop: 40 }} />
+          <ActivityIndicator color={colors.social} style={{ marginTop: 40 }} />
         ) : null}
 
         <View style={{ paddingHorizontal: 16, gap: 12 }}>
           {posts.map((post) => (
             <View key={post.id} style={styles.card}>
-              <Text style={styles.user}>@{post.user.username}</Text>
+              <View style={styles.postHead}>
+                <LinearGradient
+                  colors={gradients.social}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.avatar}
+                >
+                  <Text style={styles.avatarText}>
+                    {post.user.username.slice(0, 1).toUpperCase()}
+                  </Text>
+                </LinearGradient>
+                <Text style={styles.user}>@{post.user.username}</Text>
+              </View>
               <Text style={styles.text}>{post.text}</Text>
               {post.imageUrl ? (
                 <Image
@@ -141,14 +162,20 @@ export default function SocialFeedScreen() {
                     });
                   }}
                 >
-                  <Text
-                    style={[
-                      styles.like,
-                      post.likedByMe && { color: "#C2410C" },
-                    ]}
+                  <View
+                    style={[styles.likePill, post.likedByMe && styles.likePillOn]}
                   >
-                    ♥ {post.likeCount}
-                  </Text>
+                    <Ionicons
+                      name={post.likedByMe ? "heart" : "heart-outline"}
+                      size={16}
+                      color={post.likedByMe ? colors.social : colors.muted}
+                    />
+                    <Text
+                      style={[styles.like, post.likedByMe && { color: colors.social }]}
+                    >
+                      {post.likeCount}
+                    </Text>
+                  </View>
                 </Pressable>
                 <Text style={styles.tags}>
                   {post.hashtags.map((t) => `#${t}`).join(" ")}
@@ -176,7 +203,7 @@ export default function SocialFeedScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#FFF7F2" },
+  root: { flex: 1, backgroundColor: colors.bg },
   header: {
     paddingHorizontal: 16,
     flexDirection: "row",
@@ -184,15 +211,15 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   eyebrow: {
-    color: "#C2410C",
+    color: colors.social,
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1.4,
     textTransform: "uppercase",
   },
-  title: { marginTop: 4, fontSize: 32, fontWeight: "900", color: colors.ink },
+  title: { marginTop: 4, fontSize: 36, fontWeight: "900", color: colors.ink, letterSpacing: -1 },
   loginBtn: {
-    backgroundColor: "#C2410C",
+    backgroundColor: colors.social,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -201,17 +228,34 @@ const styles = StyleSheet.create({
   stories: { paddingHorizontal: 16, paddingVertical: 16, gap: 12 },
   storyItem: { width: 68, alignItems: "center" },
   storyRing: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    padding: 2,
-    borderWidth: 2,
-    borderColor: "#C2410C",
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    padding: 2.5,
   },
-  storyImg: { width: "100%", height: "100%", borderRadius: 26, backgroundColor: "#eee" },
+  postHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { color: colors.white, fontWeight: "900", fontSize: 15 },
+  likePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  likePillOn: { backgroundColor: colors.socialSoft },
+  storyImg: { width: "100%", height: "100%", borderRadius: 29, borderWidth: 2, borderColor: colors.bg, backgroundColor: colors.surface2 },
   storyName: { marginTop: 4, fontSize: 10, fontWeight: "700", color: colors.ink },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     borderRadius: 20,
     padding: 14,
     borderWidth: StyleSheet.hairlineWidth,
@@ -224,11 +268,11 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 220,
     borderRadius: 16,
-    backgroundColor: "#f0f0f0",
+    backgroundColor: colors.surface2,
   },
   row: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10 },
   like: { fontWeight: "800", color: colors.muted },
-  tags: { flex: 1, color: colors.accent, fontSize: 12, fontWeight: "700" },
+  tags: { flex: 1, color: colors.accentStrong, fontSize: 12, fontWeight: "700" },
   viewer: {
     position: "absolute",
     top: 0,

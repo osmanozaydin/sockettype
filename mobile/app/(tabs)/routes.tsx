@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,7 +18,7 @@ import type { SavedRouteSummary } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { useRouteBridge } from "@/src/context/RouteBridgeContext";
 import { formatDuration } from "@/src/lib/navigation";
-import { colors } from "@/src/theme";
+import { colors, gradients, mono } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 export default function RoutesScreen() {
@@ -85,11 +87,15 @@ export default function RoutesScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-      <Text style={styles.eyebrow}>Rotalar</Text>
-      <Text style={styles.title}>Kayıtlı Rotalarım</Text>
+      <Text style={styles.eyebrow}>Kütüphane</Text>
+      <Text style={styles.title}>Rotalarım</Text>
 
       {!user ? (
         <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Ionicons name="bookmark" size={22} color={colors.accentStrong} />
+          </View>
+          <Text style={styles.emptyTitle}>Rotaların burada toplanır</Text>
           <Text style={styles.emptyText}>
             Kayıtlı rotalarını görmek için giriş yap.
           </Text>
@@ -109,37 +115,70 @@ export default function RoutesScreen() {
             <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
           ) : null}
           {!loading && routes.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Henüz kayıtlı rota yok. Haritada rota oluşturup kaydet.
-            </Text>
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name="git-branch" size={22} color={colors.accentStrong} />
+              </View>
+              <Text style={styles.emptyTitle}>Henüz kayıtlı rota yok</Text>
+              <Text style={styles.emptyText}>
+                Haritada bir rota planla ve “Kaydet”e dokun.
+              </Text>
+            </View>
           ) : null}
           {routes.map((r) => (
             <View key={r.id} style={styles.card}>
-              <Text style={styles.cardTitle}>{r.title}</Text>
-              <Text style={styles.cardMeta}>
-                {r.originLabel} → {r.destinationLabel}
-              </Text>
+              <View style={styles.cardHead}>
+                <LinearGradient
+                  colors={gradients.brand}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.cardIcon}
+                >
+                  <Ionicons name="git-branch" size={18} color={colors.onAccent} />
+                </LinearGradient>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {r.title}
+                  </Text>
+                  <Text style={styles.cardMeta} numberOfLines={1}>
+                    {r.originLabel} → {r.destinationLabel}
+                  </Text>
+                </View>
+              </View>
               {r.plan?.totalDistanceKm != null ? (
-                <Text style={styles.cardMeta}>
-                  {r.plan.totalDistanceKm} km ·{" "}
-                  {formatDuration(r.plan.durationSec ?? 0)}
-                  {r.plan.stops?.length
-                    ? ` · ${r.plan.stops.length} durak`
-                    : ""}
-                </Text>
+                <View style={styles.badges}>
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{r.plan.totalDistanceKm} km</Text>
+                  </View>
+                  <View style={styles.badge}>
+                    <Ionicons name="time-outline" size={12} color={colors.ink2} />
+                    <Text style={styles.badgeText}>
+                      {formatDuration(r.plan.durationSec ?? 0)}
+                    </Text>
+                  </View>
+                  {r.plan.stops?.length ? (
+                    <View style={[styles.badge, styles.badgeTeal]}>
+                      <Ionicons name="flash" size={12} color={colors.teal} />
+                      <Text style={[styles.badgeText, { color: colors.teal }]}>
+                        {r.plan.stops.length} durak
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
               <View style={styles.row}>
                 <Pressable
                   style={styles.primaryBtn}
                   onPress={() => openOnMap(r)}
                 >
-                  <Text style={styles.primaryBtnText}>Haritada göster</Text>
+                  <Text style={styles.primaryBtnText}>Haritada aç</Text>
+                  <Ionicons name="arrow-forward" size={16} color={colors.onAccent} />
                 </Pressable>
                 <Pressable
                   style={styles.dangerBtn}
                   onPress={() => void remove(r.id)}
                 >
-                  <Text style={styles.dangerText}>Sil</Text>
+                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
                 </Pressable>
               </View>
             </View>
@@ -153,62 +192,106 @@ export default function RoutesScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   eyebrow: {
-    color: colors.accent,
+    color: colors.accentStrong,
     fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
+    fontWeight: "800",
+    letterSpacing: 1.6,
     textTransform: "uppercase",
   },
   title: {
     marginTop: 4,
-    marginBottom: 16,
-    fontSize: 28,
-    fontWeight: "800",
+    marginBottom: 18,
+    fontSize: 36,
+    fontWeight: "900",
     color: colors.ink,
+    letterSpacing: -1,
   },
   emptyCard: {
-    borderRadius: 20,
+    alignItems: "center",
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: "#fff",
-    padding: 16,
+    borderStyle: "dashed",
+    borderColor: colors.lineStrong,
+    paddingHorizontal: 20,
+    paddingVertical: 32,
   },
-  emptyText: { color: colors.muted, marginBottom: 12 },
+  emptyIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accentSoft,
+    marginBottom: 14,
+  },
+  emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: "800" },
+  emptyText: {
+    marginTop: 6,
+    marginBottom: 14,
+    color: colors.muted,
+    textAlign: "center",
+    lineHeight: 20,
+  },
   error: {
     color: colors.danger,
-    backgroundColor: "#FFF1EB",
-    borderRadius: 12,
-    padding: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: 14,
+    padding: 12,
     marginBottom: 10,
     overflow: "hidden",
     fontWeight: "600",
   },
   card: {
-    borderRadius: 18,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "#fff",
-    padding: 14,
+    backgroundColor: colors.surface,
+    padding: 16,
     marginBottom: 10,
   },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  cardIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   cardTitle: { fontWeight: "800", color: colors.ink, fontSize: 16 },
-  cardMeta: { marginTop: 4, color: colors.muted, fontSize: 13 },
-  row: { flexDirection: "row", gap: 8, marginTop: 12 },
+  cardMeta: { marginTop: 2, color: colors.muted, fontSize: 13 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  badgeTeal: { backgroundColor: colors.tealSoft },
+  badgeText: { color: colors.ink2, fontSize: 12, fontWeight: "700", fontFamily: mono },
+  row: { flexDirection: "row", gap: 8, marginTop: 14 },
   primaryBtn: {
     flex: 1,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    borderRadius: 16,
+    backgroundColor: colors.white,
     paddingVertical: 12,
+    paddingHorizontal: 22,
     alignItems: "center",
   },
-  primaryBtnText: { color: "#fff", fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "800" },
   dangerBtn: {
-    borderRadius: 14,
+    width: 48,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#fff",
+    borderColor: "rgba(255,93,108,0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.dangerSoft,
   },
   dangerText: { color: colors.danger, fontWeight: "700" },
 });

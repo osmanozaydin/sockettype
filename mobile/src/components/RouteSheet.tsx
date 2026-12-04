@@ -726,7 +726,7 @@ export function RouteSheet({
                     onPress={() => void calculateRoute(true)}
                   >
                     {busy ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={colors.onAccent} />
                     ) : (
                       <Text style={styles.primaryBtnText}>
                         Evet, diğer firmalarla
@@ -759,7 +759,7 @@ export function RouteSheet({
                 onPress={() => void calculateRoute(false)}
               >
                 {busy ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onAccent} />
                 ) : (
                   <Text style={styles.primaryBtnText}>Rota Oluştur</Text>
                 )}
@@ -1129,14 +1129,14 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     zIndex: 40,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.98)",
+    borderRadius: 28,
+    backgroundColor: colors.glassStrong,
     borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 14,
+    borderColor: colors.lineStrong,
+    paddingHorizontal: 16,
     paddingTop: 10,
-    shadowColor: "#12201A",
-    shadowOpacity: 0.16,
+    shadowColor: "#000",
+    shadowOpacity: 0.5,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
     elevation: 12,
@@ -1146,17 +1146,19 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     zIndex: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(18,32,26,0.94)",
-    paddingHorizontal: 14,
+    borderRadius: 26,
+    backgroundColor: "rgba(14,19,29,0.96)",
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    paddingHorizontal: 16,
     paddingTop: 10,
   },
   handle: {
     alignSelf: "center",
     width: 40,
-    height: 4,
+    height: 5,
     borderRadius: 999,
-    backgroundColor: colors.line,
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   handleLight: {
     alignSelf: "center",
@@ -1185,12 +1187,12 @@ const styles = StyleSheet.create({
   peekTitle: { color: "#fff", fontSize: 17, fontWeight: "800", marginTop: 2 },
   peekMeta: { color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: "600" },
   peekOpen: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: 12,
+    backgroundColor: colors.white,
+    borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  peekOpenText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  peekOpenText: { color: colors.onAccent, fontWeight: "800", fontSize: 12 },
   peekActions: {
     flexDirection: "row",
     gap: 8,
@@ -1205,9 +1207,9 @@ const styles = StyleSheet.create({
   },
   peekActionText: { color: "#fff", fontWeight: "700", fontSize: 13 },
   peekActionDanger: {
-    backgroundColor: "rgba(220,38,38,0.25)",
+    backgroundColor: "rgba(255,93,108,0.22)",
   },
-  peekActionDangerText: { color: "#FECACA", fontWeight: "800", fontSize: 13 },
+  peekActionDangerText: { color: "#FFB3BB", fontWeight: "800", fontSize: 13 },
   peekMini: {
     position: "absolute",
     left: 12,
@@ -1218,8 +1220,8 @@ const styles = StyleSheet.create({
   },
   peekMiniBtn: {
     flex: 1,
-    borderRadius: 14,
-    backgroundColor: "rgba(18,32,26,0.94)",
+    borderRadius: 26,
+    backgroundColor: "rgba(14,19,29,0.96)",
     paddingVertical: 12,
     alignItems: "center",
   },
@@ -1313,7 +1315,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     overflow: "hidden",
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
   },
   resultRow: {
     paddingHorizontal: 12,
@@ -1325,7 +1327,7 @@ const styles = StyleSheet.create({
   error: {
     color: colors.danger,
     fontWeight: "600",
-    backgroundColor: "#FFF1EB",
+    backgroundColor: colors.dangerSoft,
     borderRadius: 12,
     padding: 10,
     overflow: "hidden",
@@ -1347,7 +1349,7 @@ const styles = StyleSheet.create({
   warn: {
     color: colors.warn,
     fontWeight: "600",
-    backgroundColor: "#FFF7ED",
+    backgroundColor: colors.warnSoft,
     borderRadius: 12,
     padding: 10,
     overflow: "hidden",
@@ -1364,18 +1366,18 @@ const styles = StyleSheet.create({
   primaryBtn: {
     marginTop: 4,
     borderRadius: 16,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.white,
     paddingVertical: 14,
     alignItems: "center",
   },
-  primaryBtnText: { color: "#fff", fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "800" },
   secondaryBtn: {
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     alignItems: "center",
   },
   secondaryBtnText: { color: colors.ink, fontWeight: "700" },
@@ -1396,7 +1398,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: "center",
@@ -1428,18 +1430,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     padding: 10,
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     marginBottom: 6,
   },
   stopRowFocused: {
-    borderColor: "#FB923C",
-    backgroundColor: "#FFF7ED",
+    borderColor: colors.warn,
+    backgroundColor: colors.warnSoft,
   },
   stopBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "#F97316",
+    backgroundColor: colors.warn,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1481,7 +1483,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     padding: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
   },
   waiting: {
     color: colors.muted,
@@ -1509,7 +1511,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     overflow: "hidden",
   },
   legTop: {
@@ -1537,6 +1539,6 @@ const styles = StyleSheet.create({
   socketLine: { color: colors.muted, fontSize: 12 },
   miniLink: { marginTop: 6, alignSelf: "flex-start" },
   miniLinkText: { color: colors.accentStrong, fontWeight: "700", fontSize: 13 },
-  badgeBlue: { backgroundColor: "#2563EB" },
-  badgeRed: { backgroundColor: "#DC2626" },
+  badgeBlue: { backgroundColor: colors.accent },
+  badgeRed: { backgroundColor: colors.danger },
 });

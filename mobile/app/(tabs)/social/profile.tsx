@@ -92,7 +92,7 @@ export default function SocialProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#FFF7F2" },
+  root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   title: { fontSize: 32, fontWeight: "900", color: colors.ink },
   sub: { marginTop: 6, color: colors.muted, fontWeight: "600" },
@@ -100,19 +100,19 @@ const styles = StyleSheet.create({
   stats: { marginTop: 14, color: colors.muted, fontWeight: "700" },
   btn: {
     marginTop: 18,
-    backgroundColor: "#C2410C",
+    backgroundColor: colors.social,
     borderRadius: 14,
     paddingHorizontal: 18,
     paddingVertical: 12,
   },
   btnText: { color: "#fff", fontWeight: "800" },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.elevated,
     borderRadius: 18,
     padding: 14,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
   postText: { color: colors.ink, lineHeight: 20 },
-  like: { marginTop: 8, color: "#C2410C", fontWeight: "800" },
+  like: { marginTop: 8, color: colors.social, fontWeight: "800" },
 });

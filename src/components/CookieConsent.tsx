@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Cookie } from "lucide-react";
 
 const KEY = "sockettype_cookie_consent";
 
@@ -31,33 +32,35 @@ export function CookieConsent() {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[3000] p-3 sm:p-4">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-3xl border border-[var(--line)] bg-white/95 p-4 shadow-[var(--map-shadow)] backdrop-blur md:flex-row md:items-center">
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[3000] flex justify-center p-3 sm:p-5"
+      style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
+    >
+      <div className="glass-strong animate-sheet pointer-events-auto flex w-full max-w-2xl flex-col gap-4 rounded-[24px] p-4 sm:flex-row sm:items-center sm:p-5">
+        <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--amber-soft)] text-[var(--amber)] sm:grid">
+          <Cookie size={20} />
+        </span>
         <div className="flex-1">
-          <p className="font-[family-name:var(--font-display)] text-base font-bold">
-            Çerez kullanımı
-          </p>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Oturum ve temel işlevler için zorunlu çerezler kullanıyoruz. Detaylar
-            için{" "}
-            <Link href="/yasal/cerez" className="font-semibold text-[var(--accent)]">
+          <p className="text-[15px] font-semibold">Çerez kullanımı</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
+            Oturum ve temel işlevler için zorunlu çerezler kullanıyoruz.{" "}
+            <Link href="/yasal/cerez" className="font-semibold text-[#7fd9ff]">
               Çerez Politikası
             </Link>
-            .
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <button
             type="button"
             onClick={() => choose("rejected")}
-            className="rounded-2xl border border-[var(--line)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--bg)]"
+            className="btn btn-ghost flex-1 sm:flex-none"
           >
             Reddet
           </button>
           <button
             type="button"
             onClick={() => choose("accepted")}
-            className="rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
+            className="btn btn-white flex-1 sm:flex-none"
           >
             Kabul et
           </button>

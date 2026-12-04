@@ -3,8 +3,23 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  Bookmark,
+  Building2,
+  Car,
+  ChevronDown,
+  Leaf,
+  LogOut,
+  MapPin,
+  Route as RouteIcon,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Star,
+} from "lucide-react";
 import { AuthModal } from "@/components/AuthModal";
 import { BrandMark } from "@/components/BrandMark";
+import { MobileDock } from "@/components/MobileDock";
 import {
   RoutePlannerPanel,
   type RoutePreset,
@@ -27,8 +42,11 @@ import type {
 const StationMap = dynamic(() => import("@/components/StationMap"), {
   ssr: false,
   loading: () => (
-    <div className="grid h-full place-items-center text-sm text-[var(--muted)]">
-      Harita hazırlanıyor...
+    <div className="grid h-full place-items-center bg-[var(--bg)] text-sm text-[var(--muted)]">
+      <span className="flex items-center gap-2">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[var(--teal)]" />
+        Harita hazırlanıyor
+      </span>
     </div>
   ),
 });
@@ -338,282 +356,312 @@ export function MapApp() {
     );
   }
 
+  const initial = user?.name.trim().charAt(0).toLocaleUpperCase("tr-TR") ?? "";
+  const sheetExpanded = (routeOpen || Boolean(selected)) && !sheetCollapsed;
+  const dockHidden = driving || sheetExpanded;
+  const countLabel = loading
+    ? "Yükleniyor"
+    : `${stations.length.toLocaleString("tr-TR")} istasyon`;
+
+  function toggleRoute() {
+    if (!user) {
+      setAuthOpen(true);
+      return;
+    }
+    setRouteOpen((v) => {
+      const next = !v;
+      if (next) setSheetCollapsed(false);
+      return next;
+    });
+    setSelected(null);
+    setFiltersOpen(false);
+    setAccountOpen(false);
+  }
+
+  const accountMenu = accountOpen && user && (
+    <>
+      <button
+        type="button"
+        aria-label="Menüyü kapat"
+        className="fixed inset-0 z-[1190] cursor-default"
+        onClick={() => setAccountOpen(false)}
+      />
+      <div className="glass-strong animate-rise absolute right-0 top-[calc(100%+8px)] z-[1200] w-64 rounded-[20px] p-2">
+        <div className="flex items-center gap-3 px-2.5 py-2">
+          <span
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#041021]"
+            style={{ background: "var(--grad)" }}
+          >
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="truncate text-xs text-[var(--muted)]">{user.email}</p>
+          </div>
+        </div>
+        <div className="my-1.5 h-px bg-[var(--line)]" />
+        {[
+          {
+            label: "Rotalarım",
+            icon: Bookmark,
+            onClick: () => setSavedRoutesOpen(true),
+          },
+          {
+            label: "Araçlarım",
+            icon: Car,
+            onClick: () => setVehiclesOpen(true),
+          },
+          {
+            label: "Ayarlar",
+            icon: Settings,
+            onClick: () => setSettingsOpen(true),
+          },
+        ].map(({ label, icon: Icon, onClick }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => {
+              setAccountOpen(false);
+              onClick();
+            }}
+            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+          >
+            <Icon size={17} className="text-[var(--muted)]" />
+            {label}
+          </button>
+        ))}
+        <div className="my-1.5 h-px bg-[var(--line)]" />
+        <button
+          type="button"
+          onClick={() => {
+            setAccountOpen(false);
+            void logout();
+          }}
+          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
+        >
+          <LogOut size={17} />
+          Çıkış yap
+        </button>
+      </div>
+    </>
+  );
+
+  const accountButton = user ? (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setAccountOpen((v) => !v);
+          setFiltersOpen(false);
+        }}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#041021] shadow-[0_0_0_2px_rgba(5,7,11,0.9),0_0_0_3.5px_rgba(255,255,255,0.15)] transition active:scale-95"
+        style={{ background: "var(--grad)" }}
+        aria-label="Hesap"
+        aria-expanded={accountOpen}
+      >
+        {initial}
+      </button>
+      {accountMenu}
+    </div>
+  ) : (
+    <button
+      type="button"
+      onClick={() => setAuthOpen(true)}
+      className="btn btn-white btn-sm"
+    >
+      Giriş
+    </button>
+  );
+
+  const filterChips = (
+    <>
+      <button
+        type="button"
+        data-active={availableOnly}
+        onClick={() => setAvailableOnly((v) => !v)}
+        className="chip"
+      >
+        <span className={`h-2 w-2 rounded-full ${availableOnly ? "bg-[#041021]" : "bg-[var(--teal)]"}`} />
+        Müsait
+      </button>
+      <button
+        type="button"
+        data-active={greenOnly}
+        onClick={() => setGreenOnly((v) => !v)}
+        className="chip"
+      >
+        <Leaf size={14} />
+        Yeşil enerji
+      </button>
+      <label className="chip relative cursor-pointer pr-8" data-active={Boolean(brand)}>
+        <Building2 size={14} />
+        <span className="max-w-[9rem] truncate">{brand || "Tüm firmalar"}</span>
+        <ChevronDown size={14} className="absolute right-3" />
+        <select
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
+          className="absolute inset-0 cursor-pointer opacity-0"
+          aria-label="Firma seç"
+        >
+          <option value="">Tüm firmalar</option>
+          {brands.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      </label>
+      {favoriteBrands.length > 0 && !brand && (
+        <span className="chip pointer-events-none border-[rgba(255,181,71,0.25)] text-[var(--amber)]">
+          <Star size={13} fill="currentColor" />
+          {favoriteBrands.length} favori firma
+        </span>
+      )}
+    </>
+  );
+
   return (
-    <div className="app-shell relative flex flex-col">
+    <div className="app-shell relative flex flex-col overflow-hidden bg-[var(--bg)]">
+      {/* ───────── MOBİL ÜST ───────── */}
       <header
-        className={`pointer-events-none absolute inset-x-0 top-0 z-[1000] top-safe px-3 pb-2 md:p-4 ${
-          driving ? "max-md:hidden" : ""
+        className={`pointer-events-none absolute inset-x-0 top-0 z-[1000] top-safe px-3 md:hidden ${
+          driving ? "hidden" : ""
         }`}
       >
-        {/* MOBİL HEADER */}
-        <div className="pointer-events-auto mx-auto max-w-[1400px] rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] shadow-[var(--map-shadow)] backdrop-blur md:hidden">
-          <div className="flex items-center gap-2 p-2.5">
-            <Link href="/" className="mr-auto">
-              <BrandMark size="sm" />
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  setAuthOpen(true);
-                  return;
-                }
-                setRouteOpen((v) => {
-                  const next = !v;
-                  if (next) setSheetCollapsed(false);
-                  return next;
-                });
-                setSelected(null);
-                setFiltersOpen(false);
-                setAccountOpen(false);
-              }}
-              className={`shrink-0 rounded-xl px-3 py-2 text-sm font-semibold ${
-                routeOpen
-                  ? "bg-[var(--accent)] text-white"
-                  : "border border-[var(--line)]"
-              }`}
-            >
-              Rota
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFiltersOpen((v) => !v);
-                setAccountOpen(false);
-              }}
-              className={`relative shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold ${
-                filtersOpen
-                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                  : "border-[var(--line)]"
-              }`}
-            >
-              Filtre
-              {activeFilterCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--accent)] px-1 text-[10px] text-white">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-            {user ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountOpen((v) => !v);
-                  setFiltersOpen(false);
-                }}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--line)] text-sm font-bold"
-                aria-label="Hesap"
-              >
-                {user.name.trim().charAt(0).toLocaleUpperCase("tr-TR")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className="shrink-0 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white"
-              >
-                Giriş
-              </button>
-            )}
-          </div>
-
-          <div className="border-t border-[var(--line)] px-2.5 pt-2 pb-2.5">
+        <div className="pointer-events-auto glass-strong flex h-14 items-center gap-2 rounded-[22px] pl-2 pr-2">
+          <Link href="/" aria-label="Ana sayfa" className="grid h-10 w-10 shrink-0 place-items-center">
+            <BrandMark size="sm" markOnly />
+          </Link>
+          <div className="search-wrap min-w-0 flex-1">
+            <Search size={17} />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="İstasyon veya marka ara"
-              className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm outline-none ring-[var(--accent)] focus:ring-2"
+              placeholder="İstasyon veya firma ara"
+              className="field h-10 rounded-xl border-transparent bg-white/[0.05] text-[14px]"
             />
-            {filtersOpen && (
-              <div className="mt-2 grid gap-2">
-                <select
-                  value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm outline-none ring-[var(--accent)] focus:ring-2"
-                >
-                  <option value="">Tüm markalar</option>
-                  {brands.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={availableOnly}
-                      onChange={(e) => setAvailableOnly(e.target.checked)}
-                    />
-                    Müsait
-                  </label>
-                  <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={greenOnly}
-                      onChange={(e) => setGreenOnly(e.target.checked)}
-                    />
-                    Yeşil
-                  </label>
-                </div>
-              </div>
-            )}
           </div>
-
-          {accountOpen && user && (
-            <div className="border-t border-[var(--line)] p-2.5">
-              <p className="mb-2 truncate px-1 text-sm font-medium">{user.name}</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettingsOpen(true);
-                    setAccountOpen(false);
-                  }}
-                  className="rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold"
-                >
-                  Ayarlar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedRoutesOpen(true);
-                    setAccountOpen(false);
-                  }}
-                  className="rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold"
-                >
-                  Rotalarım
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    void logout();
-                  }}
-                  className="rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold text-[var(--danger)]"
-                >
-                  Çıkış
-                </button>
-              </div>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setFiltersOpen((v) => !v);
+              setAccountOpen(false);
+            }}
+            className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${
+              filtersOpen ? "bg-white text-[#041021]" : "bg-white/[0.05] text-[var(--ink)]"
+            }`}
+            aria-label="Filtreler"
+          >
+            <SlidersHorizontal size={18} />
+            {activeFilterCount > 0 && (
+              <span
+                className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold text-[#041021]"
+                style={{ background: "var(--grad)" }}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+          {accountButton}
         </div>
 
-        {/* MASAÜSTÜ HEADER */}
-        <div className="pointer-events-auto mx-auto hidden w-full max-w-[1400px] rounded-3xl border border-[var(--line)] bg-[rgba(255,255,255,0.94)] p-3 shadow-[var(--map-shadow)] backdrop-blur lg:p-4 md:block">
-          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <Link href="/" className="shrink-0">
-              <BrandMark size="md" />
-            </Link>
-
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="İstasyon veya marka ara"
-              className="h-10 min-w-0 flex-1 rounded-2xl border border-[var(--line)] bg-white px-3 text-sm outline-none ring-[var(--accent)] focus:ring-2 lg:h-11 lg:px-4"
-            />
-
-            <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-              <div className="rounded-2xl bg-[var(--accent-soft)] px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap text-[var(--accent-strong)] lg:px-3 lg:text-xs">
-                {loading
-                  ? "Yükleniyor..."
-                  : `${stations.length.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")}`}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!user) {
-                    setAuthOpen(true);
-                    return;
-                  }
-                  setRouteOpen((v) => {
-                    const next = !v;
-                    if (next) setSheetCollapsed(false);
-                    return next;
-                  });
-                  setSelected(null);
-                }}
-                className={`rounded-2xl px-2.5 py-2 text-sm font-semibold lg:px-3 ${
-                  routeOpen
-                    ? "bg-[var(--accent)] text-white"
-                    : "border border-[var(--line)] hover:bg-[var(--bg)]"
-                }`}
-              >
-                Rota
-              </button>
-
-              {user ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSavedRoutesOpen(true)}
-                    className="rounded-2xl border border-[var(--line)] px-2.5 py-2 text-sm font-semibold hover:bg-[var(--bg)] lg:px-3"
-                  >
-                    Rotalarım
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettingsOpen(true)}
-                    className="rounded-2xl border border-[var(--line)] px-2.5 py-2 text-sm font-semibold hover:bg-[var(--bg)] lg:px-3"
-                  >
-                    Ayarlar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void logout()}
-                    className="rounded-2xl border border-[var(--line)] px-2.5 py-2 text-sm font-semibold hover:bg-[var(--bg)] lg:px-3"
-                  >
-                    Çıkış
-                  </button>
-                </>
-              ) : (
+        <div className="no-scrollbar pointer-events-auto -mx-3 mt-2 flex gap-2 overflow-x-auto px-3 pb-1">
+          <button
+            type="button"
+            onClick={toggleRoute}
+            className={`chip shrink-0 ${routeOpen ? "" : "border-transparent text-[#041021]"}`}
+            style={routeOpen ? undefined : { background: "var(--grad)" }}
+            data-active={routeOpen}
+          >
+            <RouteIcon size={14} strokeWidth={2.4} />
+            {routeOpen ? "Rotayı kapat" : "Rota planla"}
+          </button>
+          {filtersOpen ? (
+            filterChips
+          ) : (
+            <>
+              {user && (
                 <button
                   type="button"
-                  onClick={() => setAuthOpen(true)}
-                  className="rounded-2xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] lg:px-4"
+                  onClick={() => setSavedRoutesOpen(true)}
+                  className="chip glass shrink-0"
                 >
-                  Giriş
+                  <Bookmark size={14} />
+                  Rotalarım
                 </button>
               )}
+              <span className="chip glass pointer-events-none shrink-0 text-[var(--muted)]">
+                <MapPin size={13} />
+                <span className="num">{countLabel}</span>
+              </span>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* ───────── MASAÜSTÜ ÜST ───────── */}
+      <header
+        className={`pointer-events-none absolute inset-x-0 top-0 z-[1000] hidden p-4 md:block ${
+          driving ? "md:hidden" : ""
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div className="pointer-events-auto glass-strong flex h-[60px] w-[400px] shrink-0 items-center gap-3 rounded-[22px] pl-4 pr-2">
+            <Link href="/" className="shrink-0" aria-label="Ana sayfa">
+              <BrandMark size="sm" />
+            </Link>
+            <div className="search-wrap min-w-0 flex-1">
+              <Search size={16} />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Ara…"
+                className="field h-11 rounded-[14px] border-transparent bg-white/[0.05] text-[14px]"
+              />
             </div>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2">
-            <select
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              className="h-9 w-44 max-w-full rounded-2xl border border-[var(--line)] bg-white px-3 text-sm outline-none ring-[var(--accent)] focus:ring-2"
-            >
-              <option value="">Tüm markalar</option>
-              {brands.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
+          <div className="pointer-events-auto glass-strong no-scrollbar flex h-[60px] min-w-0 flex-1 items-center gap-2 overflow-x-auto rounded-[22px] px-3">
+            {filterChips}
+            <span className="ml-auto shrink-0 pl-2 text-xs text-[var(--muted)]">
+              <span className="num text-[var(--ink)]">
+                {loading ? "…" : stations.length.toLocaleString("tr-TR")}
+              </span>
+              {!loading && (
+                <span className="num"> / {total.toLocaleString("tr-TR")}</span>
+              )}
+            </span>
+          </div>
 
-            <label className="flex h-9 items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-3 text-sm">
-              <input
-                type="checkbox"
-                checked={availableOnly}
-                onChange={(e) => setAvailableOnly(e.target.checked)}
-              />
-              Müsait
-            </label>
-            <label className="flex h-9 items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-3 text-sm">
-              <input
-                type="checkbox"
-                checked={greenOnly}
-                onChange={(e) => setGreenOnly(e.target.checked)}
-              />
-              Yeşil
-            </label>
+          <div className="pointer-events-auto glass-strong flex h-[60px] shrink-0 items-center gap-2 rounded-[22px] px-2.5">
+            <button
+              type="button"
+              onClick={toggleRoute}
+              className={`btn btn-sm ${routeOpen ? "btn-white" : "btn-primary"}`}
+            >
+              <RouteIcon size={16} strokeWidth={2.4} />
+              {routeOpen ? "Rotayı kapat" : "Rota planla"}
+            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={() => setSavedRoutesOpen(true)}
+                className="btn btn-quiet btn-sm btn-icon"
+                aria-label="Rotalarım"
+                title="Rotalarım"
+              >
+                <Bookmark size={18} />
+              </button>
+            )}
+            {accountButton}
           </div>
         </div>
       </header>
 
-      <main className="app-shell relative flex-1 overflow-hidden">
+      <main
+        className="app-shell relative flex-1 overflow-hidden"
+        data-right-panel={Boolean(selected) && !driving}
+      >
         <div className="absolute inset-0">
           <StationMap
             stations={stations}
@@ -636,9 +684,21 @@ export function MapApp() {
           />
         </div>
 
+        {/* Üst kenar karartma: cam başlık okunur kalsın */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] h-40 bg-gradient-to-b from-[rgba(5,7,11,0.55)] to-transparent" />
+
+        {loading && (
+          <div className="pointer-events-none absolute left-1/2 top-[8.5rem] z-[1050] -translate-x-1/2 md:top-24">
+            <div className="glass-strong flex items-center gap-2 rounded-full px-3.5 py-2 text-xs text-[var(--ink-2)]">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/20 border-t-[var(--teal)]" />
+              İstasyonlar yükleniyor
+            </div>
+          </div>
+        )}
+
         {error && (
-          <div className="absolute top-[7.5rem] left-1/2 z-[1100] w-[min(92vw,28rem)] -translate-x-1/2 rounded-2xl bg-[#fff1eb] px-4 py-2 text-sm text-[var(--danger)] shadow md:top-40">
-            {error}
+          <div className="absolute left-1/2 top-[8.5rem] z-[1100] w-[min(92vw,28rem)] -translate-x-1/2 md:top-24">
+            <div className="notice notice-error glass-strong">{error}</div>
           </div>
         )}
 
@@ -662,6 +722,7 @@ export function MapApp() {
           onRequireAuth={() => setAuthOpen(true)}
           onOpenVehicles={() => setVehiclesOpen(true)}
           onToggleSheetCollapsed={() => setSheetCollapsed((v) => !v)}
+          onClose={() => setRouteOpen(false)}
           onPlanReady={(plan) => {
             setRoutePlan(plan);
             setFocusedStopId(null);
@@ -706,6 +767,8 @@ export function MapApp() {
           onGo={goToStation}
         />
       </main>
+
+      <MobileDock hidden={dockHidden} />
 
       <AuthModal
         open={authOpen}

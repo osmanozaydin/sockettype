@@ -1,9 +1,10 @@
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { usePathname } from "expo-router";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "@/src/theme";
+import { colors, gradients } from "@/src/theme";
 import { GLASS_TAB_DOCK, GLASS_TAB_SIDE } from "@/src/theme/layout";
 
 type TabItem = {
@@ -109,11 +110,11 @@ export function GlassTabBar({
         const focused = state.index === index;
         const title = descriptors[route.key]?.options.title ?? route.name;
         const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
-          index: "grid",
+          index: "home",
           map: "map",
-          routes: "navigate",
-          settings: "options-outline",
-          social: "planet",
+          routes: "git-branch",
+          settings: "person-circle",
+          social: "sparkles",
         };
         return {
           key: route.key,
@@ -132,6 +133,8 @@ export function GlassTabBar({
         };
       });
 
+  const activeGrad = socialMode ? gradients.social : gradients.brand;
+
   return (
     <View
       pointerEvents="box-none"
@@ -139,55 +142,58 @@ export function GlassTabBar({
         styles.wrap,
         {
           paddingBottom: Math.max(insets.bottom, 8),
-          paddingHorizontal: GLASS_TAB_SIDE,
+          paddingHorizontal: GLASS_TAB_SIDE - 26,
         },
       ]}
     >
       <View style={[styles.dock, socialMode && styles.dockSocial]}>
         {Platform.OS === "ios" ? (
-          <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
-        ) : (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              socialMode ? styles.androidFillSocial : styles.androidFill,
-            ]}
+          <BlurView
+            intensity={60}
+            tint="systemChromeMaterialDark"
+            style={StyleSheet.absoluteFill}
           />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.androidFill]} />
         )}
+        <View style={styles.sheen} pointerEvents="none" />
         <View style={styles.row}>
-          {items.map((item) => (
-            <Pressable
-              key={item.key}
-              onPress={item.onPress}
-              style={styles.item}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-              accessibilityState={item.focused ? { selected: true } : {}}
-              hitSlop={6}
-            >
-              <View
-                style={[
-                  styles.iconWrap,
-                  item.focused &&
-                    (socialMode ? styles.iconWrapSocial : styles.iconWrapActive),
-                ]}
+          {items.map((item) => {
+            const exit = socialMode && item.key === "exit";
+            return (
+              <Pressable
+                key={item.key}
+                onPress={item.onPress}
+                style={[styles.item, item.focused && styles.itemFocused]}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                accessibilityState={item.focused ? { selected: true } : {}}
+                hitSlop={4}
               >
-                <Ionicons
-                  name={item.icon}
-                  size={22}
-                  color={
-                    item.focused
-                      ? socialMode
-                        ? "#C2410C"
-                        : colors.accentStrong
-                      : socialMode && item.key === "exit"
-                        ? colors.accent
-                        : colors.muted
-                  }
-                />
-              </View>
-            </Pressable>
-          ))}
+                {item.focused ? (
+                  <LinearGradient
+                    colors={activeGrad}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.activePill}
+                  >
+                    <Ionicons name={item.icon} size={19} color={colors.onAccent} />
+                    <Text style={styles.activeLabel} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                  </LinearGradient>
+                ) : (
+                  <View style={[styles.iconWrap, exit && styles.exitWrap]}>
+                    <Ionicons
+                      name={item.icon}
+                      size={21}
+                      color={exit ? colors.teal : colors.muted}
+                    />
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       </View>
     </View>
@@ -205,36 +211,39 @@ const styles = StyleSheet.create({
   },
   dock: {
     width: "100%",
-    maxWidth: 320,
-    height: GLASS_TAB_DOCK,
-    borderRadius: 26,
+    maxWidth: 380,
+    height: GLASS_TAB_DOCK + 8,
+    borderRadius: 30,
     overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.72)",
-    backgroundColor: "rgba(255,255,255,0.48)",
-    shadowColor: "#1A2332",
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(10,14,22,0.42)",
+    shadowColor: "#000",
+    shadowOpacity: 0.45,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 14,
   },
   dockSocial: {
-    maxWidth: 360,
-    borderColor: "rgba(254,215,170,0.9)",
-    backgroundColor: "rgba(255,247,237,0.72)",
+    borderColor: "rgba(255,92,147,0.28)",
   },
   androidFill: {
-    backgroundColor: "rgba(255,255,255,0.94)",
+    backgroundColor: "rgba(12,16,25,0.97)",
   },
-  androidFillSocial: {
-    backgroundColor: "rgba(255,247,237,0.96)",
+  sheen: {
+    position: "absolute",
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.18)",
   },
   row: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
     paddingHorizontal: 6,
+    gap: 2,
   },
   item: {
     flex: 1,
@@ -242,17 +251,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     height: "100%",
   },
+  itemFocused: { flex: 1.9 },
   iconWrap: {
-    width: 40,
-    height: 36,
-    borderRadius: 14,
+    width: 44,
+    height: 40,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  iconWrapActive: {
-    backgroundColor: "rgba(10,110,255,0.14)",
+  exitWrap: {
+    backgroundColor: "rgba(31,216,176,0.1)",
   },
-  iconWrapSocial: {
-    backgroundColor: "rgba(194,65,12,0.14)",
+  activePill: {
+    height: 44,
+    alignSelf: "stretch",
+    borderRadius: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  activeLabel: {
+    color: colors.onAccent,
+    fontSize: 13,
+    fontWeight: "800",
   },
 });

@@ -1,38 +1,49 @@
 type BrandMarkProps = {
   className?: string;
   size?: "sm" | "md" | "lg";
+  /** Sadece ikon (wordmark olmadan) */
+  markOnly?: boolean;
 };
 
-/**
- * Orijinal kırpılmış wordmark (iconpack/logo).
- * Yükseklik CSS px; kaynak @2x PNG.
- */
 const sizeMap = {
-  sm: { h: 42, src: "/brand/sockettype-logo-h96.png", w: 127 },
-  md: { h: 56, src: "/brand/sockettype-logo-h96.png", w: 170 },
-  lg: { h: 68, src: "/brand/sockettype-logo-h96.png", w: 206 },
+  sm: { mark: 28, text: "text-[17px]" },
+  md: { mark: 34, text: "text-[20px]" },
+  lg: { mark: 44, text: "text-[26px]" },
 } as const;
 
-export function BrandMark({ className = "", size = "md" }: BrandMarkProps) {
+/**
+ * Koyu zemin logosu: renkli pin işareti + yazı.
+ * Link değildir; gerekiyorsa çağıran taraf <Link> ile sarar.
+ */
+export function BrandMark({
+  className = "",
+  size = "md",
+  markOnly = false,
+}: BrandMarkProps) {
   const dims = sizeMap[size];
 
   return (
-    <a
-      href="/"
-      className={`inline-flex shrink-0 items-center ${className}`}
+    <span
+      className={`inline-flex shrink-0 select-none items-center gap-2 ${className}`}
       aria-label="SocketType"
     >
-      {/* next/image yerine native img: logo kalitesi bozulmasın */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={dims.src}
-        alt="SocketType"
-        width={dims.w}
-        height={dims.h}
-        className="block h-auto max-w-none select-none"
-        style={{ height: dims.h, width: "auto" }}
+        src="/brand/sockettype-mark-dark.png"
+        alt=""
+        width={dims.mark}
+        height={dims.mark}
+        className="block"
+        style={{ width: dims.mark, height: dims.mark }}
         draggable={false}
       />
-    </a>
+      {!markOnly && (
+        <span
+          className={`font-display font-bold leading-none tracking-[-0.04em] text-[var(--ink)] ${dims.text}`}
+        >
+          Socket<span className="text-grad">Type</span>
+        </span>
+      )}
+    </span>
   );
 }

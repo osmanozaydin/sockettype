@@ -1,6 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  Car,
+  Check,
+  ChevronUp,
+  CircleStop,
+  Flag,
+  LocateFixed,
+  MapPin,
+  Navigation,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Route as RouteIcon,
+  Share2,
+  Sparkles,
+  Star,
+  X,
+  Zap,
+} from "lucide-react";
 import { estimateEtaSeconds, type NavFrame } from "@/lib/navigation";
 import { formatDuration } from "@/lib/route-planner";
 import { shareRouteToTesla } from "@/lib/share-route";
@@ -35,6 +57,7 @@ type Props = {
   defaultEndSoc?: number;
   defaultChargeTargetSoc?: number;
   onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
+  onClose?: () => void;
 };
 
 type Step = "form" | "soc" | "result";
@@ -63,6 +86,7 @@ export function RoutePlannerPanel({
   defaultEndSoc = 20,
   defaultChargeTargetSoc = 80,
   onSaveRoute,
+  onClose,
 }: Props) {
   const [step, setStep] = useState<Step>("form");
   const [vehicleId, setVehicleId] = useState("");
@@ -271,6 +295,26 @@ export function RoutePlannerPanel({
     }
   }
 
+  async function shareDestination(drivingHint = false) {
+    if (!plan) return;
+    setShareHint(null);
+    const result = await shareRouteToTesla({
+      lat: plan.destination.lat,
+      lng: plan.destination.lng,
+      label: plan.destination.label,
+      originLabel: plan.origin.label,
+    });
+    if (result.ok && result.method === "share") {
+      setShareHint("Paylaşım listesinden Tesla’yı seçin.");
+    } else if (result.ok && result.method === "open") {
+      setShareHint(
+        drivingHint
+          ? "Harita açıldı. Tesla’ya paylaşım listesinden gönderebilirsiniz."
+          : "Harita açıldı. Mobilde paylaşım listesinden Tesla’ya da gönderebilirsiniz.",
+      );
+    }
+  }
+
   if (!open) return null;
 
   const collapsedMobile = sheetCollapsed;
@@ -282,571 +326,689 @@ export function RoutePlannerPanel({
     : plan
       ? `${plan.totalDistanceKm} km · ${formatDuration(plan.durationSec)}`
       : "Nereye?";
+  const etaSec = navFrame
+    ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
+    : null;
   const peekMeta = driving
-    ? (() => {
-        const eta = navFrame
-          ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
-          : null;
-        return eta != null ? `ETA ${formatDuration(eta)}` : "ETA —";
-      })()
+    ? etaSec != null
+      ? `ETA ${formatDuration(etaSec)}`
+      : "ETA —"
     : plan
       ? `${plan.stops.length} durak`
       : "Planla";
 
+  const stepIndex = step === "form" ? 0 : step === "soc" ? 1 : 2;
+  const pct = (v: number, min: number, max: number) =>
+    `${((v - min) / (max - min)) * 100}%`;
+
+  const sliders = [
+    { label: "Şu anki şarj", value: startSoc, set: setStartSoc, min: 10, max: 100 },
+    { label: "Varışta kalsın", value: endSoc, set: setEndSoc, min: 5, max: 80 },
+    {
+      label: "Durakta şarj et",
+      value: chargeTargetSoc,
+      set: setChargeTargetSoc,
+      min: 50,
+      max: 100,
+    },
+  ];
+
   return (
     <>
       {collapsedMobile && showCollapsedPeek && (
-        <aside className="pointer-events-auto absolute inset-x-2 bottom-2 z-[950] sm:inset-x-3 sm:bottom-3 md:hidden">
+        <aside
+          className="pointer-events-auto absolute inset-x-3 z-[950] md:hidden"
+          style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 78px)" }}
+        >
           <button
             type="button"
             onClick={onToggleSheetCollapsed}
-            className="mobile-sheet flex w-full flex-col items-stretch rounded-2xl border border-[var(--line)] bg-[rgba(18,32,26,0.94)] px-4 pt-2 pb-3 text-left text-white shadow-[var(--map-shadow)] backdrop-blur"
+            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[22px] p-2.5 pr-3 text-left"
           >
-            <span className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/35" />
-            <span className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">
-                  {peekEyebrow}
+            <span
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021]"
+              style={{ background: driving ? "#fff" : "var(--grad)" }}
+            >
+              {driving ? (
+                <Navigation size={20} strokeWidth={2.4} />
+              ) : (
+                <RouteIcon size={20} strokeWidth={2.4} />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="eyebrow block text-[10px]">{peekEyebrow}</span>
+              <span className="mt-0.5 block truncate text-[15px] font-semibold">
+                <span className="num">{peekTitle}</span>
+                <span className="ml-2 text-[13px] font-normal text-[var(--muted)]">
+                  {peekMeta}
                 </span>
-                <span className="block truncate font-[family-name:var(--font-display)] text-lg font-bold">
-                  {peekTitle}
-                  <span className="ml-2 text-sm font-semibold text-white/70">
-                    {peekMeta}
-                  </span>
-                </span>
-              </span>
-              <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-semibold">
-                Aç
               </span>
             </span>
+            <ChevronUp size={20} className="text-[var(--muted)]" />
           </button>
         </aside>
       )}
 
       <aside
-        className={`animate-panel mobile-sheet pointer-events-auto absolute inset-x-2 bottom-2 z-[950] max-h-[min(62vh,34rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:left-4 md:bottom-4 md:w-[400px] md:max-h-[calc(100%-10rem)] ${
-          collapsedMobile ? "max-md:hidden" : ""
-        }`}
+        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[950] flex max-h-[80dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:left-4 md:max-h-none md:w-[400px] md:rounded-[26px] ${
+          driving ? "md:top-4" : "md:top-[92px]"
+        } ${collapsedMobile ? "max-md:hidden" : ""}`}
       >
-      <button
-        type="button"
-        onClick={onToggleSheetCollapsed}
-        className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
-        aria-label="Paneli küçült"
-      >
-        <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
-        <span className="text-[11px] font-semibold text-[var(--muted)]">
-          Haritayı görmek için dokun veya haritaya tıkla
-        </span>
-      </button>
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent)] uppercase">
-            Rota
-          </p>
-          <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">
-            {driving ? "Sürüş modu" : "Nereye?"}
-          </h2>
-        </div>
-        {plan && (
-          <button
-            type="button"
-            className="rounded-full px-2 py-1 text-sm text-[var(--muted)] hover:bg-[var(--bg)]"
-            onClick={() => {
-              onStopDriving();
-              onClearPlan();
-              setStep("form");
-            }}
-          >
-            Temizle
-          </button>
-        )}
-      </div>
+        <button
+          type="button"
+          onClick={onToggleSheetCollapsed}
+          className="flex w-full shrink-0 justify-center pb-1 pt-2.5 md:hidden"
+          aria-label="Paneli küçült"
+        >
+          <span className="grabber" />
+        </button>
 
-      {step === "form" && (
-        <div className="space-y-3">
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--muted)]">Araç</span>
-            {vehicles.length === 0 ? (
+        <div className="flex shrink-0 items-start justify-between gap-2 px-5 pb-3 pt-1 md:pt-5">
+          <div>
+            <p className="eyebrow">{driving ? "Navigasyon" : "Rota planlayıcı"}</p>
+            <h2 className="font-display mt-1 text-[26px] font-bold leading-none">
+              {driving
+                ? "Sürüş modu"
+                : step === "result"
+                  ? "Planın hazır"
+                  : step === "soc"
+                    ? "Şarj durumu"
+                    : "Nereye gidiyoruz?"}
+            </h2>
+          </div>
+          <div className="flex items-center gap-1">
+            {plan && !driving && (
               <button
                 type="button"
-                onClick={onOpenVehicles}
-                className="w-full rounded-2xl border border-dashed border-[var(--line)] px-3 py-3 text-left text-sm hover:bg-[var(--bg)]"
+                className="btn btn-quiet btn-sm"
+                onClick={() => {
+                  onStopDriving();
+                  onClearPlan();
+                  setStep("form");
+                }}
               >
-                Araç ekle…
+                <RotateCcw size={14} />
+                Sıfırla
               </button>
-            ) : (
-              <select
-                value={vehicleId}
-                onChange={(e) => setVehicleId(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2"
-              >
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {(v.nickname ? `${v.nickname} · ` : "") +
-                      `${v.brand} ${v.model} · ${v.wltpKm} km`}
-                  </option>
-                ))}
-              </select>
             )}
-          </label>
-
-          <div className="space-y-2">
-            <span className="block text-sm text-[var(--muted)]">Başlangıç</span>
-            <button
-              type="button"
-              onClick={useMyLocation}
-              className="w-full rounded-2xl border border-[var(--line)] px-3 py-2.5 text-left text-sm font-semibold hover:bg-[var(--bg)]"
-            >
-              {locating
-                ? "Konum alınıyor…"
-                : origin
-                  ? origin.label
-                  : "📍 Konumumu kullan"}
-            </button>
+            {!driving && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn btn-quiet btn-sm btn-icon hidden md:inline-flex"
+                aria-label="Kapat"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
-
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--muted)]">Nereye?</span>
-            <input
-              value={destQuery}
-              onChange={(e) => {
-                setDestQuery(e.target.value);
-                setDestination(null);
-              }}
-              placeholder="Şehir, ilçe, adres…"
-              className="w-full rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 outline-none ring-[var(--accent)] focus:ring-2"
-            />
-          </label>
-
-          {destResults.length > 0 && !destination && (
-            <div className="max-h-40 overflow-auto rounded-2xl border border-[var(--line)] bg-white">
-              {destResults.map((r) => (
-                <button
-                  key={`${r.lat}-${r.lng}-${r.label}`}
-                  type="button"
-                  className="block w-full border-b border-[var(--line)] px-3 py-2 text-left text-sm last:border-b-0 hover:bg-[var(--bg)]"
-                  onClick={() => {
-                    setDestination(r);
-                    setDestQuery(r.label);
-                    setDestResults([]);
-                  }}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {error && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={goToSocStep}
-            className="w-full rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
-          >
-            Git
-          </button>
         </div>
-      )}
 
-      {step === "soc" && selectedVehicle && (
-        <div className="space-y-4">
-          <p className="text-sm text-[var(--muted)]">
-            {selectedVehicle.brand} {selectedVehicle.model} · WLTP{" "}
-            <strong className="text-[var(--ink)]">{selectedVehicle.wltpKm} km</strong>
-          </p>
+        {!driving && (
+          <div className="flex shrink-0 gap-1.5 px-5 pb-4">
+            {["Hedef", "Şarj", "Plan"].map((label, i) => (
+              <div key={label} className="flex-1">
+                <div
+                  className="h-1 rounded-full transition-all duration-500"
+                  style={{
+                    background:
+                      i <= stepIndex ? "var(--grad)" : "rgba(255,255,255,0.08)",
+                  }}
+                />
+                <p
+                  className={`mt-1.5 text-[11px] font-medium ${
+                    i === stepIndex ? "text-[var(--ink)]" : "text-[var(--faint)]"
+                  }`}
+                >
+                  {label}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
 
-          <label className="block text-sm">
-            <div className="mb-1 flex justify-between">
-              <span className="text-[var(--muted)]">Başlangıç şarjı</span>
-              <strong>%{startSoc}</strong>
+        <div className="scroll-thin safe-bottom min-h-0 flex-1 overflow-y-auto px-5 md:pb-5">
+          {/* ── FORM ── */}
+          {step === "form" && (
+            <div className="space-y-4">
+              <div>
+                <span className="field-label">Araç</span>
+                {vehicles.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={onOpenVehicles}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-3.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.04]"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--accent-soft)] text-[#8db8ff]">
+                      <Plus size={18} />
+                    </span>
+                    Garajına araç ekle
+                  </button>
+                ) : (
+                  <div className="search-wrap">
+                    <Car size={17} />
+                    <select
+                      value={vehicleId}
+                      onChange={(e) => setVehicleId(e.target.value)}
+                      className="field"
+                    >
+                      {vehicles.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {(v.nickname ? `${v.nickname} · ` : "") +
+                            `${v.brand} ${v.model} · ${v.wltpKm} km`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="panel-2 relative p-1.5">
+                <span className="absolute left-[23px] top-[38px] h-[calc(100%-76px)] border-l-2 border-dotted border-white/15" />
+                <button
+                  type="button"
+                  onClick={useMyLocation}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.04]"
+                >
+                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-full border-[3px] border-[var(--surface-2)] bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.4)]" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] text-[var(--faint)]">Başlangıç</span>
+                    <span
+                      className={`block truncate text-[14.5px] ${
+                        origin ? "text-[var(--ink)]" : "text-[#7fd9ff]"
+                      }`}
+                    >
+                      {locating
+                        ? "Konum alınıyor…"
+                        : origin
+                          ? origin.label
+                          : "Konumumu kullan"}
+                    </span>
+                  </span>
+                  {locating ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[var(--teal)]" />
+                  ) : (
+                    <LocateFixed size={18} className="text-[#7fd9ff]" />
+                  )}
+                </button>
+                <div className="my-0.5 ml-11 mr-3 h-px bg-[var(--line)]" />
+                <label className="flex cursor-text items-center gap-3 rounded-xl px-3 py-2.5">
+                  <span className="relative z-10 h-[18px] w-[18px] shrink-0 rounded-[6px] border-[3px] border-[var(--surface-2)] bg-[var(--teal)] shadow-[0_0_0_1px_rgba(31,216,176,0.6)]" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] text-[var(--faint)]">Varış</span>
+                    <input
+                      value={destQuery}
+                      onChange={(e) => {
+                        setDestQuery(e.target.value);
+                        setDestination(null);
+                      }}
+                      placeholder="Şehir, ilçe, adres…"
+                      className="w-full bg-transparent text-[14.5px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
+                    />
+                  </span>
+                  {destination && <Check size={18} className="text-[var(--teal)]" />}
+                </label>
+              </div>
+
+              {destResults.length > 0 && !destination && (
+                <div className="panel-2 scroll-thin max-h-52 overflow-auto p-1.5">
+                  {destResults.map((r) => (
+                    <button
+                      key={`${r.lat}-${r.lng}-${r.label}`}
+                      type="button"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[var(--ink-2)] transition hover:bg-white/[0.05] hover:text-[var(--ink)]"
+                      onClick={() => {
+                        setDestination(r);
+                        setDestQuery(r.label);
+                        setDestResults([]);
+                      }}
+                    >
+                      <MapPin size={16} className="shrink-0 text-[var(--muted)]" />
+                      <span className="line-clamp-2">{r.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {error && <p className="notice notice-error">{error}</p>}
+
+              <button
+                type="button"
+                onClick={goToSocStep}
+                className="btn btn-primary btn-lg w-full"
+              >
+                Devam et
+                <ArrowRight size={18} strokeWidth={2.4} />
+              </button>
             </div>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={5}
-              value={startSoc}
-              onChange={(e) => setStartSoc(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
-
-          <label className="block text-sm">
-            <div className="mb-1 flex justify-between">
-              <span className="text-[var(--muted)]">Varışta hedef şarj</span>
-              <strong>%{endSoc}</strong>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={80}
-              step={5}
-              value={endSoc}
-              onChange={(e) => setEndSoc(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
-
-          <label className="block text-sm">
-            <div className="mb-1 flex justify-between">
-              <span className="text-[var(--muted)]">Ara şarjlarda hedef</span>
-              <strong>%{chargeTargetSoc}</strong>
-            </div>
-            <input
-              type="range"
-              min={50}
-              max={100}
-              step={5}
-              value={chargeTargetSoc}
-              onChange={(e) => setChargeTargetSoc(Number(e.target.value))}
-              className="w-full"
-            />
-          </label>
-
-          {error && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
           )}
 
-          {brandFallbackPrompt && (
-            <div className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--accent-soft)] px-3 py-3">
-              <p className="text-sm font-medium text-[var(--ink)]">
-                {brandFallbackPrompt}
-              </p>
+          {/* ── SOC ── */}
+          {step === "soc" && selectedVehicle && (
+            <div className="space-y-5">
+              <div className="panel-2 flex items-center gap-4 p-4">
+                <div className="relative h-[68px] w-[38px] shrink-0 rounded-[10px] border-2 border-white/25 p-[3px]">
+                  <span className="absolute -top-[6px] left-1/2 h-[4px] w-3 -translate-x-1/2 rounded-t-sm bg-white/25" />
+                  <div className="flex h-full w-full flex-col justify-end overflow-hidden rounded-[6px] bg-white/[0.05]">
+                    <div
+                      className="w-full rounded-[5px] transition-all duration-300"
+                      style={{
+                        height: `${startSoc}%`,
+                        background: "linear-gradient(0deg, #3d8bff, #1fd8b0)",
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <p className="num font-display text-[40px] font-bold leading-none">
+                    %{startSoc}
+                  </p>
+                  <p className="mt-1.5 truncate text-sm text-[var(--muted)]">
+                    {selectedVehicle.brand} {selectedVehicle.model} · WLTP{" "}
+                    <span className="num text-[var(--ink-2)]">
+                      {selectedVehicle.wltpKm} km
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {sliders.map((s) => (
+                  <label key={s.label} className="block">
+                    <div className="mb-1 flex items-baseline justify-between">
+                      <span className="text-sm text-[var(--ink-2)]">{s.label}</span>
+                      <span className="num text-[15px] text-[var(--ink)]">%{s.value}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={s.min}
+                      max={s.max}
+                      step={5}
+                      value={s.value}
+                      onChange={(e) => s.set(Number(e.target.value))}
+                      className="range"
+                      style={{ ["--pct" as string]: pct(s.value, s.min, s.max) }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {error && <p className="notice notice-error">{error}</p>}
+
+              {brandFallbackPrompt && (
+                <div className="notice notice-warn flex-col gap-3">
+                  <p>{brandFallbackPrompt}</p>
+                  <div className="flex w-full gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setBrandFallbackPrompt(null)}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      Hayır
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void calculateRoute(true)}
+                      className="btn btn-primary btn-sm flex-1"
+                    >
+                      {busy ? "Hesaplanıyor…" : "Evet, diğer firmalarla"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {favoriteBrands.length > 0 && !brandFallbackPrompt ? (
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--muted)]">
+                  <Star
+                    size={13}
+                    className="mt-0.5 shrink-0 text-[var(--amber)]"
+                    fill="currentColor"
+                  />
+                  Öncelik: {favoriteBrands.map((b) => b.name).join(", ")}
+                </p>
+              ) : null}
+
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => setBrandFallbackPrompt(null)}
-                  className="rounded-2xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm font-semibold hover:bg-[var(--bg)] disabled:opacity-60"
+                  onClick={() => {
+                    setBrandFallbackPrompt(null);
+                    setStep("form");
+                  }}
+                  className="btn btn-ghost btn-lg w-[52px] px-0"
+                  aria-label="Geri"
                 >
-                  Hayır
+                  <ArrowLeft size={18} />
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => void calculateRoute(true)}
-                  className="flex-1 rounded-2xl bg-[var(--accent)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:opacity-60"
+                  disabled={busy || Boolean(brandFallbackPrompt)}
+                  onClick={() => void calculateRoute(false)}
+                  className="btn btn-primary btn-lg flex-1"
                 >
-                  {busy ? "Hesaplanıyor…" : "Evet, diğer firmalarla"}
+                  {busy ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#041021]/25 border-t-[#041021]" />
+                      Hesaplanıyor…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={17} strokeWidth={2.4} />
+                      Rotayı oluştur
+                    </>
+                  )}
                 </button>
               </div>
             </div>
           )}
 
-          {favoriteBrands.length > 0 && !brandFallbackPrompt ? (
-            <p className="text-xs text-[var(--muted)]">
-              Öncelik: {favoriteBrands.map((b) => b.name).join(", ")}
-            </p>
-          ) : null}
+          {/* ── RESULT ── */}
+          {step === "result" && plan && !driving && (
+            <div className="space-y-4">
+              {!plan.ok && <p className="notice notice-error">{plan.error}</p>}
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setBrandFallbackPrompt(null);
-                setStep("form");
-              }}
-              className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)]"
-            >
-              Geri
-            </button>
-            <button
-              type="button"
-              disabled={busy || Boolean(brandFallbackPrompt)}
-              onClick={() => void calculateRoute(false)}
-              className="flex-1 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:opacity-60"
-            >
-              {busy ? "Hesaplanıyor…" : "Rota Oluştur"}
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="ring-grad relative overflow-hidden rounded-[22px] bg-white/[0.03] p-4">
+                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#1fd8b0]/20 blur-2xl" />
+                <div className="relative flex items-end justify-between gap-3">
+                  <div>
+                    <p className="num font-display text-[38px] font-bold leading-none">
+                      {plan.totalDistanceKm}
+                      <span className="ml-1 text-lg text-[var(--muted)]">km</span>
+                    </p>
+                    <p className="num mt-1.5 text-sm text-[var(--ink-2)]">
+                      {formatDuration(plan.durationSec)}
+                    </p>
+                  </div>
+                  <span className="badge badge-teal">
+                    <Zap size={12} strokeWidth={2.6} />
+                    {plan.stops.length === 0 ? "Şarjsız" : `${plan.stops.length} durak`}
+                  </span>
+                </div>
+                <div className="relative mt-4 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
+                    <p className="text-[11px] text-[var(--faint)]">Efektif menzil</p>
+                    <p className="num mt-0.5 text-[15px]">
+                      {Math.round(plan.effectiveWltpKm)} km
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
+                    <p className="text-[11px] text-[var(--faint)]">Varışta batarya</p>
+                    <p className="num mt-0.5 text-[15px] text-[var(--teal)]">
+                      %{plan.estimatedArrivalSoc}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-      {step === "result" && plan && !driving && (
-        <div className="space-y-3">
-          {!plan.ok && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {plan.error}
-            </p>
-          )}
+              {plan.brandMode || plan.llmNotes ? (
+                <p className="notice notice-info text-xs">
+                  <Sparkles size={14} className="mt-0.5 shrink-0" />
+                  <span>
+                    {plan.brandMode === "preferred"
+                      ? "Favori firmalarla planlandı"
+                      : plan.brandMode === "all" &&
+                          (plan.preferredBrands?.length ?? 0) > 0
+                        ? "Tüm firmalarla planlandı"
+                        : null}
+                    {plan.usedBrands?.length ? ` · ${plan.usedBrands.join(", ")}` : ""}
+                    {plan.llmNotes ? ` · ${plan.llmNotes}` : ""}
+                  </span>
+                </p>
+              ) : null}
 
-          {plan.brandMode || plan.llmNotes ? (
-            <p className="rounded-2xl bg-[var(--bg)] px-3 py-2 text-xs text-[var(--muted)]">
-              {plan.brandMode === "preferred"
-                ? "Favori firmalarla planlandı"
-                : plan.brandMode === "all" && (plan.preferredBrands?.length ?? 0) > 0
-                  ? "Tüm firmalarla planlandı"
-                  : null}
-              {plan.usedBrands?.length
-                ? ` · ${plan.usedBrands.join(", ")}`
-                : ""}
-              {plan.llmNotes ? ` · ${plan.llmNotes}` : ""}
-            </p>
-          ) : null}
-
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
-              <p className="text-xs text-[var(--muted)]">Mesafe</p>
-              <p className="font-semibold">{plan.totalDistanceKm} km</p>
-            </div>
-            <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
-              <p className="text-xs text-[var(--muted)]">Süre</p>
-              <p className="font-semibold">{formatDuration(plan.durationSec)}</p>
-            </div>
-            <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
-              <p className="text-xs text-[var(--muted)]">Efektif menzil</p>
-              <p className="font-semibold">{Math.round(plan.effectiveWltpKm)} km</p>
-            </div>
-            <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
-              <p className="text-xs text-[var(--muted)]">Varış SoC</p>
-              <p className="font-semibold">%{plan.estimatedArrivalSoc}</p>
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-2 text-sm font-semibold text-[var(--muted)]">
-              Şarj durakları ({plan.stops.length})
-            </p>
-            {plan.stops.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-[var(--line)] px-3 py-3 text-sm text-[var(--muted)]">
-                Ara şarj gerekmiyor.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {plan.stops.map((s) => {
-                  const focused = focusedStopId === s.stationId;
-                  return (
-                    <button
-                      key={s.stationId}
-                      type="button"
-                      onClick={() => onFocusStop?.(s.stationId)}
-                      className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition ${
-                        focused
-                          ? "border-orange-400 bg-orange-50 shadow-sm"
-                          : "border-[var(--line)] bg-white hover:border-orange-300 hover:bg-orange-50/60"
-                      }`}
-                    >
-                      <p className="font-semibold">
-                        <span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full bg-orange-500 text-[11px] text-white">
+              {/* Zaman çizelgesi */}
+              <div className="relative">
+                <span className="absolute bottom-6 left-[15px] top-6 w-[2px] rounded-full bg-gradient-to-b from-white/40 via-[#3d8bff]/60 to-[#1fd8b0]/70" />
+                <div className="flex items-center gap-3 py-2">
+                  <span className="route-endpoint start relative z-10 shrink-0">A</span>
+                  <p className="min-w-0 truncate text-sm text-[var(--ink-2)]">
+                    {plan.origin.label}
+                  </p>
+                </div>
+                {plan.stops.length === 0 ? (
+                  <p className="py-2 pl-11 text-sm text-[var(--muted)]">
+                    Ara şarj gerekmiyor.
+                  </p>
+                ) : (
+                  plan.stops.map((s) => {
+                    const focused = focusedStopId === s.stationId;
+                    return (
+                      <button
+                        key={s.stationId}
+                        type="button"
+                        onClick={() => onFocusStop?.(s.stationId)}
+                        className={`my-1 -ml-2 flex w-[calc(100%+8px)] items-start gap-3 rounded-2xl p-2 text-left transition ${
+                          focused ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        <span
+                          className={`relative z-10 ml-[1px] grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[13px] font-bold text-[#041021] ${
+                            focused ? "bg-white" : ""
+                          }`}
+                          style={focused ? undefined : { background: "var(--grad)" }}
+                        >
                           {s.order}
                         </span>
-                        {s.title}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {s.brand} · ~{s.alongRouteKm} km · varış %{s.arriveSoc} → çıkış %
-                        {s.departSoc}
-                        {s.available ? "" : " · müsait değil olabilir"}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <p className="text-xs text-[var(--muted)]">
-            {plan.origin.label} → {plan.destination.label}
-          </p>
-
-          {shareHint && (
-            <p className="rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent-strong)]">
-              {shareHint}
-            </p>
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setStep("soc")}
-              className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)]"
-            >
-              Düzenle
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void (async () => {
-                  setShareHint(null);
-                  const result = await shareRouteToTesla({
-                    lat: plan.destination.lat,
-                    lng: plan.destination.lng,
-                    label: plan.destination.label,
-                    originLabel: plan.origin.label,
-                  });
-                  if (result.ok && result.method === "share") {
-                    setShareHint("Paylaşım listesinden Tesla’yı seçin.");
-                  } else if (result.ok && result.method === "open") {
-                    setShareHint(
-                      "Harita açıldı. Mobilde paylaşım listesinden Tesla’ya da gönderebilirsiniz.",
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-semibold">
+                            {s.title}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-[var(--muted)]">
+                            {s.brand} · <span className="num">~{s.alongRouteKm} km</span>
+                          </span>
+                          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="badge badge-amber num">%{s.arriveSoc}</span>
+                            <ArrowRight size={12} className="text-[var(--faint)]" />
+                            <span className="badge badge-teal num">%{s.departSoc}</span>
+                            {!s.available && (
+                              <span className="badge badge-muted">Meşgul olabilir</span>
+                            )}
+                          </span>
+                        </span>
+                      </button>
                     );
-                  }
-                })();
-              }}
-              className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)]"
-            >
-              Rotayı paylaş
-            </button>
-            {onSaveRoute && plan.ok ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => {
-                  void (async () => {
-                    setSaving(true);
-                    setShareHint(null);
-                    try {
-                      await onSaveRoute(plan);
-                      setShareHint("Rota kaydedildi.");
-                    } catch {
-                      setError("Rota kaydedilemedi");
-                    } finally {
-                      setSaving(false);
-                    }
-                  })();
-                }}
-                className="rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)] disabled:opacity-60"
-              >
-                {saving ? "Kaydediliyor…" : "Rotayı kaydet"}
-              </button>
-            ) : null}
-            {plan.ok && (
-              <button
-                type="button"
-                onClick={onStartDriving}
-                className="min-w-[7rem] flex-1 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
-              >
-                Sürüş
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+                  })
+                )}
+                <div className="flex items-center gap-3 py-2">
+                  <span className="route-endpoint end relative z-10 shrink-0">B</span>
+                  <p className="min-w-0 truncate text-sm text-[var(--ink-2)]">
+                    {plan.destination.label}
+                  </p>
+                </div>
+              </div>
 
-      {driving && plan && (
-        <div className="space-y-3">
-          {gpsError && (
-            <p className="rounded-2xl bg-[#fff1eb] px-3 py-2 text-sm text-[var(--danger)]">
-              {gpsError}
-            </p>
-          )}
+              {shareHint && <p className="notice notice-info text-xs">{shareHint}</p>}
 
-          {!gpsError && !navFrame && (
-            <p className="rounded-2xl bg-[var(--bg)] px-3 py-2 text-sm text-[var(--muted)]">
-              GPS sinyali bekleniyor…
-            </p>
-          )}
-
-          <div className="rounded-2xl bg-[var(--ink)] px-4 py-3 text-white">
-            <p className="text-xs uppercase tracking-wider text-white/70">Kalan</p>
-            <p className="font-[family-name:var(--font-display)] text-3xl font-bold">
-              {navFrame ? `${navFrame.remainingKm.toFixed(1)} km` : "—"}
-            </p>
-            <p className="mt-1 text-sm text-white/80">
-              {navFrame?.speedKmh != null
-                ? `${Math.round(navFrame.speedKmh)} km/s`
-                : "Hız bekleniyor"}
-              {" · "}
-              {(() => {
-                const eta = navFrame
-                  ? estimateEtaSeconds(navFrame.remainingKm, navFrame.speedKmh)
-                  : null;
-                return eta != null ? `ETA ${formatDuration(eta)}` : "ETA —";
-              })()}
-              {" · "}
-              {navFrame ? `%${Math.round(navFrame.progressRatio * 100)}` : ""}
-            </p>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
-              <div
-                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150"
-                style={{
-                  width: `${Math.min(100, (navFrame?.progressRatio ?? 0) * 100)}%`,
-                }}
-              />
+              <div className="space-y-2 pt-1">
+                {plan.ok && (
+                  <button
+                    type="button"
+                    onClick={onStartDriving}
+                    className="btn btn-primary btn-lg w-full"
+                  >
+                    <Navigation size={18} strokeWidth={2.4} />
+                    Sürüşe başla
+                  </button>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep("soc")}
+                    className="btn btn-ghost px-2"
+                  >
+                    <Pencil size={15} />
+                    Düzenle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void shareDestination()}
+                    className="btn btn-ghost px-2"
+                  >
+                    <Share2 size={15} />
+                    Paylaş
+                  </button>
+                  {onSaveRoute && plan.ok ? (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        void (async () => {
+                          setSaving(true);
+                          setShareHint(null);
+                          try {
+                            await onSaveRoute(plan);
+                            setShareHint("Rota kaydedildi.");
+                          } catch {
+                            setError("Rota kaydedilemedi");
+                          } finally {
+                            setSaving(false);
+                          }
+                        })();
+                      }}
+                      className="btn btn-ghost px-2"
+                    >
+                      <Bookmark size={15} />
+                      {saving ? "…" : "Kaydet"}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-
-          {navFrame?.offRoute && (
-            <p className="rounded-2xl bg-[#fff7ed] px-3 py-2 text-sm text-[var(--warn)]">
-              Rota dışındasınız (~{Math.round(navFrame.offRouteMeters)} m). Rotaya
-              dönün.
-            </p>
           )}
 
-          <div className="rounded-2xl border border-[var(--line)] bg-white px-3 py-3 text-sm">
-            <p className="text-xs text-[var(--muted)]">Sıradaki şarj</p>
-            {navFrame?.nextStop ? (
-              <>
-                <p className="font-semibold">
-                  {navFrame.nextStop.order}. {navFrame.nextStop.title}
+          {/* ── DRIVING ── */}
+          {driving && plan && (
+            <div className="space-y-3">
+              {gpsError && <p className="notice notice-error">{gpsError}</p>}
+              {!gpsError && !navFrame && (
+                <p className="notice notice-info">
+                  <span className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-white/20 border-t-[#8db8ff]" />
+                  GPS sinyali bekleniyor…
                 </p>
-                <p className="text-[var(--muted)]">
-                  {navFrame.distanceToNextStopKm?.toFixed(1)} km · varış %
-                  {navFrame.nextStop.arriveSoc}
+              )}
+
+              <div className="relative overflow-hidden rounded-[24px] bg-[#f3f6fb] p-5 text-[#05070b]">
+                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#1fd8b0]/40 blur-2xl" />
+                <div className="relative">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#05070b]/50">
+                    Kalan mesafe
+                  </p>
+                  <p className="num font-display mt-1 text-[52px] font-bold leading-none tracking-tight">
+                    {navFrame ? navFrame.remainingKm.toFixed(1) : "—"}
+                    <span className="ml-1 text-xl text-[#05070b]/45">km</span>
+                  </p>
+                  <div className="mt-4 grid grid-cols-3 gap-2">
+                    {[
+                      [
+                        "Hız",
+                        navFrame?.speedKmh != null
+                          ? `${Math.round(navFrame.speedKmh)} km/s`
+                          : "—",
+                      ],
+                      ["Varış", etaSec != null ? formatDuration(etaSec) : "—"],
+                      [
+                        "İlerleme",
+                        navFrame ? `%${Math.round(navFrame.progressRatio * 100)}` : "—",
+                      ],
+                    ].map(([k, v]) => (
+                      <div key={k} className="rounded-xl bg-[#05070b]/[0.06] px-2.5 py-2">
+                        <p className="text-[10.5px] text-[#05070b]/50">{k}</p>
+                        <p className="num mt-0.5 text-[13.5px] font-semibold">{v}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#05070b]/10">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-150"
+                      style={{
+                        width: `${Math.min(100, (navFrame?.progressRatio ?? 0) * 100)}%`,
+                        background: "linear-gradient(90deg,#3d8bff,#1fd8b0)",
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {navFrame?.offRoute && (
+                <p className="notice notice-warn">
+                  Rota dışındasınız (~
+                  <span className="num">{Math.round(navFrame.offRouteMeters)}</span> m).
+                  Rotaya dönün.
                 </p>
-              </>
-            ) : (
-              <p className="font-semibold">Varış noktası · ara şarj yok</p>
-            )}
-          </div>
+              )}
 
-          {navFrame?.accuracyM != null && (
-            <p className="text-xs text-[var(--muted)]">
-              GPS doğruluğu: ±{Math.round(navFrame.accuracyM)} m
-            </p>
+              <div className="panel-2 flex items-center gap-3 p-3.5">
+                <span
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021]"
+                  style={{ background: "var(--grad)" }}
+                >
+                  {navFrame?.nextStop ? (
+                    <span className="text-[15px] font-bold">{navFrame.nextStop.order}</span>
+                  ) : (
+                    <Flag size={18} strokeWidth={2.4} />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-[var(--faint)]">Sıradaki şarj</p>
+                  {navFrame?.nextStop ? (
+                    <>
+                      <p className="truncate text-[14.5px] font-semibold">
+                        {navFrame.nextStop.title}
+                      </p>
+                      <p className="num text-xs text-[var(--muted)]">
+                        {navFrame.distanceToNextStopKm?.toFixed(1)} km · varış %
+                        {navFrame.nextStop.arriveSoc}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-[14.5px] font-semibold">
+                      Varış noktası · ara şarj yok
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {navFrame?.arrived && (
+                <p className="notice notice-success font-semibold">
+                  <Check size={16} className="mt-0.5" />
+                  Varışa ulaşıldı.
+                </p>
+              )}
+
+              {navFrame?.accuracyM != null && (
+                <p className="num text-center text-[11px] text-[var(--faint)]">
+                  GPS doğruluğu ±{Math.round(navFrame.accuracyM)} m
+                </p>
+              )}
+
+              {shareHint && <p className="notice notice-info text-xs">{shareHint}</p>}
+
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <button
+                  type="button"
+                  onClick={onStopDriving}
+                  className="btn btn-danger btn-lg"
+                >
+                  <CircleStop size={18} />
+                  Sürüşü bitir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void shareDestination(true)}
+                  className="btn btn-ghost btn-lg"
+                  aria-label="Rotayı Tesla’ya paylaş"
+                >
+                  <Share2 size={17} />
+                  Tesla
+                </button>
+              </div>
+            </div>
           )}
-
-          {navFrame?.arrived && (
-            <p className="rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--accent-strong)]">
-              Varışa ulaşıldı.
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              void (async () => {
-                setShareHint(null);
-                const result = await shareRouteToTesla({
-                  lat: plan.destination.lat,
-                  lng: plan.destination.lng,
-                  label: plan.destination.label,
-                  originLabel: plan.origin.label,
-                });
-                if (result.ok && result.method === "share") {
-                  setShareHint("Paylaşım listesinden Tesla’yı seçin.");
-                } else if (result.ok && result.method === "open") {
-                  setShareHint("Harita açıldı. Tesla’ya paylaşım listesinden gönderebilirsiniz.");
-                }
-              })();
-            }}
-            className="w-full rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-[var(--bg)]"
-          >
-            Rotayı paylaş (Tesla)
-          </button>
-
-          {shareHint && (
-            <p className="rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent-strong)]">
-              {shareHint}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={onStopDriving}
-            className="w-full rounded-2xl bg-[#fff1eb] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
-          >
-            Sürüşü Bitir
-          </button>
         </div>
-      )}
       </aside>
     </>
   );

@@ -1,6 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronUp,
+  CreditCard,
+  Leaf,
+  MapPin,
+  Navigation,
+  Phone,
+  PlugZap,
+  Share2,
+  Star,
+  X,
+  Zap,
+} from "lucide-react";
 import { shareRouteToTesla } from "@/lib/share-route";
 import type { AuthUser, StationDetail, StationSummary } from "@/lib/types";
 
@@ -66,254 +80,307 @@ export function StationDetailPanel({
     }
   }
 
+  const freeCount =
+    detail?.sockets.filter((s) => s.availability?.[0]?.status === "FREE").length ??
+    null;
+  const maxPower = detail?.sockets.length
+    ? Math.max(...detail.sockets.map((s) => s.power || 0))
+    : null;
+
   return (
     <>
       {collapsedMobile && (
-        <aside className="pointer-events-auto absolute inset-x-2 bottom-2 z-[960] sm:inset-x-3 sm:bottom-3 md:hidden">
+        <aside
+          className="pointer-events-auto absolute inset-x-3 z-[960] md:hidden"
+          style={{ bottom: "calc(max(14px, env(safe-area-inset-bottom)) + 78px)" }}
+        >
           <button
             type="button"
             onClick={onToggleSheetCollapsed}
-            className="mobile-sheet flex w-full flex-col items-stretch rounded-2xl border border-[var(--line)] bg-[rgba(18,32,26,0.94)] px-4 pt-2 pb-3 text-left text-white shadow-[var(--map-shadow)] backdrop-blur"
+            className="glass-strong animate-panel flex w-full items-center gap-3 rounded-[22px] p-2.5 pr-3 text-left"
           >
-            <span className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/35" />
-            <span className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase">
-                  {station.brand}
-                </span>
-                <span className="block truncate font-[family-name:var(--font-display)] text-lg font-bold">
-                  {title}
-                </span>
-              </span>
-              <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-semibold">
-                Aç
-              </span>
+            <span
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#041021] ${
+                station.available ? "bg-[var(--teal)]" : "bg-[var(--amber)]"
+              }`}
+            >
+              <Zap size={20} strokeWidth={2.4} />
             </span>
+            <span className="min-w-0 flex-1">
+              <span className="eyebrow block truncate text-[10px]">{station.brand}</span>
+              <span className="mt-0.5 block truncate text-[15px] font-semibold">{title}</span>
+            </span>
+            <ChevronUp size={20} className="text-[var(--muted)]" />
           </button>
         </aside>
       )}
 
       <aside
-        className={`animate-panel mobile-sheet pointer-events-auto absolute inset-x-2 bottom-2 z-[960] max-h-[min(58vh,32rem)] overflow-auto rounded-2xl border border-[var(--line)] bg-[rgba(255,255,255,0.97)] p-3 shadow-[var(--map-shadow)] backdrop-blur sm:inset-x-3 sm:bottom-3 sm:rounded-3xl sm:p-4 md:inset-x-auto md:top-36 md:right-4 md:bottom-4 md:w-[380px] md:max-h-[calc(100%-10rem)] ${
+        className={`animate-sheet glass-strong pointer-events-auto absolute inset-x-0 bottom-0 z-[960] flex max-h-[78dvh] flex-col rounded-t-[30px] md:inset-x-auto md:bottom-4 md:right-4 md:top-[92px] md:max-h-none md:w-[390px] md:rounded-[26px] ${
           collapsedMobile ? "max-md:hidden" : ""
         }`}
       >
-      <button
-        type="button"
-        onClick={onToggleSheetCollapsed}
-        className="mb-2 flex w-full flex-col items-center gap-1 md:hidden"
-        aria-label="Paneli küçült"
-      >
-        <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
-        <span className="text-[11px] font-semibold text-[var(--muted)]">
-          Haritayı görmek için dokun veya haritaya tıkla
-        </span>
-      </button>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent)] uppercase">
-            {station.brand}
-          </p>
-          <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold leading-tight">
-            {title}
-          </h2>
-        </div>
         <button
           type="button"
-          onClick={onClose}
-          className="rounded-full px-2 py-1 text-sm text-[var(--muted)] hover:bg-[var(--bg)]"
+          onClick={onToggleSheetCollapsed}
+          className="flex w-full shrink-0 justify-center pb-1 pt-2.5 md:hidden"
+          aria-label="Paneli küçült"
         >
-          ✕
+          <span className="grabber" />
         </button>
-      </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            station.available
-              ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-              : "bg-[#fff4e5] text-[var(--warn)]"
-          }`}
-        >
-          {station.available ? "Müsait soket var" : "Şu an müsait değil"}
-        </span>
-        {station.green === "EVET" && (
-          <span className="rounded-full bg-[#ecfdf5] px-3 py-1 text-xs font-semibold text-emerald-700">
-            Yeşil enerji
-          </span>
-        )}
-        <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
-          {station.sockets.length} soket
-        </span>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!user) {
-              onRequireAuth();
-              return;
-            }
-            onGo?.(station, detail);
-          }}
-          className="rounded-2xl bg-[var(--accent)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
-        >
-          Git
-        </button>
-        <button
-          type="button"
-          onClick={() => void shareTesla()}
-          className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold hover:bg-[var(--bg)]"
-        >
-          Tesla’ya paylaş
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (!user) {
-              onRequireAuth();
-              return;
-            }
-            onToggleFavorite();
-          }}
-          className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-sm font-semibold hover:bg-[var(--bg)]"
-        >
-          {isFavorite ? "Favoriden çıkar" : "Favorile"}
-        </button>
-        {detail?.phone ? (
-          <a
-            href={`tel:${detail.phone}`}
-            className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-semibold hover:bg-[var(--bg)]"
-          >
-            Ara
-          </a>
-        ) : (
-          <span className="rounded-2xl border border-dashed border-[var(--line)] px-3 py-2.5 text-center text-sm text-[var(--muted)]">
-            Telefon yok
-          </span>
-        )}
-      </div>
-
-      {shareHint && (
-        <p className="mt-2 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent-strong)]">
-          {shareHint}
-        </p>
-      )}
-
-      {loading && (
-        <p className="mt-4 text-sm text-[var(--muted)]">Detaylar yükleniyor...</p>
-      )}
-
-      {!loading && detail && (
-        <div className="mt-4 space-y-4 text-sm">
-          <div>
-            <p className="text-[var(--muted)]">Adres</p>
-            <p className="mt-1 font-medium">{detail.address}</p>
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${detail.lat},${detail.lng}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-block text-xs font-semibold text-[var(--accent-strong)] hover:underline"
+        <div className="scroll-thin safe-bottom min-h-0 flex-1 overflow-y-auto px-5 pt-1 md:pb-5 md:pt-5">
+          {/* Başlık */}
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow truncate">{station.brand}</p>
+              <h2 className="font-display mt-1.5 text-[24px] font-bold leading-[1.1]">
+                {title}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn btn-ghost btn-sm btn-icon shrink-0 rounded-full"
+              aria-label="Kapat"
             >
-              Google Maps’te aç ({detail.lat.toFixed(5)}, {detail.lng.toFixed(5)})
-            </a>
+              <X size={17} />
+            </button>
           </div>
 
-          <div>
-            <p className="text-[var(--muted)]">Operatör</p>
-            <p className="mt-1 font-medium">{detail.operatortitle}</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <span className={`badge ${station.available ? "badge-teal" : "badge-amber"}`}>
+              <span className="dot" />
+              {station.available ? "Müsait soket var" : "Şu an dolu"}
+            </span>
+            {station.green === "EVET" && (
+              <span className="badge badge-teal">
+                <Leaf size={12} />
+                Yeşil enerji
+              </span>
+            )}
+            <span className="badge badge-muted num">{station.sockets.length} soket</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="text-[var(--muted)]">Hizmet</p>
-              <p className="mt-1 font-medium">
-                {detail.serviceType === "HALKA_ACIK" ? "Halka açık" : detail.serviceType}
-              </p>
-            </div>
-            <div>
-              <p className="text-[var(--muted)]">Akıllı istasyon</p>
-              <p className="mt-1 font-medium">{detail.smart === "EVET" ? "Evet" : "Hayır"}</p>
-            </div>
-          </div>
-
-          {detail.paymentTypes?.length > 0 && (
-            <div>
-              <p className="text-[var(--muted)]">Ödeme</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {detail.paymentTypes.map((p) => (
-                  <span
-                    key={p.name}
-                    className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-xs font-semibold"
-                  >
-                    {p.name}
-                  </span>
-                ))}
+          {/* Hızlı istatistik */}
+          {detail && !loading && (
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="panel-2 px-3 py-2.5">
+                <p className="text-[10.5px] text-[var(--faint)]">Boş</p>
+                <p className="num mt-0.5 text-[17px] text-[var(--teal)]">
+                  {freeCount ?? "—"}
+                  <span className="text-xs text-[var(--muted)]">/{detail.sockets.length}</span>
+                </p>
+              </div>
+              <div className="panel-2 px-3 py-2.5">
+                <p className="text-[10.5px] text-[var(--faint)]">Maks. güç</p>
+                <p className="num mt-0.5 text-[17px]">
+                  {maxPower ?? "—"}
+                  <span className="text-xs text-[var(--muted)]"> kW</span>
+                </p>
+              </div>
+              <div className="panel-2 px-3 py-2.5">
+                <p className="text-[10.5px] text-[var(--faint)]">Tür</p>
+                <p className="mt-0.5 truncate text-[14px] font-semibold">
+                  {detail.smart === "EVET" ? "Akıllı" : "Standart"}
+                </p>
               </div>
             </div>
           )}
 
-          <div>
-            <p className="mb-2 text-[var(--muted)]">Soketler</p>
-            <div className="space-y-2">
-              {detail.sockets.map((socket) => {
-                const availability = socket.availability?.[0];
-                return (
-                  <div
-                    key={socket.id}
-                    className="rounded-2xl border border-[var(--line)] bg-white p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold">
-                        {socket.type} · {socket.subType.replaceAll("_", " ")}
-                      </p>
-                      <span className="text-xs font-semibold text-[var(--accent-strong)]">
-                        {statusLabel(availability?.status)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted)]">
-                      {socket.socketNumber} · {socket.power} kW
-                      {socket.price > 0 ? ` · ${socket.price} TL` : ""}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Eylemler */}
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  onRequireAuth();
+                  return;
+                }
+                onGo?.(station, detail);
+              }}
+              className="btn btn-primary btn-lg flex-1"
+            >
+              <Navigation size={18} strokeWidth={2.4} />
+              Buraya git
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  onRequireAuth();
+                  return;
+                }
+                onToggleFavorite();
+              }}
+              className={`btn btn-ghost btn-lg w-[52px] px-0 ${
+                isFavorite ? "!border-[rgba(255,181,71,0.35)] text-[var(--amber)]" : ""
+              }`}
+              aria-label={isFavorite ? "Favoriden çıkar" : "Favorile"}
+              aria-pressed={isFavorite}
+            >
+              <Star size={19} fill={isFavorite ? "currentColor" : "none"} />
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => void shareTesla()} className="btn btn-ghost">
+              <Share2 size={15} />
+              Tesla’ya paylaş
+            </button>
+            {detail?.phone ? (
+              <a href={`tel:${detail.phone}`} className="btn btn-ghost">
+                <Phone size={15} />
+                Ara
+              </a>
+            ) : (
+              <span className="btn btn-ghost pointer-events-none opacity-40">
+                <Phone size={15} />
+                Telefon yok
+              </span>
+            )}
           </div>
 
-          {(detail.reportUrl || detail.reservationUrl) && (
-            <div
-              className={`grid gap-2 pt-1 ${
-                detail.reportUrl && detail.reservationUrl
-                  ? "grid-cols-2"
-                  : "grid-cols-1"
-              }`}
-            >
-              {detail.reportUrl && (
-                <a
-                  href={detail.reportUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-semibold hover:bg-[var(--bg)]"
-                >
-                  Operatör sitesi
-                </a>
+          {shareHint && <p className="notice notice-info mt-3 text-xs">{shareHint}</p>}
+
+          {loading && (
+            <div className="mt-5 space-y-2">
+              <div className="skeleton h-14 rounded-2xl" />
+              <div className="skeleton h-20 rounded-2xl" />
+              <div className="skeleton h-20 rounded-2xl" />
+            </div>
+          )}
+
+          {!loading && detail && (
+            <div className="mt-5 space-y-5 text-sm">
+              {/* Soketler */}
+              <section>
+                <h3 className="eyebrow mb-2.5">Soketler</h3>
+                <div className="space-y-2">
+                  {detail.sockets.map((socket) => {
+                    const availability = socket.availability?.[0];
+                    const free = availability?.status === "FREE";
+                    const busyS =
+                      availability?.status === "BUSY" ||
+                      availability?.status === "CHARGING";
+                    return (
+                      <div key={socket.id} className="panel-2 flex items-center gap-3 p-3">
+                        <span
+                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                            free
+                              ? "bg-[var(--teal-soft)] text-[var(--teal)]"
+                              : busyS
+                                ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                                : "bg-white/[0.06] text-[var(--muted)]"
+                          }`}
+                        >
+                          <PlugZap size={18} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold">
+                            {socket.type}{" "}
+                            <span className="font-normal text-[var(--muted)]">
+                              · {socket.subType.replaceAll("_", " ")}
+                            </span>
+                          </p>
+                          <p className="num mt-0.5 text-xs text-[var(--muted)]">
+                            #{socket.socketNumber} · {socket.power} kW
+                            {socket.price > 0 ? ` · ${socket.price} TL` : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`badge ${free ? "badge-teal" : busyS ? "badge-amber" : "badge-muted"}`}
+                        >
+                          {statusLabel(availability?.status)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Konum */}
+              <section className="panel-2 p-4">
+                <div className="flex items-start gap-3">
+                  <MapPin size={17} className="mt-0.5 shrink-0 text-[var(--muted)]" />
+                  <div className="min-w-0">
+                    <p className="leading-relaxed text-[var(--ink-2)]">{detail.address}</p>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${detail.lat},${detail.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#7fd9ff] hover:underline"
+                    >
+                      Google Maps’te aç
+                      <ArrowUpRight size={13} />
+                    </a>
+                  </div>
+                </div>
+              </section>
+
+              {/* Bilgiler */}
+              <section className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)]">
+                {[
+                  ["Operatör", detail.operatortitle],
+                  [
+                    "Hizmet",
+                    detail.serviceType === "HALKA_ACIK" ? "Halka açık" : detail.serviceType,
+                  ],
+                  ["Akıllı istasyon", detail.smart === "EVET" ? "Evet" : "Hayır"],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <span className="text-[var(--muted)]">{k}</span>
+                    <span className="truncate text-right font-medium">{v}</span>
+                  </div>
+                ))}
+              </section>
+
+              {detail.paymentTypes?.length > 0 && (
+                <section>
+                  <h3 className="eyebrow mb-2.5">Ödeme</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detail.paymentTypes.map((p) => (
+                      <span key={p.name} className="badge badge-muted">
+                        <CreditCard size={12} />
+                        {p.name}
+                      </span>
+                    ))}
+                  </div>
+                </section>
               )}
-              {detail.reservationUrl && (
-                <a
-                  href={detail.reservationUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-2xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-semibold hover:bg-[var(--bg)]"
+
+              {(detail.reportUrl || detail.reservationUrl) && (
+                <div
+                  className={`grid gap-2 ${
+                    detail.reportUrl && detail.reservationUrl ? "grid-cols-2" : "grid-cols-1"
+                  }`}
                 >
-                  Rezervasyon
-                </a>
+                  {detail.reportUrl && (
+                    <a
+                      href={detail.reportUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-ghost"
+                    >
+                      Operatör sitesi
+                      <ArrowUpRight size={14} />
+                    </a>
+                  )}
+                  {detail.reservationUrl && (
+                    <a
+                      href={detail.reservationUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-ghost"
+                    >
+                      Rezervasyon
+                      <ArrowUpRight size={14} />
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           )}
         </div>
-      )}
       </aside>
     </>
   );

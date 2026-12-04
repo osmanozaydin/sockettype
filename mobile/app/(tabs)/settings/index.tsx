@@ -1,173 +1,296 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/src/context/AuthContext";
-import { colors } from "@/src/theme";
+import { colors, gradients } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
-const ACCOUNT_LINKS = [
-  { href: "/(tabs)/settings/profile", title: "Profil", subtitle: "İsim ve şifre" },
+type LinkItem = {
+  href: string;
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  tint: string;
+};
+
+const ACCOUNT_LINKS: LinkItem[] = [
+  {
+    href: "/(tabs)/settings/profile",
+    title: "Profil",
+    subtitle: "İsim ve şifre",
+    icon: "person",
+    tint: colors.accent,
+  },
   {
     href: "/(tabs)/settings/vehicles",
     title: "Araçlarım",
     subtitle: "Ekle, sil, yönet",
+    icon: "car-sport",
+    tint: colors.teal,
   },
   {
     href: "/(tabs)/settings/route-defaults",
     title: "Rota varsayılanları",
     subtitle: "Varış ve istasyon şarj hedefleri",
+    icon: "speedometer",
+    tint: colors.warn,
   },
   {
     href: "/(tabs)/settings/favorite-brands",
     title: "Favori şarj firmaları",
     subtitle: "Haritada öncelikli markalar",
+    icon: "star",
+    tint: colors.social,
   },
-] as const;
+];
 
-const PUBLIC_LINKS = [
+const PUBLIC_LINKS: LinkItem[] = [
   {
     href: "/news",
     title: "EV Haberleri",
     subtitle: "Platform gündemi",
+    icon: "newspaper",
+    tint: "#8B7CFF",
   },
   {
     href: "/legal/kullanim-kosullari",
     title: "Kullanım koşulları",
     subtitle: "Sözleşmeler ve politikalar",
+    icon: "document-text",
+    tint: colors.muted,
   },
   {
     href: "/legal/gizlilik",
     title: "Gizlilik politikası",
     subtitle: "Veri işleme bilgilendirmesi",
+    icon: "shield-checkmark",
+    tint: colors.muted,
   },
   {
     href: "/legal/cerez",
     title: "Çerez politikası",
     subtitle: "Web çerez tercihleri",
+    icon: "finger-print",
+    tint: colors.muted,
   },
-] as const;
+];
 
-export default function SettingsHub() {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const { user, logout } = useAuth();
-
+function Group({
+  items,
+  onPress,
+}: {
+  items: LinkItem[];
+  onPress: (href: string) => void;
+}) {
   return (
-    <View
-      style={[
-        styles.root,
-        {
-          paddingTop: insets.top + 12,
-          paddingBottom: glassTabClearance(insets, 16),
-        },
-      ]}
-    >
-      <Text style={styles.eyebrow}>Hesap</Text>
-      <Text style={styles.title}>Ayarlar</Text>
-      {user ? (
-        <Text style={styles.sub}>
-          {user.name} · {user.email}
-        </Text>
-      ) : (
-        <Text style={styles.sub}>Giriş yaparak ayarlarını yönet.</Text>
-      )}
-
-      {!user ? (
-        <Pressable style={styles.primaryBtn} onPress={() => router.push("/auth")}>
-          <Text style={styles.primaryBtnText}>Giriş yap</Text>
-        </Pressable>
-      ) : (
-        <>
-          {ACCOUNT_LINKS.map((link) => (
-            <Pressable
-              key={link.href}
-              style={styles.row}
-              onPress={() => router.push(link.href as never)}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>{link.title}</Text>
-                <Text style={styles.rowSub}>{link.subtitle}</Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          ))}
-          <Pressable style={styles.logoutBtn} onPress={() => void logout()}>
-            <Text style={styles.logoutText}>Çıkış yap</Text>
-          </Pressable>
-        </>
-      )}
-
-      <Text style={styles.section}>Platform</Text>
-      {PUBLIC_LINKS.map((link) => (
+    <View style={styles.group}>
+      {items.map((link, i) => (
         <Pressable
           key={link.href}
-          style={styles.row}
-          onPress={() => router.push(link.href as never)}
+          style={({ pressed }) => [
+            styles.row,
+            i > 0 && styles.rowDivider,
+            pressed && { backgroundColor: "rgba(255,255,255,0.04)" },
+          ]}
+          onPress={() => onPress(link.href)}
         >
+          <View style={[styles.rowIcon, { backgroundColor: `${link.tint}22` }]}>
+            <Ionicons name={link.icon} size={17} color={link.tint} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>{link.title}</Text>
             <Text style={styles.rowSub}>{link.subtitle}</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
+          <Ionicons name="chevron-forward" size={17} color={colors.faint} />
         </Pressable>
       ))}
     </View>
   );
 }
 
+export default function SettingsHub() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const go = (href: string) => router.push(href as never);
+
+  return (
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={{
+        paddingTop: insets.top + 12,
+        paddingBottom: glassTabClearance(insets, 20),
+        paddingHorizontal: 16,
+      }}
+      showsVerticalScrollIndicator={false}
+    >
+      <Text style={styles.eyebrow}>Hesap</Text>
+      <Text style={styles.title}>Ayarlar</Text>
+
+      {user ? (
+        <View style={styles.profile}>
+          <LinearGradient
+            colors={gradients.brand}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatar}
+          >
+            <Text style={styles.avatarText}>
+              {(user.name || user.email).slice(0, 1).toUpperCase()}
+            </Text>
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {user.name}
+            </Text>
+            <Text style={styles.profileMail} numberOfLines={1}>
+              {user.email}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.guest}>
+          <LinearGradient
+            colors={["rgba(61,139,255,0.22)", "rgba(31,216,176,0.08)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Ionicons name="flash" size={22} color={colors.teal} />
+          <Text style={styles.guestTitle}>Rotaların seni bekliyor</Text>
+          <Text style={styles.guestCopy}>
+            Giriş yaparak araçlarını, favorilerini ve kayıtlı rotalarını yönet.
+          </Text>
+          <Pressable style={styles.primaryBtn} onPress={() => router.push("/auth")}>
+            <Text style={styles.primaryBtnText}>Giriş yap</Text>
+            <Ionicons name="arrow-forward" size={17} color={colors.onAccent} />
+          </Pressable>
+        </View>
+      )}
+
+      {user ? (
+        <>
+          <Text style={styles.section}>Hesabım</Text>
+          <Group items={ACCOUNT_LINKS} onPress={go} />
+        </>
+      ) : null}
+
+      <Text style={styles.section}>Platform</Text>
+      <Group items={PUBLIC_LINKS} onPress={go} />
+
+      {user ? (
+        <Pressable style={styles.logoutBtn} onPress={() => void logout()}>
+          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+          <Text style={styles.logoutText}>Çıkış yap</Text>
+        </Pressable>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
+  root: { flex: 1, backgroundColor: colors.bg },
   eyebrow: {
-    color: colors.accent,
+    color: colors.accentStrong,
     fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
+    fontWeight: "800",
+    letterSpacing: 1.6,
     textTransform: "uppercase",
   },
   title: {
     marginTop: 4,
-    fontSize: 28,
-    fontWeight: "800",
+    fontSize: 36,
+    fontWeight: "900",
     color: colors.ink,
+    letterSpacing: -1,
   },
-  sub: { marginTop: 6, marginBottom: 18, color: colors.muted },
-  section: {
+  profile: {
     marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    borderRadius: 26,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { color: colors.onAccent, fontWeight: "900", fontSize: 22 },
+  profileName: { color: colors.ink, fontSize: 18, fontWeight: "800" },
+  profileMail: { marginTop: 2, color: colors.muted, fontSize: 13 },
+  guest: {
+    marginTop: 18,
+    padding: 20,
+    borderRadius: 28,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(61,139,255,0.3)",
+  },
+  guestTitle: { marginTop: 12, color: colors.ink, fontSize: 20, fontWeight: "800" },
+  guestCopy: { marginTop: 6, color: colors.muted, fontSize: 14, lineHeight: 20 },
+  section: {
+    marginTop: 24,
     marginBottom: 10,
-    fontSize: 12,
+    marginLeft: 4,
+    fontSize: 11,
     fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 1,
+    color: colors.faint,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
+  },
+  group: {
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: "#fff",
-    padding: 14,
-    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  rowTitle: { fontWeight: "800", color: colors.ink, fontSize: 16 },
-  rowSub: { marginTop: 2, color: colors.muted, fontSize: 13 },
-  chevron: { fontSize: 24, color: colors.muted, fontWeight: "300" },
+  rowDivider: { borderTopWidth: 1, borderTopColor: colors.line },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowTitle: { fontWeight: "700", color: colors.ink, fontSize: 15 },
+  rowSub: { marginTop: 2, color: colors.muted, fontSize: 12.5 },
   primaryBtn: {
+    marginTop: 16,
+    flexDirection: "row",
+    gap: 8,
     borderRadius: 16,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.white,
     paddingVertical: 14,
     alignItems: "center",
-    marginBottom: 8,
+    justifyContent: "center",
   },
-  primaryBtnText: { color: "#fff", fontWeight: "800" },
+  primaryBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 15 },
   logoutBtn: {
-    marginTop: 12,
-    borderRadius: 16,
+    marginTop: 24,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: "#FFF1EB",
+    borderColor: "rgba(255,93,108,0.25)",
+    backgroundColor: colors.dangerSoft,
     paddingVertical: 14,
     alignItems: "center",
   },

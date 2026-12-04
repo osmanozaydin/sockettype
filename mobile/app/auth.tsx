@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -39,7 +40,7 @@ export default function AuthScreen() {
     return (
       <View style={styles.container}>
         <Image
-          source={require("../assets/logo-sm.png")}
+          source={require("../assets/mark-dark.png")}
           style={styles.logo}
           resizeMode="contain"
         />
@@ -63,13 +64,29 @@ export default function AuthScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Image
-        source={require("../assets/logo-sm.png")}
+        source={require("../assets/mark-dark.png")}
         style={styles.logo}
         resizeMode="contain"
       />
       <Text style={styles.title}>
-        {mode === "login" ? "Giriş yap" : "Hesap oluştur"}
+        {mode === "login" ? "Tekrar hoş geldin" : "Aramıza katıl"}
       </Text>
+      <View style={styles.segment}>
+        {(["login", "register"] as const).map((m) => (
+          <Pressable
+            key={m}
+            onPress={() => {
+              setMode(m);
+              setError(null);
+            }}
+            style={[styles.segItem, mode === m && styles.segItemOn]}
+          >
+            <Text style={[styles.segText, mode === m && styles.segTextOn]}>
+              {m === "login" ? "Giriş yap" : "Kayıt ol"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={styles.muted}>
         {mode === "login"
           ? "Favorilerini ve ST Sosyal’i kullanmaya devam et."
@@ -82,14 +99,14 @@ export default function AuthScreen() {
             value={name}
             onChangeText={setName}
             placeholder="Ad Soyad"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.faint}
             style={styles.input}
           />
           <TextInput
             value={birthDate}
             onChangeText={setBirthDate}
             placeholder="Doğum tarihi (YYYY-AA-GG)"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.faint}
             style={styles.input}
             autoCapitalize="none"
           />
@@ -101,7 +118,7 @@ export default function AuthScreen() {
         autoCapitalize="none"
         keyboardType="email-address"
         placeholder="E-posta"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.faint}
         style={styles.input}
       />
       <TextInput
@@ -109,7 +126,7 @@ export default function AuthScreen() {
         onChangeText={setPassword}
         secureTextEntry
         placeholder="Şifre"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.faint}
         style={styles.input}
       />
 
@@ -118,7 +135,11 @@ export default function AuthScreen() {
           style={styles.termsRow}
           onPress={() => setAcceptedTerms((v) => !v)}
         >
-          <View style={[styles.checkbox, acceptedTerms && styles.checkboxOn]} />
+          <View style={[styles.checkbox, acceptedTerms && styles.checkboxOn]}>
+            {acceptedTerms ? (
+              <Ionicons name="checkmark" size={14} color={colors.onAccent} />
+            ) : null}
+          </View>
           <Text style={styles.termsText}>
             Kullanım koşulları ve gizlilik politikasını kabul ediyorum, 18+’yım.
           </Text>
@@ -161,7 +182,7 @@ export default function AuthScreen() {
         }}
       >
         <Text style={styles.btnPrimaryText}>
-          {busy ? "…" : mode === "login" ? "Giriş" : "Kayıt ol"}
+          {busy ? "…" : mode === "login" ? "Giriş yap" : "Hesap oluştur"}
         </Text>
       </Pressable>
 
@@ -180,48 +201,101 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  container: { flexGrow: 1, padding: 20, backgroundColor: colors.bg },
-  logo: { width: 180, height: 42, marginBottom: 12 },
-  title: {
-    marginTop: 8,
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.ink,
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
   },
-  muted: { marginTop: 6, color: colors.muted, marginBottom: 18 },
+  container: { flexGrow: 1, padding: 22, paddingTop: 28, backgroundColor: colors.bg },
+  logo: { width: 64, height: 64, marginBottom: 14, alignSelf: "center" },
+  title: {
+    marginTop: 4,
+    fontSize: 30,
+    fontWeight: "900",
+    color: colors.ink,
+    textAlign: "center",
+    letterSpacing: -0.8,
+  },
+  segment: {
+    flexDirection: "row",
+    marginTop: 20,
+    padding: 4,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  segItem: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  segItemOn: { backgroundColor: colors.surface3 },
+  segText: { color: colors.muted, fontWeight: "700" },
+  segTextOn: { color: colors.ink },
+  muted: {
+    marginTop: 14,
+    color: colors.muted,
+    marginBottom: 18,
+    textAlign: "center",
+  },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     marginBottom: 10,
     color: colors.ink,
+    fontSize: 15,
   },
-  termsRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginBottom: 8 },
+  termsRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.03)",
+  },
   checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginTop: 2,
-  },
-  checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  termsText: { flex: 1, color: colors.muted, fontSize: 13, lineHeight: 18 },
-  link: { color: colors.accent, fontWeight: "700", marginBottom: 10 },
-  btn: {
-    borderRadius: 14,
-    paddingVertical: 14,
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.lineStrong,
     alignItems: "center",
-    marginTop: 6,
+    justifyContent: "center",
   },
-  btnPrimary: { backgroundColor: colors.accent },
-  btnPrimaryText: { color: "#fff", fontWeight: "800" },
-  btnDanger: { backgroundColor: "#FFF1EB", marginTop: 24 },
+  checkboxOn: { backgroundColor: colors.teal, borderColor: colors.teal },
+  termsText: { flex: 1, color: colors.muted, fontSize: 13, lineHeight: 19 },
+  link: { color: colors.accentStrong, fontWeight: "700", marginBottom: 10, marginLeft: 4 },
+  btn: {
+    borderRadius: 18,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  btnPrimary: { backgroundColor: colors.white },
+  btnPrimaryText: { color: colors.onAccent, fontWeight: "900", fontSize: 16 },
+  btnDanger: {
+    backgroundColor: colors.dangerSoft,
+    marginTop: 24,
+    borderWidth: 1,
+    borderColor: "rgba(255,93,108,0.25)",
+  },
   btnDangerText: { color: colors.danger, fontWeight: "800" },
-  error: { color: colors.danger, marginBottom: 8, fontWeight: "600" },
-  switch: { color: colors.accentStrong, fontWeight: "700", textAlign: "center" },
+  error: {
+    color: "#FFB3BB",
+    backgroundColor: colors.dangerSoft,
+    borderRadius: 14,
+    padding: 12,
+    overflow: "hidden",
+    marginBottom: 8,
+    fontWeight: "600",
+  },
+  switch: { color: colors.muted, fontWeight: "700", textAlign: "center" },
 });

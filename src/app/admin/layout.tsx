@@ -26,7 +26,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6FB] text-[#1A2332]">
+    <div className="min-h-screen bg-[#F3F6FB] text-[#1A2332]" style={{ colorScheme: "light" }}>
       <header className="border-b border-[#D5DEE8] bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>

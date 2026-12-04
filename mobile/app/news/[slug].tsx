@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 220,
     borderRadius: 18,
-    backgroundColor: "#dde5ee",
+    backgroundColor: colors.surface2,
   },
   content: {
     marginTop: 18,

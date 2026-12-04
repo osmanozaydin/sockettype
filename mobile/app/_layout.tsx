@@ -8,11 +8,15 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <RouteBridgeProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Stack
           screenOptions={{
             headerShadowVisible: false,
             headerTintColor: colors.ink,
+            headerStyle: { backgroundColor: colors.bg },
+            headerTitleStyle: { fontWeight: "700", fontSize: 17, color: colors.ink },
+            headerTitleAlign: "center",
+            headerBackButtonDisplayMode: "minimal",
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
