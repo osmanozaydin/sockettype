@@ -122,9 +122,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key>
-            <string>app-store-connect</string>
-            <key>destination</key>
-            <string>export</string>
+            <string>app-store</string>
             <key>teamID</key>
             <string>{team}</string>
             <key>signingStyle</key>
