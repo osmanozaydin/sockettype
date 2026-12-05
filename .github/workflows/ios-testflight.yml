@@ -120,7 +120,8 @@ jobs:
           mkdir -p build
           WORKSPACE="${{ steps.xcode.outputs.workspace }}"
           SCHEME="${{ steps.xcode.outputs.scheme }}"
-          BUILD_NUMBER="${{ github.run_number }}"
+          # Keep above prior EAS builds (e.g. 20); run_number alone is too low
+          BUILD_NUMBER=$((20 + ${{ github.run_number }}))
           echo "Archiving $SCHEME build $BUILD_NUMBER"
           set -o pipefail
           xcodebuild \
