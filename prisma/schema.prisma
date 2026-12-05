@@ -177,7 +177,12 @@ model Post {
 model Story {
   id        String   @id @default(cuid())
   userId    String
+  /// Medya adresi (görsel ya da video)
   imageUrl  String
+  /// "image" | "video"
+  mediaType String   @default("image")
+  /// Hikaye editöründen gelen katmanlar (yazı, konum, etiket) — JSON
+  overlays  String?
   text      String?
   expiresAt DateTime
   createdAt DateTime @default(now())

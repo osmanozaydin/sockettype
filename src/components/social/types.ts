@@ -26,10 +26,39 @@ export type CommentItem = {
   canDelete: boolean;
 };
 
+export type { StoryOverlay } from "@/lib/stories";
+import type { StoryOverlay } from "@/lib/stories";
+
+export type StoryItem = {
+  id: string;
+  imageUrl: string;
+  mediaUrl?: string;
+  mediaType?: "image" | "video";
+  overlays?: StoryOverlay[];
+  text: string | null;
+  createdAt?: string;
+};
+
 export type StoryGroup = {
   user: SocialUser;
-  stories: Array<{ id: string; imageUrl: string; text: string | null; createdAt?: string }>;
+  stories: StoryItem[];
 };
+
+/** Dosyayı (görsel/video) multipart olarak yükler. */
+export async function uploadFile(file: File, folder: "social" | "stories" | "avatars") {
+  const isVideo = file.type.startsWith("video/");
+  const max = isVideo ? 60 * 1024 * 1024 : 8 * 1024 * 1024;
+  if (file.size > max) {
+    throw new Error(isVideo ? "Video en fazla 60 MB olabilir" : "Görsel en fazla 8 MB olabilir");
+  }
+  const form = new FormData();
+  form.append("file", file);
+  form.append("folder", folder);
+  const res = await fetch("/api/upload", { method: "POST", body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Yükleme başarısız");
+  return data.url as string;
+}
 
 export async function fileToDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {

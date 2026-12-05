@@ -181,14 +181,39 @@ export type SocialComment = {
   canDelete: boolean;
 };
 
+type StoryOverlayBase = {
+  id: string;
+  /** Karenin genişliğine/yüksekliğine göre 0–1 merkez konumu */
+  x: number;
+  y: number;
+  /** Kare genişliğine oranla yazı boyutu */
+  size: number;
+  rotation: number;
+};
+
+export type StoryOverlay =
+  | (StoryOverlayBase & {
+      type: "text";
+      text: string;
+      color: string;
+      style: "plain" | "solid" | "soft";
+    })
+  | (StoryOverlayBase & { type: "location"; label: string; lat?: number; lng?: number })
+  | (StoryOverlayBase & { type: "mention"; username: string; userId?: string });
+
+export type SocialStory = {
+  id: string;
+  imageUrl: string;
+  mediaUrl?: string;
+  mediaType?: "image" | "video";
+  overlays?: StoryOverlay[];
+  text: string | null;
+  createdAt: string;
+};
+
 export type SocialStoryGroup = {
   user: SocialUser;
-  stories: Array<{
-    id: string;
-    imageUrl: string;
-    text: string | null;
-    createdAt: string;
-  }>;
+  stories: SocialStory[];
 };
 
 export type SocialProfile = {

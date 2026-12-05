@@ -126,12 +126,7 @@ export default function SocialFeedScreen() {
         <Pressable
           style={styles.storyItem}
           onPress={() =>
-            user
-              ? router.navigate({
-                  pathname: "/(tabs)/social/create",
-                  params: { mode: "story" },
-                } as never)
-              : requireAuth()
+            user ? router.push("/story/new") : requireAuth()
           }
         >
           <View style={styles.addStory}>
@@ -148,8 +143,10 @@ export default function SocialFeedScreen() {
               <Image
                 source={{
                   uri:
-                    api.absoluteUrl(group.user.avatarUrl || group.stories[0]?.imageUrl) ??
-                    undefined,
+                    api.absoluteUrl(
+                      group.user.avatarUrl ||
+                        (group.stories[0]?.mediaType === "video" ? null : group.stories[0]?.imageUrl),
+                    ) ?? undefined,
                 }}
                 style={styles.storyImg}
               />
@@ -263,7 +260,12 @@ export default function SocialFeedScreen() {
         )}
       />
 
-      <StoryViewer groups={stories} startIndex={viewer} onClose={() => setViewer(null)} />
+      <StoryViewer
+        groups={stories}
+        startIndex={viewer}
+        onClose={() => setViewer(null)}
+        onChanged={() => void load()}
+      />
       <CommentsSheet
         postId={commentsFor}
         canComment={Boolean(user)}

@@ -11,6 +11,7 @@ import type {
   SocialPost,
   SocialProfile,
   SocialStoryGroup,
+  StoryOverlay,
   SocialUser,
   StationDetail,
   StationsResponse,
@@ -231,11 +232,56 @@ export const api = {
     return request<{ groups: SocialStoryGroup[] }>("/api/social/stories");
   },
 
-  createStory(body: { imageUrl: string; text?: string }) {
+  createStory(body: {
+    mediaUrl: string;
+    mediaType: "image" | "video";
+    overlays: StoryOverlay[];
+  }) {
     return request<{ story: { id: string } }>("/api/social/stories", {
       method: "POST",
       body: JSON.stringify(body),
     });
+  },
+
+  deleteStory(id: string) {
+    return request<{ ok: true }>(`/api/social/stories/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  searchUsers(q: string) {
+    return request<{ users: SocialUser[] }>(
+      `/api/social/users?q=${encodeURIComponent(q)}`,
+    );
+  },
+
+  /** Cihazdaki dosyayı (foto/video) multipart olarak yükler; base64'e çevirmez. */
+  async uploadFile(
+    file: { uri: string; mimeType: string; name?: string },
+    folder: "social" | "avatars" | "stories" = "stories",
+  ) {
+    const token = await getToken();
+    const form = new FormData();
+    const ext = file.mimeType.split("/")[1]?.replace("quicktime", "mov").replace("jpeg", "jpg");
+    form.append("file", {
+      uri: file.uri,
+      type: file.mimeType,
+      name: file.name ?? `upload.${ext ?? "bin"}`,
+    } as unknown as Blob);
+    form.append("folder", folder);
+    const res = await fetch(`${apiBaseUrl}/api/upload`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: form,
+    });
+    const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (!res.ok || !data.url) {
+      throw new Error(data.error ?? `Yükleme başarısız (${res.status})`);
+    }
+    return { url: data.url };
   },
 
   getDiscover() {

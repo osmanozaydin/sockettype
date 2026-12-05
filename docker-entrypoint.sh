@@ -17,6 +17,6 @@ if [ -f ./scripts/seed-platform.mjs ]; then
   node ./scripts/seed-platform.mjs
 fi
 
-mkdir -p /app/public/uploads
+mkdir -p /app/data/uploads/news /app/data/uploads/social /app/data/uploads/avatars /app/data/uploads/stories
 
 exec "$@"

@@ -23,6 +23,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Segmented } from "@/components/ui/Sheet";
 import { CommentsSheet } from "@/components/social/CommentsSheet";
 import { PostCard } from "@/components/social/PostCard";
+import { StoryEditor } from "@/components/social/StoryEditor";
 import { StoryViewer } from "@/components/social/StoryViewer";
 import {
   uploadImage,
@@ -105,6 +106,7 @@ function SosyalView() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [storyEditor, setStoryEditor] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -203,28 +205,6 @@ function SosyalView() {
     );
   }
 
-  async function createStory(file: File | null) {
-    if (!file) return;
-    if (!user) return requireAuth();
-    setMessage(null);
-    setBusy("story");
-    try {
-      const url = await uploadImage(file, "stories");
-      const res = await fetch("/api/social/stories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl: url }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Hikaye paylaşılamadı");
-      await refreshMeta();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Hikaye paylaşılamadı");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   function applyFilter(query: string) {
     const params = new URLSearchParams(query);
     const tag = params.get("hashtag");
@@ -265,37 +245,19 @@ function SosyalView() {
 
           {/* Hikayeler */}
           <div className="no-scrollbar -mx-4 mt-5 flex gap-3.5 overflow-x-auto px-5 pb-2 md:mx-0 md:px-1">
-            <label
-              className="flex w-[66px] shrink-0 cursor-pointer flex-col items-center gap-1.5"
-              onClick={(e) => {
-                if (!user) {
-                  e.preventDefault();
-                  requireAuth();
-                }
-              }}
+            <button
+              type="button"
+              className="flex w-[66px] shrink-0 flex-col items-center gap-1.5"
+              onClick={() => (user ? setStoryEditor(true) : requireAuth())}
             >
               <span className="relative grid h-[62px] w-[62px] place-items-center rounded-full border border-dashed border-[var(--line-3)] bg-[var(--bg-sunken)] transition hover:border-[var(--pink)]">
-                {busy === "story" ? (
-                  <Loader2 size={18} className="animate-spin text-[var(--pink)]" />
-                ) : user ? (
-                  <Avatar name={user.name} src={user.avatarUrl} size={50} />
-                ) : null}
+                {user ? <Avatar name={user.name} src={user.avatarUrl} size={50} /> : null}
                 <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-[var(--bg)] bg-[var(--pink)] text-white">
                   <Plus size={13} strokeWidth={3} />
                 </span>
               </span>
               <span className="text-[11px] font-medium text-[var(--muted)]">Hikayen</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                disabled={busy === "story"}
-                onChange={(e) => {
-                  void createStory(e.target.files?.[0] ?? null);
-                  e.target.value = "";
-                }}
-              />
-            </label>
+            </button>
             {stories.map((group, i) => (
               <button
                 key={group.user.id}
@@ -307,7 +269,12 @@ function SosyalView() {
                   <span className="block h-full w-full overflow-hidden rounded-full border-[3px] border-[var(--bg)] bg-[var(--surface-2)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={group.user.avatarUrl || group.stories[0].imageUrl}
+                      src={
+                        group.user.avatarUrl ||
+                        (group.stories[0].mediaType === "video"
+                          ? "/favicon.png"
+                          : group.stories[0].imageUrl)
+                      }
                       alt=""
                       className="h-full w-full object-cover"
                     />
@@ -675,8 +642,25 @@ function SosyalView() {
         </aside>
       </main>
 
+      {storyEditor && user ? (
+        <StoryEditor
+          me={{ name: user.name, avatarUrl: user.avatarUrl ?? null }}
+          onClose={() => setStoryEditor(false)}
+          onShared={() => {
+            setStoryEditor(false);
+            void refreshMeta();
+          }}
+        />
+      ) : null}
+
       {viewer !== null && stories.length > 0 ? (
-        <StoryViewer groups={stories} startIndex={viewer} onClose={() => setViewer(null)} />
+        <StoryViewer
+          groups={stories}
+          startIndex={viewer}
+          onClose={() => setViewer(null)}
+          meId={user?.id}
+          onChanged={() => void refreshMeta()}
+        />
       ) : null}
 
       <CommentsSheet

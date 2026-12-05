@@ -15,7 +15,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Sürüş sırasında rota takibi için konumunuz kullanılır.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
-        "NSCameraUsageDescription": "ST Sosyal'de fotoğraf çekip paylaşmak için kamerana erişim gerekir."
+        "NSCameraUsageDescription": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
+        "NSMicrophoneUsageDescription": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir."
       }
     },
     "android": {
@@ -58,6 +59,16 @@
           "photosPermission": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
           "cameraPermission": "ST Sosyal'de fotoğraf çekip paylaşmak için kamerana erişim gerekir.",
           "microphonePermission": false
+        }
+      ],
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
+          "microphonePermission": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir.",
+          "recordAudioAndroid": true,
+          "barcodeScannerEnabled": false
         }
       ]
     ],

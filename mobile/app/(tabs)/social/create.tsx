@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -26,7 +26,6 @@ type Topic = { id: string; name: string };
 export default function SocialCreateScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string }>();
   const { user } = useAuth();
   const [text, setText] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -34,23 +33,14 @@ export default function SocialCreateScreen() {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [busy, setBusy] = useState<"upload" | "submit" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"post" | "story">(
-    params.mode === "story" ? "story" : "post",
-  );
 
   useFocusEffect(
     useCallback(() => {
-      if (params.mode === "story") {
-        // Akıştaki "Hikayen"den gelindi: bir kez hikaye moduna geç, parametreyi temizle
-        setMode("story");
-        setImageUrl(null);
-        router.setParams({ mode: undefined } as never);
-      }
       api
         .getDiscover()
         .then((d) => setTopics(d.topics.map((t) => ({ id: t.id, name: t.name }))))
         .catch(() => setTopics([]));
-    }, [params.mode, router]),
+    }, []),
   );
 
   async function pickAndUpload(source: "library" | "camera") {
@@ -68,7 +58,7 @@ export default function SocialCreateScreen() {
       quality: 0.7,
       base64: true,
       allowsEditing: true,
-      aspect: mode === "story" ? [9, 16] : [4, 3],
+      aspect: [4, 3],
     };
     const picked =
       source === "camera"
@@ -81,7 +71,7 @@ export default function SocialCreateScreen() {
     try {
       const { url } = await api.uploadImage(
         `data:${mime};base64,${asset.base64}`,
-        mode === "story" ? "stories" : "social",
+        "social",
       );
       setImageUrl(url);
     } catch (e) {
@@ -99,17 +89,12 @@ export default function SocialCreateScreen() {
     setBusy("submit");
     setError(null);
     try {
-      if (mode === "story") {
-        if (!imageUrl) throw new Error("Hikaye için bir görsel seç");
-        await api.createStory({ imageUrl, text: text.trim() || undefined });
-      } else {
-        if (!text.trim() && !imageUrl) throw new Error("Metin ya da görsel ekle");
-        await api.createPost({
-          text: text.trim(),
-          imageUrl: imageUrl ?? undefined,
-          topicIds: topicId ? [topicId] : undefined,
-        });
-      }
+      if (!text.trim() && !imageUrl) throw new Error("Metin ya da görsel ekle");
+      await api.createPost({
+        text: text.trim(),
+        imageUrl: imageUrl ?? undefined,
+        topicIds: topicId ? [topicId] : undefined,
+      });
       setText("");
       setImageUrl(null);
       setTopicId(null);
@@ -141,7 +126,7 @@ export default function SocialCreateScreen() {
     );
   }
 
-  const canSubmit = mode === "story" ? Boolean(imageUrl) : Boolean(text.trim() || imageUrl);
+  const canSubmit = Boolean(text.trim() || imageUrl);
   const previewUri = api.absoluteUrl(imageUrl);
 
   return (
@@ -157,27 +142,19 @@ export default function SocialCreateScreen() {
           paddingHorizontal: 16,
         }}
       >
-        <Text style={eyebrow}>ST Sosyal</Text>
-        <Text style={styles.title}>Paylaş</Text>
-
-        <View style={styles.seg}>
-          {(
-            [
-              ["post", "Gönderi"],
-              ["story", "Hikaye · 24 sa"],
-            ] as const
-          ).map(([id, label]) => (
-            <Pressable
-              key={id}
-              onPress={() => {
-                setMode(id);
-                setImageUrl(null);
-              }}
-              style={[styles.segItem, mode === id && styles.segItemOn]}
-            >
-              <Text style={[styles.segText, mode === id && styles.segTextOn]}>{label}</Text>
-            </Pressable>
-          ))}
+        <View style={styles.headRow}>
+          <View>
+            <Text style={eyebrow}>ST Sosyal</Text>
+            <Text style={styles.title}>Gönderi paylaş</Text>
+          </View>
+          <Pressable
+            style={styles.storyBtn}
+            onPress={() => router.push("/story/new")}
+            accessibilityLabel="Hikaye oluştur"
+          >
+            <Feather name="aperture" size={15} color={colors.social} />
+            <Text style={styles.storyBtnText}>Hikaye</Text>
+          </Pressable>
         </View>
 
         <View style={styles.card}>
@@ -186,12 +163,10 @@ export default function SocialCreateScreen() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder={
-                mode === "post" ? "Yolda neler oluyor? #etiket ekle" : "Hikaye yazısı (isteğe bağlı)"
-              }
+              placeholder="Yolda neler oluyor? #etiket ekle"
               placeholderTextColor={colors.faint}
               multiline
-              maxLength={mode === "post" ? 2200 : 200}
+              maxLength={2200}
               style={styles.input}
             />
           </View>
@@ -200,7 +175,7 @@ export default function SocialCreateScreen() {
             <View style={styles.previewWrap}>
               <Image
                 source={{ uri: previewUri }}
-                style={[styles.preview, mode === "story" && { aspectRatio: 9 / 16, height: undefined }]}
+                style={styles.preview}
               />
               <Pressable style={styles.removeImg} onPress={() => setImageUrl(null)} hitSlop={6}>
                 <Feather name="x" size={14} color="#fff" />
@@ -230,12 +205,12 @@ export default function SocialCreateScreen() {
               <Text style={styles.toolText}>Kamera</Text>
             </Pressable>
             <Text style={styles.counter}>
-              {text.length}/{mode === "post" ? 2200 : 200}
+              {text.length}/2200
             </Text>
           </View>
         </View>
 
-        {mode === "post" && topics.length > 0 ? (
+        {topics.length > 0 ? (
           <>
             <Text style={[eyebrow, { marginTop: 18, marginBottom: 8 }]}>Konu (isteğe bağlı)</Text>
             <View style={styles.topics}>
@@ -267,9 +242,7 @@ export default function SocialCreateScreen() {
           ) : (
             <>
               <Feather name="send" size={15} color="#fff" />
-              <Text style={styles.submitText}>
-                {mode === "story" ? "Hikayeyi paylaş" : "Paylaş"}
-              </Text>
+              <Text style={styles.submitText}>Paylaş</Text>
             </>
           )}
         </Pressable>
@@ -282,24 +255,17 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   title: { marginTop: 4, fontSize: 32, fontWeight: "700", letterSpacing: -1, color: colors.ink },
-  seg: {
-    marginTop: 16,
+  headRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
+  storyBtn: {
     flexDirection: "row",
-    padding: 2,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.sunken,
+    alignItems: "center",
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: hexA(colors.social, 0.1),
   },
-  segItem: { flex: 1, height: 32, borderRadius: 7, alignItems: "center", justifyContent: "center" },
-  segItemOn: {
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.lineStrong,
-    ...shadow.sm,
-  },
-  segText: { fontSize: 13, fontWeight: "500", color: colors.faint },
-  segTextOn: { color: colors.ink },
+  storyBtnText: { fontSize: 13, fontWeight: "600", color: colors.social },
   card: {
     marginTop: 12,
     borderRadius: radius.lg,

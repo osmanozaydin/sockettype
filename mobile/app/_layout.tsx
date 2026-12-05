@@ -32,6 +32,15 @@ export default function RootLayout() {
           <Stack.Screen name="news/[slug]" options={{ title: "Haber" }} />
           <Stack.Screen name="legal/[slug]" options={{ title: "Sözleşme" }} />
           <Stack.Screen name="user/[username]" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="story/new"
+            options={{
+              headerShown: false,
+              presentation: "fullScreenModal",
+              animation: "slide_from_bottom",
+              contentStyle: { backgroundColor: "#000" },
+            }}
+          />
         </Stack>
       </RouteBridgeProvider>
     </AuthProvider>

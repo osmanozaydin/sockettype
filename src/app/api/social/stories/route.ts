@@ -4,61 +4,60 @@ import { getSessionUser } from "@/lib/auth";
 import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
 import { prisma } from "@/lib/prisma";
 import { publicUserSelect, STORY_TTL_MS } from "@/lib/social";
+import {
+  overlayText,
+  resolveMentions,
+  serializeStory,
+  storyOverlaysSchema,
+} from "@/lib/stories";
 
 const schema = z.object({
-  imageUrl: z.string().trim().min(4).max(2000),
+  // Geriye dönük: eski istemciler imageUrl gönderir
+  mediaUrl: z.string().trim().min(4).max(2000).optional(),
+  imageUrl: z.string().trim().min(4).max(2000).optional(),
+  mediaType: z.enum(["image", "video"]).default("image"),
+  overlays: storyOverlaysSchema.default([]),
   text: z.string().trim().max(200).optional().or(z.literal("")),
 });
+
+type PublicUser = {
+  id: string;
+  name: string;
+  username: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+};
 
 export async function GET() {
   const now = new Date();
   const stories = await prisma.story.findMany({
     where: { expiresAt: { gt: now }, user: { bannedAt: null } },
-    orderBy: { createdAt: "desc" },
+    // Kullanıcının hikayeleri eskiden yeniye oynar; gruplar en yeni hikayeye göre sıralanır
+    orderBy: { createdAt: "asc" },
     include: { user: { select: publicUserSelect() } },
   });
 
   const byUser = new Map<
     string,
-    {
-      user: {
-        id: string;
-        name: string;
-        username: string | null;
-        bio: string | null;
-        avatarUrl: string | null;
-      };
-      stories: Array<{
-        id: string;
-        imageUrl: string;
-        text: string | null;
-        createdAt: string;
-        expiresAt: string;
-      }>;
-    }
+    { user: PublicUser & { username: string }; stories: ReturnType<typeof serializeStory>[] }
   >();
 
   for (const story of stories) {
-    const key = story.userId;
-    if (!byUser.has(key)) {
-      byUser.set(key, {
-        user: {
-          ...story.user,
-          username: story.user.username ?? story.user.name,
-        },
+    if (!byUser.has(story.userId)) {
+      byUser.set(story.userId, {
+        user: { ...story.user, username: story.user.username ?? story.user.name },
         stories: [],
       });
     }
-    byUser.get(key)!.stories.push({
-      id: story.id,
-      imageUrl: story.imageUrl,
-      text: story.text,
-      createdAt: story.createdAt.toISOString(),
-      expiresAt: story.expiresAt.toISOString(),
-    });
+    byUser.get(story.userId)!.stories.push(serializeStory(story));
   }
 
-  return NextResponse.json({ groups: [...byUser.values()] });
+  const groups = [...byUser.values()].sort((a, b) =>
+    b.stories[b.stories.length - 1].createdAt.localeCompare(
+      a.stories[a.stories.length - 1].createdAt,
+    ),
+  );
+  return NextResponse.json({ groups });
 }
 
 export async function POST(request: NextRequest) {
@@ -74,8 +73,18 @@ export async function POST(request: NextRequest) {
     }
 
     const body = schema.parse(await request.json());
+    const mediaUrl = body.mediaUrl ?? body.imageUrl;
+    if (!mediaUrl || !mediaUrl.startsWith("/uploads/stories/")) {
+      return NextResponse.json({ error: "Hikaye için fotoğraf ya da video gerekli" }, { status: 400 });
+    }
+    const isVideo = /\.(mp4|mov|webm)$/i.test(mediaUrl);
+    if ((body.mediaType === "video") !== isVideo) {
+      return NextResponse.json({ error: "Medya türü uyuşmuyor" }, { status: 400 });
+    }
+
+    const overlays = await resolveMentions(body.overlays);
     const moderation = await moderateSocialContent({
-      text: body.text || "",
+      text: [body.text || "", overlayText(overlays)].filter(Boolean).join("\n"),
       kind: "story",
       userId: session.id,
     });
@@ -89,7 +98,9 @@ export async function POST(request: NextRequest) {
     const story = await prisma.story.create({
       data: {
         userId: session.id,
-        imageUrl: body.imageUrl,
+        imageUrl: mediaUrl,
+        mediaType: body.mediaType,
+        overlays: overlays.length ? JSON.stringify(overlays) : null,
         text: body.text || null,
         expiresAt: new Date(Date.now() + STORY_TTL_MS),
       },
@@ -99,15 +110,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         story: {
-          id: story.id,
-          imageUrl: story.imageUrl,
-          text: story.text,
-          createdAt: story.createdAt.toISOString(),
-          expiresAt: story.expiresAt.toISOString(),
-          user: {
-            ...story.user,
-            username: story.user.username ?? story.user.name,
-          },
+          ...serializeStory(story),
+          user: { ...story.user, username: story.user.username ?? story.user.name },
         },
       },
       { status: 201 },
