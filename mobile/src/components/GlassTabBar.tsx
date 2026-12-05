@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
 import { Feather } from "@expo/vector-icons";
-import { usePathname } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, shadow } from "@/src/theme";
@@ -39,6 +39,9 @@ export function GlassTabBar({
 }: Props) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const router = useRouter();
+  const goSocial = (part: "" | "discover" | "create" | "profile") =>
+    router.navigate((part ? `/(tabs)/social/${part}` : "/(tabs)/social") as never);
   const current = state.routes[state.index]?.name;
   const socialMode = current === "social" || pathname.includes("/social");
 
@@ -80,29 +83,28 @@ export function GlassTabBar({
           icon: "home",
           label: "Akış",
           focused: socialFocus("index"),
-          onPress: () => navigation?.navigate("social", { screen: "index" }),
+          onPress: () => goSocial(""),
         },
         {
           key: "discover",
           icon: "compass",
           label: "Keşfet",
           focused: socialFocus("discover"),
-          onPress: () =>
-            navigation?.navigate("social", { screen: "discover" }),
+          onPress: () => goSocial("discover"),
         },
         {
           key: "create",
           icon: "plus-circle",
           label: "Paylaş",
           focused: socialFocus("create"),
-          onPress: () => navigation?.navigate("social", { screen: "create" }),
+          onPress: () => goSocial("create"),
         },
         {
           key: "profile",
           icon: "user",
           label: "Profil",
           focused: socialFocus("profile"),
-          onPress: () => navigation?.navigate("social", { screen: "profile" }),
+          onPress: () => goSocial("profile"),
         },
       ]
     : state.routes.map((route, index) => {

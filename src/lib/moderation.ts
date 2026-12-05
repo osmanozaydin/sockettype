@@ -2,7 +2,6 @@ import {
   layaConfigured,
   layaScore01,
   layaSystemOne,
-  layaYes,
 } from "@/lib/laya";
 
 export type ModerationResult = {
@@ -17,15 +16,25 @@ const FALLBACK_BLOCK =
 
 export async function moderateSocialContent(params: {
   text: string;
-  kind: "post" | "story";
+  kind: "post" | "story" | "comment";
   userId?: string | null;
 }): Promise<ModerationResult> {
   const text = params.text.trim();
-  if (!text && params.kind === "post") {
+  if (!text && params.kind !== "story") {
     return { allowed: false, reason: "Boş içerik paylaşılamaz", usedLaya: false };
   }
 
-  if (layaConfigured()) {
+  // Açık küfür listesi her durumda (model kararından önce) uygulanır.
+  if (text && FALLBACK_BLOCK.test(text)) {
+    return {
+      allowed: false,
+      usedLaya: false,
+      reason:
+        "İçerikte uygunsuz ifade tespit edildi. Küfür ve şiddet içeren paylaşımlar yasaktır.",
+    };
+  }
+
+  if (text && layaConfigured()) {
     try {
       const answers = await layaSystemOne({
         state: [
@@ -61,10 +70,15 @@ export async function moderateSocialContent(params: {
         userId: params.userId,
       });
 
-      const safe = layaYes(answers, "safe_to_publish", 0.58);
+      // Model Türkçe gündelik metinlerde kararsız kalabiliyor (≈%50). Yalnızca
+      // modelin açıkça zararlı dediği içerikleri engelle; kararsızlıkta yayınla.
+      const safeP =
+        answers.safe_to_publish?.type === "noul" ? answers.safe_to_publish.noul : null;
       const risk01 = layaScore01(answers, "harm_risk");
-      const lowRisk = risk01 == null || risk01 <= 0.4;
-      const allowed = safe && lowRisk;
+      const clearlyUnsafe = safeP != null && safeP <= 0.3;
+      const clearlyRisky = risk01 != null && risk01 >= 0.75;
+      const bothLeanBad = safeP != null && safeP < 0.45 && risk01 != null && risk01 >= 0.6;
+      const allowed = !(clearlyUnsafe || clearlyRisky || bothLeanBad);
 
       return {
         allowed,

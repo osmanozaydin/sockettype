@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { PlatformHeader } from "@/components/PlatformHeader";
+import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import type { RoutePlan } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +95,48 @@ async function latestNews() {
   }
 }
 
+const PLAN_STEPS = [
+  { tone: "var(--ink)", label: "Başlangıç ve varış", meta: "Adres, şehir ya da mevcut konumun" },
+  { tone: "var(--c-blue)", label: "Aracın ve şarj seviyen", meta: "WLTP menziline göre hesaplanır" },
+  { tone: "var(--ok)", label: "Duraklar otomatik", meta: "Favori firmaların öncelikli seçilir" },
+];
+
+async function lastSavedRoute() {
+  try {
+    const session = await getSessionUser();
+    if (!session) return null;
+    const route = await prisma.savedRoute.findFirst({
+      where: { userId: session.id },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!route) return null;
+    let plan: Partial<RoutePlan> = {};
+    try {
+      plan = JSON.parse(route.planJson) as Partial<RoutePlan>;
+    } catch {
+      plan = {};
+    }
+    return {
+      origin: route.originLabel,
+      destination: route.destinationLabel,
+      createdAt: route.createdAt,
+      distanceKm: plan.totalDistanceKm ?? null,
+      durationSec: plan.durationSec ?? null,
+      startSoc: plan.startSoc ?? null,
+      arrivalSoc: plan.estimatedArrivalSoc ?? null,
+      stops: plan.stops ?? [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function formatDuration(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  return h > 0 ? `${h}s ${m}dk` : `${m}dk`;
+}
+
 async function platformStats() {
   try {
     const [brands, routes, posts, news] = await Promise.all([
@@ -112,7 +156,11 @@ function fmt(n: number) {
 }
 
 export default async function HomePage() {
-  const [news, stats] = await Promise.all([latestNews(), platformStats()]);
+  const [news, stats, lastRoute] = await Promise.all([
+    latestNews(),
+    platformStats(),
+    lastSavedRoute(),
+  ]);
 
   const kpis = [
     { label: "Şarj firması", value: stats?.brands, hint: "haritada" },
@@ -145,7 +193,7 @@ export default async function HomePage() {
                 gündemini ve topluluğu tek yerden takip et.
               </p>
               <div className="mt-7 flex flex-wrap gap-2">
-                <Link href="/map" className="btn btn-white btn-lg">
+                <Link href="/map?plan=1" className="btn btn-white btn-lg">
                   <Route size={16} />
                   Rota planla
                 </Link>
@@ -156,50 +204,110 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Rota önizleme kartı */}
-            <Link
-              href="/map"
-              className="group relative self-center rounded-[var(--radius-lg)] border border-[var(--line-2)] bg-[var(--surface)] shadow-[var(--shadow-md)] transition hover:border-[var(--line-3)]"
-            >
-              <div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-3">
-                <Search size={15} className="text-[var(--faint)]" />
-                <span className="flex-1 text-[13.5px] text-[var(--faint)]">
-                  Nereye gidiyorsun?
-                </span>
-                <span className="kbd">↵</span>
-              </div>
-              <div className="space-y-0 px-4 py-3">
-                <RouteStep tone="var(--ink)" label="İstanbul" meta="Başlangıç · %82" />
-                <RouteStep
-                  tone="var(--c-blue)"
-                  label="Bolu Dağı · 180 kW"
-                  meta="Durak 1 · 18 dk şarj"
-                  icon
-                />
-                <RouteStep tone="var(--ok)" label="Ankara" meta="Varış · %24" last />
-              </div>
-              <div className="grid grid-cols-3 border-t border-[var(--line)] text-center">
-                {[
-                  ["452", "km"],
-                  ["4s 51dk", "süre"],
-                  ["1", "durak"],
-                ].map(([v, l]) => (
-                  <div key={l} className="border-r border-[var(--line)] py-3 last:border-r-0">
-                    <div className="text-[15px] font-semibold tabular-nums tracking-tight">
-                      {v}
-                    </div>
-                    <div className="eyebrow mt-0.5">{l}</div>
+            {/* Rota kartı: kullanıcının son kayıtlı rotası, yoksa planlayıcı girişi */}
+            {lastRoute ? (
+              <Link
+                href="/map?routes=1"
+                className="group relative self-center rounded-[var(--radius-lg)] border border-[var(--line-2)] bg-[var(--surface)] shadow-[var(--shadow-md)] transition hover:border-[var(--line-3)]"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
+                  <span className="eyebrow">Son rotan</span>
+                  <span className="mono text-[11px] text-[var(--faint)]">
+                    {lastRoute.createdAt.toLocaleDateString("tr-TR", {
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <RouteStep
+                    tone="var(--ink)"
+                    label={lastRoute.origin}
+                    meta={lastRoute.startSoc != null ? `Başlangıç · %${lastRoute.startSoc}` : "Başlangıç"}
+                  />
+                  {lastRoute.stops.slice(0, 2).map((stop) => (
+                    <RouteStep
+                      key={stop.stationId}
+                      tone="var(--c-blue)"
+                      label={stop.title}
+                      meta={`${stop.brand} · %${Math.round(stop.arriveSoc)} → %${Math.round(stop.departSoc)}`}
+                      icon
+                    />
+                  ))}
+                  {lastRoute.stops.length > 2 ? (
+                    <p className="pb-3 pl-[31px] text-[12px] text-[var(--faint)]">
+                      +{lastRoute.stops.length - 2} durak daha
+                    </p>
+                  ) : null}
+                  <RouteStep
+                    tone="var(--ok)"
+                    label={lastRoute.destination}
+                    meta={
+                      lastRoute.arrivalSoc != null
+                        ? `Varış · %${Math.round(lastRoute.arrivalSoc)}`
+                        : "Varış"
+                    }
+                    last
+                  />
+                </div>
+                {lastRoute.distanceKm != null ? (
+                  <div className="grid grid-cols-3 border-t border-[var(--line)] text-center">
+                    {[
+                      [fmt(Math.round(lastRoute.distanceKm)), "km"],
+                      [formatDuration(lastRoute.durationSec ?? 0), "süre"],
+                      [String(lastRoute.stops.length), "durak"],
+                    ].map(([v, l]) => (
+                      <div key={l} className="border-r border-[var(--line)] py-3 last:border-r-0">
+                        <div className="text-[15px] font-semibold tabular-nums tracking-tight">
+                          {v}
+                        </div>
+                        <div className="eyebrow mt-0.5">{l}</div>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : null}
+              </Link>
+            ) : (
+              <div className="relative self-center rounded-[var(--radius-lg)] border border-[var(--line-2)] bg-[var(--surface)] shadow-[var(--shadow-md)]">
+                <Link
+                  href="/map?plan=1"
+                  className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-3 transition hover:bg-[var(--surface-hover)]"
+                >
+                  <Search size={15} className="text-[var(--faint)]" />
+                  <span className="flex-1 text-[13.5px] text-[var(--faint)]">
+                    Nereye gidiyorsun?
+                  </span>
+                  <span className="kbd">↵</span>
+                </Link>
+                <div className="px-4 py-3">
+                  {PLAN_STEPS.map((step, i) => (
+                    <RouteStep
+                      key={step.label}
+                      tone={step.tone}
+                      label={step.label}
+                      meta={step.meta}
+                      icon={i === 1}
+                      last={i === PLAN_STEPS.length - 1}
+                    />
+                  ))}
+                </div>
+                <div className="border-t border-[var(--line)] p-3">
+                  <Link href="/map?plan=1" className="btn btn-white w-full">
+                    <Route size={15} />
+                    Rota planlamaya başla
+                  </Link>
+                </div>
               </div>
-            </Link>
+            )}
           </div>
         </section>
 
         {/* ── KPI ── */}
         {kpis.length >= 2 && (
           <section
-            className={`kpis mt-4 grid-cols-2 ${kpis.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}
+            className={`kpis mt-4 grid-cols-2 ${
+              kpis.length === 4 ? "md:grid-cols-4" : kpis.length === 3 ? "md:grid-cols-3" : ""
+            }`}
           >
             {kpis.map((k) => (
               <div key={k.label} className="kpi">

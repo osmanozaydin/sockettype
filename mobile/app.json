@@ -13,13 +13,15 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Yakındaki şarj istasyonlarını ve sürüş navigasyonunu göstermek için konumunuz kullanılır.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Sürüş sırasında rota takibi için konumunuz kullanılır.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
+        "NSCameraUsageDescription": "ST Sosyal'de fotoğraf çekip paylaşmak için kamerana erişim gerekir."
       }
     },
     "android": {
       "package": "com.sockettype.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0A6EFF",
+        "backgroundColor": "#15171A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -48,6 +50,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Yakındaki şarj istasyonlarını göstermek için konumunuza ihtiyacımız var."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
+          "cameraPermission": "ST Sosyal'de fotoğraf çekip paylaşmak için kamerana erişim gerekir.",
+          "microphonePermission": false
         }
       ]
     ],

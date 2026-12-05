@@ -11,7 +11,7 @@ import {
 } from "@/lib/social";
 
 const createSchema = z.object({
-  text: z.string().trim().min(1).max(2200),
+  text: z.string().trim().max(2200).default(""),
   imageUrl: z.string().trim().max(2000).optional().or(z.literal("")),
   topicIds: z.array(z.string()).max(5).optional(),
 });
@@ -88,9 +88,15 @@ export async function POST(request: NextRequest) {
 
     await ensureDefaultTopics();
     const body = createSchema.parse(await request.json());
+    if (!body.text && !body.imageUrl) {
+      return NextResponse.json(
+        { error: "Metin ya da görsel ekleyin" },
+        { status: 400 },
+      );
+    }
     const moderation = await moderateSocialContent({
       text: body.text,
-      kind: "post",
+      kind: body.text ? "post" : "story",
       userId: session.id,
     });
     if (!moderation.allowed) {

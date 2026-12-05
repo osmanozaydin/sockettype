@@ -7,6 +7,11 @@ import type {
   GeoPlace,
   RoutePlan,
   SavedRouteSummary,
+  SocialComment,
+  SocialPost,
+  SocialProfile,
+  SocialStoryGroup,
+  SocialUser,
   StationDetail,
   StationsResponse,
   UserSettings,
@@ -166,7 +171,7 @@ export const api = {
   },
 
   getSocialPosts(params?: {
-    mode?: string;
+    mode?: "feed" | "following";
     hashtag?: string;
     topic?: string;
     userId?: string;
@@ -177,35 +182,21 @@ export const api = {
     if (params?.topic) search.set("topic", params.topic);
     if (params?.userId) search.set("userId", params.userId);
     const qs = search.toString();
-    return request<{
-      posts: Array<{
-        id: string;
-        text: string;
-        imageUrl: string | null;
-        createdAt: string;
-        likeCount: number;
-        commentCount: number;
-        likedByMe: boolean;
-        hashtags: string[];
-        topics: Array<{ id: string; name: string; slug: string }>;
-        user: {
-          id: string;
-          name: string;
-          username: string;
-          avatarUrl: string | null;
-        };
-      }>;
-    }>(`/api/social/posts${qs ? `?${qs}` : ""}`);
+    return request<{ posts: SocialPost[] }>(
+      `/api/social/posts${qs ? `?${qs}` : ""}`,
+    );
   },
 
-  createPost(body: {
-    text: string;
-    imageUrl?: string;
-    topicIds?: string[];
-  }) {
-    return request<{ post: { id: string } }>("/api/social/posts", {
+  createPost(body: { text: string; imageUrl?: string; topicIds?: string[] }) {
+    return request<{ post: SocialPost }>("/api/social/posts", {
       method: "POST",
       body: JSON.stringify(body),
+    });
+  },
+
+  deletePost(postId: string) {
+    return request<{ ok: boolean }>(`/api/social/posts/${postId}`, {
+      method: "DELETE",
     });
   },
 
@@ -216,22 +207,28 @@ export const api = {
     );
   },
 
+  getComments(postId: string) {
+    return request<{ comments: SocialComment[] }>(
+      `/api/social/posts/${postId}/comments`,
+    );
+  },
+
+  addComment(postId: string, text: string) {
+    return request<{ comment: SocialComment; commentCount: number }>(
+      `/api/social/posts/${postId}/comments`,
+      { method: "POST", body: JSON.stringify({ text }) },
+    );
+  },
+
+  deleteComment(commentId: string) {
+    return request<{ ok: boolean; commentCount: number }>(
+      `/api/social/comments/${commentId}`,
+      { method: "DELETE" },
+    );
+  },
+
   getStories() {
-    return request<{
-      groups: Array<{
-        user: {
-          id: string;
-          name: string;
-          username: string;
-          avatarUrl: string | null;
-        };
-        stories: Array<{
-          id: string;
-          imageUrl: string;
-          text: string | null;
-        }>;
-      }>;
-    }>("/api/social/stories");
+    return request<{ groups: SocialStoryGroup[] }>("/api/social/stories");
   },
 
   createStory(body: { imageUrl: string; text?: string }) {
@@ -254,33 +251,18 @@ export const api = {
       trending: Array<{
         id: string;
         text: string;
+        imageUrl: string | null;
         likeCount: number;
-        user: { username: string };
+        commentCount: number;
+        user: SocialUser;
       }>;
     }>("/api/social/discover");
   },
 
   getSocialProfile(username: string) {
-    return request<{
-      profile: {
-        id: string;
-        name: string;
-        username: string;
-        bio: string | null;
-        avatarUrl: string | null;
-        postsCount: number;
-        followersCount: number;
-        followingCount: number;
-        isMe: boolean;
-        following: boolean;
-      };
-      posts: Array<{
-        id: string;
-        text: string;
-        imageUrl: string | null;
-        likeCount: number;
-      }>;
-    }>(`/api/social/profile/${encodeURIComponent(username)}`);
+    return request<{ profile: SocialProfile; posts: SocialPost[] }>(
+      `/api/social/profile/${encodeURIComponent(username)}`,
+    );
   },
 
   toggleFollow(userId: string) {
@@ -296,6 +278,9 @@ export const api = {
 
   updateProfile(body: {
     name?: string;
+    username?: string;
+    bio?: string;
+    avatarUrl?: string | null;
     currentPassword?: string;
     newPassword?: string;
   }) {

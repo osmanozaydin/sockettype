@@ -1289,3 +1289,12 @@ svg.lucide {
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes story-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}

@@ -13,6 +13,7 @@ export default function SocialLayout() {
       <Stack.Screen name="discover" />
       <Stack.Screen name="create" />
       <Stack.Screen name="profile" />
+      <Stack.Screen name="u/[username]" />
     </Stack>
   );
 }

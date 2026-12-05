@@ -152,3 +152,55 @@ export type SavedRouteSummary = {
   createdAt: string;
   updatedAt?: string;
 };
+
+export type SocialUser = {
+  id: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+};
+
+export type SocialPost = {
+  id: string;
+  text: string;
+  imageUrl: string | null;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+  hashtags: string[];
+  topics: Array<{ id: string; name: string; slug: string }>;
+  user: SocialUser;
+};
+
+export type SocialComment = {
+  id: string;
+  text: string;
+  createdAt: string;
+  user: SocialUser;
+  canDelete: boolean;
+};
+
+export type SocialStoryGroup = {
+  user: SocialUser;
+  stories: Array<{
+    id: string;
+    imageUrl: string;
+    text: string | null;
+    createdAt: string;
+  }>;
+};
+
+export type SocialProfile = {
+  id: string;
+  name: string;
+  username: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
+  postsCount: number;
+  followersCount: number;
+  followingCount: number;
+  isMe: boolean;
+  following: boolean;
+};

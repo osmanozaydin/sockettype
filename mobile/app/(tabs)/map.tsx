@@ -20,7 +20,7 @@ import {
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Region } from "react-native-maps";
@@ -63,6 +63,7 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const { user, favorites, toggleFavorite } = useAuth();
   const { consumePending } = useRouteBridge();
+  const { plan: planParam } = useLocalSearchParams<{ plan?: string }>();
   const mapRef = useRef<StationMapHandle>(null);
   const searchRef = useRef<ElementRef<typeof TextInput>>(null);
   const progressRef = useRef(0);
@@ -159,6 +160,12 @@ export default function MapScreen() {
         setPlanImportKey(pending.key);
         setRouteOpen(true);
         setSheetCollapsed(false);
+      } else if (planParam === "1") {
+        // Ana sayfadan "Rota planla" ile gelindi
+        setSelected(null);
+        setRouteOpen(true);
+        setSheetCollapsed(false);
+        router.setParams({ plan: undefined } as never);
       } else if (routePlanRef.current || drivingRef.current) {
         // Ayarlar vb. tab'dan dönüşte rota/sürüş UI'sini geri getir
         setRouteOpen(true);
@@ -187,7 +194,7 @@ export default function MapScreen() {
           setFavoriteBrands([]);
         }
       })();
-    }, [user, consumePending, loadVehicles]),
+    }, [user, consumePending, loadVehicles, planParam, router]),
   );
 
   useEffect(() => {

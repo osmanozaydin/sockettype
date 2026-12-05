@@ -188,6 +188,18 @@ export function MapApp() {
     })();
   }, [loadUserExtras]);
 
+  // Ana sayfadan derin bağlantılar: /map?plan=1 rota planlayıcıyı, ?routes=1 kayıtlı rotaları açar
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("plan") !== "1" && sp.get("routes") !== "1") return;
+    const handle = window.setTimeout(() => {
+      if (sp.get("plan") === "1") setRouteOpen(true);
+      if (sp.get("routes") === "1") setSavedRoutesOpen(true);
+      window.history.replaceState(null, "", "/map");
+    }, 0);
+    return () => window.clearTimeout(handle);
+  }, []);
+
   useEffect(() => {
     if (didLocate.current) return;
     if (!navigator.geolocation) return;

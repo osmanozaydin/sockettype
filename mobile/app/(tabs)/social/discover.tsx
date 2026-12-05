@@ -1,5 +1,7 @@
+import { Feather } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -7,24 +9,30 @@ import {
   Text,
   View,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
-import { colors } from "@/src/theme";
+import { Avatar } from "@/src/components/social/Avatar";
+import { colors, eyebrow, hexA, mono, radius } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
+
+type Discover = Awaited<ReturnType<typeof api.getDiscover>>;
 
 export default function SocialDiscoverScreen() {
   const insets = useSafeAreaInsets();
-  const [data, setData] = useState<Awaited<
-    ReturnType<typeof api.getDiscover>
-  > | null>(null);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const [data, setData] = useState<Discover | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setData(await api.getDiscover());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Keşfet yüklenemedi");
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -34,86 +42,219 @@ export default function SocialDiscoverScreen() {
     }, [load]),
   );
 
+  const openFeed = (params: { hashtag?: string; topic?: string; label: string }) =>
+    router.navigate({ pathname: "/(tabs)/social", params } as never);
+
   return (
     <ScrollView
       style={styles.root}
       contentContainerStyle={{
-        paddingTop: insets.top + 16,
+        paddingTop: insets.top + 12,
         paddingBottom: glassTabClearance(insets) + 20,
         paddingHorizontal: 16,
       }}
       refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={() => void load()} />
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={colors.social}
+          onRefresh={() => {
+            setRefreshing(true);
+            void load();
+          }}
+        />
       }
     >
+      <Text style={eyebrow}>ST Sosyal</Text>
       <Text style={styles.title}>Keşfet</Text>
-      <Text style={styles.sub}>Gündem hashtag’ler ve öne çıkanlar</Text>
+      <Text style={styles.sub}>Gündemdeki etiketler, konular ve öne çıkanlar.</Text>
 
-      <Text style={styles.section}>Hashtag’ler</Text>
-      <View style={styles.wrap}>
-        {(data?.hashtags ?? []).map((h) => (
-          <View key={h.tag} style={styles.chip}>
-            <Text style={styles.chipText}>
-              #{h.tag} · {h.count}
-            </Text>
+      {error ? (
+        <Pressable style={styles.errorBox} onPress={() => void load()}>
+          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.retry}>Tekrar dene</Text>
+        </Pressable>
+      ) : null}
+
+      {!data && !error ? (
+        <ActivityIndicator color={colors.social} style={{ marginTop: 40 }} />
+      ) : null}
+
+      {data ? (
+        <>
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>Gündemdeki etiketler</Text>
+              <Text style={eyebrow}>7 gün</Text>
+            </View>
+            <View style={styles.wrap}>
+              {data.hashtags.length === 0 ? (
+                <Text style={styles.muted}>
+                  Son 7 günde etiket kullanılmadı. Gönderine #etiket ekleyerek başlat.
+                </Text>
+              ) : (
+                data.hashtags.map((h) => (
+                  <Pressable
+                    key={h.tag}
+                    style={styles.chip}
+                    onPress={() => openFeed({ hashtag: h.tag, label: `#${h.tag}` })}
+                  >
+                    <Text style={styles.chipText}>
+                      <Text style={{ color: colors.social }}>#</Text>
+                      {h.tag}
+                    </Text>
+                    <Text style={styles.chipCount}>{h.count}</Text>
+                  </Pressable>
+                ))
+              )}
+            </View>
           </View>
-        ))}
-      </View>
 
-      <Text style={styles.section}>Konular</Text>
-      <View style={{ gap: 10 }}>
-        {(data?.topics ?? []).map((t) => (
-          <Pressable key={t.id} style={styles.topic}>
-            <Text style={styles.topicTitle}>{t.name}</Text>
-            <Text style={styles.topicCopy}>{t.description}</Text>
-            <Text style={styles.topicMeta}>{t.postCount} gönderi</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Text style={styles.section}>Trend</Text>
-      <View style={{ gap: 10 }}>
-        {(data?.trending ?? []).map((p) => (
-          <View key={p.id} style={styles.topic}>
-            <Text style={styles.topicMeta}>@{p.user.username}</Text>
-            <Text style={styles.topicCopy}>{p.text}</Text>
-            <Text style={styles.like}>♥ {p.likeCount}</Text>
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>Konular</Text>
+              <Text style={eyebrow}>{String(data.topics.length).padStart(2, "0")}</Text>
+            </View>
+            {data.topics.map((t, i) => (
+              <Pressable
+                key={t.id}
+                onPress={() => openFeed({ topic: t.slug, label: t.name })}
+                style={({ pressed }) => [
+                  styles.row,
+                  i < data.topics.length - 1 && styles.rowDivider,
+                  pressed && { backgroundColor: colors.surface3 },
+                ]}
+              >
+                <View style={styles.tile}>
+                  <Feather name="hash" size={15} color={colors.social} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{t.name}</Text>
+                  <Text style={styles.rowCopy} numberOfLines={1}>
+                    {t.description}
+                  </Text>
+                </View>
+                <Text style={styles.rowMeta}>{t.postCount}</Text>
+                <Feather name="chevron-right" size={16} color={colors.faint} />
+              </Pressable>
+            ))}
           </View>
-        ))}
-      </View>
+
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>Öne çıkanlar</Text>
+              <Text style={eyebrow}>Beğeniye göre</Text>
+            </View>
+            {data.trending.length === 0 ? (
+              <Text style={[styles.muted, { padding: 16 }]}>Bu hafta henüz gönderi yok.</Text>
+            ) : (
+              data.trending.map((p, i) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(tabs)/social/u/[username]",
+                      params: { username: p.user.username },
+                    } as never)
+                  }
+                  style={({ pressed }) => [
+                    styles.row,
+                    { alignItems: "flex-start" },
+                    i < data.trending.length - 1 && styles.rowDivider,
+                    pressed && { backgroundColor: colors.surface3 },
+                  ]}
+                >
+                  <Text style={styles.rank}>{String(i + 1).padStart(2, "0")}</Text>
+                  <Avatar name={p.user.name} src={p.user.avatarUrl} size={28} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.trendUser}>@{p.user.username}</Text>
+                    <Text style={styles.trendText} numberOfLines={3}>
+                      {p.text || "Görsel paylaşım"}
+                    </Text>
+                  </View>
+                  <View style={styles.likes}>
+                    <Feather name="heart" size={12} color={colors.social} />
+                    <Text style={styles.likesText}>{p.likeCount}</Text>
+                  </View>
+                </Pressable>
+              ))
+            )}
+          </View>
+        </>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  title: { letterSpacing: -0.8,
-    fontSize: 32, fontWeight: "600", color: colors.ink },
-  sub: { marginTop: 6, color: colors.muted, marginBottom: 18 },
-  section: {
-    marginTop: 18,
-    marginBottom: 10,
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
+  title: { marginTop: 4, fontSize: 32, fontWeight: "700", letterSpacing: -1, color: colors.ink },
+  sub: { marginTop: 6, color: colors.muted, fontSize: 14, marginBottom: 16 },
+  errorBox: {
+    flexDirection: "row",
+    padding: 12,
+    marginBottom: 12,
+    borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
-  chipText: { color: colors.social, fontWeight: "700", fontSize: 13 },
-  topic: {
-    backgroundColor: colors.elevated,
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+  errorText: { flex: 1, color: colors.danger, fontSize: 13 },
+  retry: { color: colors.danger, fontWeight: "600", fontSize: 13 },
+  card: {
+    marginBottom: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     borderColor: colors.line,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
   },
-  topicTitle: { fontSize: 17, fontWeight: "600", color: colors.ink },
-  topicCopy: { marginTop: 4, color: colors.muted, lineHeight: 20 },
-  topicMeta: { marginTop: 8, color: colors.accent, fontWeight: "700", fontSize: 12 },
-  like: { marginTop: 8, color: colors.social, fontWeight: "600" },
+  cardHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  cardTitle: { fontSize: 13.5, fontWeight: "600", color: colors.ink },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 14 },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 30,
+    paddingHorizontal: 11,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+  },
+  chipText: { fontSize: 13, fontWeight: "500", color: colors.ink },
+  chipCount: { fontSize: 11.5, color: colors.faint, fontFamily: mono },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  tile: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: hexA(colors.social, 0.2),
+    backgroundColor: hexA(colors.social, 0.1),
+  },
+  rowTitle: { fontSize: 14, fontWeight: "600", color: colors.ink },
+  rowCopy: { marginTop: 2, fontSize: 12.5, color: colors.muted },
+  rowMeta: { fontSize: 12, color: colors.faint, fontFamily: mono },
+  rank: { width: 20, paddingTop: 6, fontSize: 12, color: colors.faint, fontFamily: mono },
+  trendUser: { fontSize: 12, fontWeight: "500", color: colors.muted },
+  trendText: { marginTop: 2, fontSize: 14, lineHeight: 20, color: colors.ink },
+  likes: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 4 },
+  likesText: { fontSize: 12, color: colors.social, fontWeight: "600" },
 });

@@ -105,7 +105,7 @@ export default function HomeScreen() {
 
         <Pressable
           style={({ pressed }) => [styles.search, pressed && styles.pressed]}
-          onPress={() => go("/(tabs)/map")}
+          onPress={() => go("/(tabs)/map?plan=1")}
         >
           <Feather name="search" size={15} color={colors.faint} />
           <Text style={styles.searchText}>Nereye gidiyorsun?</Text>
@@ -117,7 +117,7 @@ export default function HomeScreen() {
         <View style={styles.ctaRow}>
           <Pressable
             style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}
-            onPress={() => go("/(tabs)/map")}
+            onPress={() => go("/(tabs)/map?plan=1")}
           >
             <Feather name="navigation" size={15} color={colors.onAccent} />
             <Text style={styles.btnPrimaryText}>Rota planla</Text>

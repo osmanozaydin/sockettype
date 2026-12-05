@@ -83,7 +83,7 @@ export default async function HaberlerPage() {
               <Newspaper size={24} />
             </span>
             <p className="mt-4 font-semibold">Henüz yayınlanmış haber yok</p>
-            <p className="mt-1 text-sm text-[var(--muted)]">Yakında burada olacak.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">Yeni haberler yayınlandıkça burada görünür.</p>
           </div>
         )}
 
