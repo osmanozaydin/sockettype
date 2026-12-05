@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, shadow } from "@/src/theme";
 import { GLASS_TAB_DOCK, GLASS_TAB_SIDE } from "@/src/theme/layout";
 
+type SocialScreen = "index" | "discover" | "create" | "profile";
+
 type TabItem = {
   key: string;
   icon: keyof typeof Feather.glyphMap;
@@ -40,8 +42,6 @@ export function GlassTabBar({
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
-  const goSocial = (part: "" | "discover" | "create" | "profile") =>
-    router.navigate((part ? `/(tabs)/social/${part}` : "/(tabs)/social") as never);
   const current = state.routes[state.index]?.name;
   const socialMode = current === "social" || pathname.includes("/social");
 
@@ -58,12 +58,29 @@ export function GlassTabBar({
     navigation?.navigate(name);
   };
 
-  const socialFocus = (part: string) => {
+  const goSocial = (screen: SocialScreen) => {
+    // Parent Tabs → nested Social Tabs: screen param şart
+    try {
+      navigation?.navigate("social", { screen });
+      return;
+    } catch {
+      // fallback below
+    }
+    const href =
+      screen === "index" ? "/(tabs)/social" : `/(tabs)/social/${screen}`;
+    router.navigate(href as never);
+  };
+
+  const socialFocus = (part: SocialScreen) => {
     if (part === "index") {
       return (
-        pathname.endsWith("/social") ||
-        pathname.endsWith("/social/") ||
-        pathname.includes("/social/index")
+        /\/social\/?$/.test(pathname) ||
+        pathname.includes("/social/index") ||
+        (pathname.includes("/social") &&
+          !pathname.includes("/social/discover") &&
+          !pathname.includes("/social/create") &&
+          !pathname.includes("/social/profile") &&
+          !pathname.includes("/social/u/"))
       );
     }
     return pathname.includes(`/social/${part}`);
@@ -83,7 +100,7 @@ export function GlassTabBar({
           icon: "home",
           label: "Akış",
           focused: socialFocus("index"),
-          onPress: () => goSocial(""),
+          onPress: () => goSocial("index"),
         },
         {
           key: "discover",
@@ -114,12 +131,12 @@ export function GlassTabBar({
           index: "home",
           map: "map",
           routes: "navigation",
-          settings: "user",
+          settings: "settings",
           social: "users",
         };
         return {
           key: route.key,
-          icon: iconMap[route.name] ?? "ellipse-outline",
+          icon: iconMap[route.name] ?? "circle",
           label: title,
           focused,
           onPress: () => {
@@ -127,6 +144,13 @@ export function GlassTabBar({
               if (route.name === "settings") {
                 navigation?.navigate("settings", { screen: "index" });
               }
+              if (route.name === "social") {
+                goSocial("index");
+              }
+              return;
+            }
+            if (route.name === "social") {
+              goSocial("index");
               return;
             }
             goMain(route.name);
@@ -143,24 +167,32 @@ export function GlassTabBar({
         styles.wrap,
         {
           paddingBottom: Math.max(insets.bottom, 8),
-          paddingHorizontal: GLASS_TAB_SIDE - 26,
+          paddingHorizontal: Math.max(8, GLASS_TAB_SIDE - 26),
         },
       ]}
     >
-      <View style={styles.dock}>
+      <View style={styles.dock} pointerEvents="auto">
         {Platform.OS === "ios" ? (
           <BlurView
             intensity={70}
             tint="systemChromeMaterialLight"
             style={StyleSheet.absoluteFill}
+            pointerEvents="none"
           />
         ) : (
-          <View style={[StyleSheet.absoluteFill, styles.androidFill]} />
+          <View
+            style={[StyleSheet.absoluteFill, styles.androidFill]}
+            pointerEvents="none"
+          />
         )}
         <View style={styles.row}>
           {items.map((item) => {
             const exit = socialMode && item.key === "exit";
-            const tone = item.focused ? activeTone : exit ? colors.ink : colors.faint;
+            const tone = item.focused
+              ? activeTone
+              : exit
+                ? colors.ink
+                : colors.faint;
             return (
               <Pressable
                 key={item.key}
@@ -169,7 +201,7 @@ export function GlassTabBar({
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
                 accessibilityState={item.focused ? { selected: true } : {}}
-                hitSlop={4}
+                hitSlop={6}
               >
                 <View style={[styles.cell, item.focused && styles.cellActive]}>
                   <Feather name={item.icon} size={19} color={tone} />
@@ -200,7 +232,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     alignItems: "center",
-    zIndex: 20,
+    zIndex: 100,
+    elevation: 100,
   },
   dock: {
     width: "100%",
