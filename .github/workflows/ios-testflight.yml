@@ -27,6 +27,22 @@ jobs:
       - name: Install JS deps
         run: npm ci
 
+      - name: Stamp iOS build number
+        run: |
+          # Must exceed prior EAS builds (~19). run_number alone resets too low.
+          BUILD_NUMBER=$((20 + ${{ github.run_number }}))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          python3 - <<PY
+          import json, pathlib, os
+          build = str(${{ github.run_number }} + 20)
+          p = pathlib.Path("app.json")
+          data = json.loads(p.read_text())
+          data.setdefault("expo", {}).setdefault("ios", {})["buildNumber"] = build
+          data["expo"]["version"] = data["expo"].get("version") or "1.0.0"
+          p.write_text(json.dumps(data, indent=2) + "\n")
+          print("stamped", data["expo"]["version"], "(", build, ")")
+          PY
+
       - name: Prebuild native iOS project
         run: npx expo prebuild --platform ios --non-interactive --clean
 
@@ -120,9 +136,7 @@ jobs:
           mkdir -p build
           WORKSPACE="${{ steps.xcode.outputs.workspace }}"
           SCHEME="${{ steps.xcode.outputs.scheme }}"
-          # Keep above prior EAS builds (e.g. 20); run_number alone is too low
-          BUILD_NUMBER=$((20 + ${{ github.run_number }}))
-          echo "Archiving $SCHEME build $BUILD_NUMBER"
+          echo "Archiving $SCHEME marketing=1.0.0 build=$BUILD_NUMBER"
           set -o pipefail
           xcodebuild \
             -workspace "$WORKSPACE" \
@@ -141,7 +155,9 @@ jobs:
           test -d "$PWD/build/SocketType.xcarchive"
           /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleIdentifier' \
             "$PWD/build/SocketType.xcarchive/Info.plist" || true
-          /usr/libexec/PlistBuddy -c 'Print :Name' \
+          /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' \
+            "$PWD/build/SocketType.xcarchive/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' \
             "$PWD/build/SocketType.xcarchive/Info.plist" || true
 
       - name: Write ExportOptions
