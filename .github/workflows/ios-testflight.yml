@@ -204,19 +204,25 @@ jobs:
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
         run: |
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          printf '%s' "$ASC_API_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_API_KEY_ID}.p8"
-          # Prefer iTMSTransporter when available; fallback to altool
-          if xcrun --find iTMSTransporter >/dev/null 2>&1; then
-            xcrun iTMSTransporter -m upload \
-              -assetFile "$IPA_PATH" \
-              -apiKey "$ASC_API_KEY_ID" \
-              -apiIssuer "$ASC_API_ISSUER_ID" \
-              -v informational
-          else
-            xcrun altool --upload-app \
-              --type ios \
-              --file "$IPA_PATH" \
-              --apiKey "$ASC_API_KEY_ID" \
-              --apiIssuer "$ASC_API_ISSUER_ID"
-          fi
+          test -n "$IPA_PATH"
+          test -f "$IPA_PATH"
+          # Xcode 26 stubs iTMSTransporter; use Fastlane pilot + ASC API key
+          gem install fastlane --no-document
+          python3 - <<'PY'
+          import json, os, pathlib
+          key = os.environ["ASC_API_KEY_P8"]
+          # Accept raw PEM or base64-ish pasted key with literal \n
+          if "\\n" in key and "BEGIN" in key:
+              key = key.replace("\\n", "\n")
+          pathlib.Path("asc_api_key.json").write_text(json.dumps({
+              "key_id": os.environ["ASC_API_KEY_ID"],
+              "issuer_id": os.environ["ASC_API_ISSUER_ID"],
+              "key": key,
+              "in_house": False,
+          }))
+          PY
+          fastlane pilot upload \
+            --ipa "$IPA_PATH" \
+            --api_key_path "$PWD/asc_api_key.json" \
+            --skip_waiting_for_build_processing \
+            --verbose

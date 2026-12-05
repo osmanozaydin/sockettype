@@ -1,0 +1,55 @@
+name: Upload IPA to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "GitHub Actions run id that produced SocketType-iOS artifact"
+        required: true
+        type: string
+
+jobs:
+  upload:
+    name: Upload existing IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Download IPA artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ipa
+          gh run download "${{ inputs.artifact_run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name SocketType-iOS \
+            --dir ipa
+          IPA=$(find ipa -name "*.ipa" | head -n 1)
+          echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
+          ls -lah ipa
+          test -n "$IPA"
+          test -f "$IPA"
+
+      - name: Upload to TestFlight
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          gem install fastlane --no-document
+          python3 - <<'PY'
+          import json, os, pathlib
+          key = os.environ["ASC_API_KEY_P8"]
+          if "\\n" in key and "BEGIN" in key:
+              key = key.replace("\\n", "\n")
+          pathlib.Path("asc_api_key.json").write_text(json.dumps({
+              "key_id": os.environ["ASC_API_KEY_ID"],
+              "issuer_id": os.environ["ASC_API_ISSUER_ID"],
+              "key": key,
+              "in_house": False,
+          }))
+          PY
+          fastlane pilot upload \
+            --ipa "$IPA_PATH" \
+            --api_key_path "$PWD/asc_api_key.json" \
+            --skip_waiting_for_build_processing \
+            --verbose
