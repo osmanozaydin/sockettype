@@ -17,6 +17,7 @@ import { api } from "@/src/api/client";
 import type { SocialComment } from "@/src/api/types";
 import { timeAgo } from "@/src/lib/time";
 import { colors, eyebrow, radius } from "@/src/theme";
+import { startReport } from "@/src/lib/report";
 import { Avatar } from "./Avatar";
 
 type Props = {
@@ -140,6 +141,21 @@ function CommentsBody({
               {item.canDelete ? (
                 <Pressable onPress={() => remove(item.id)} hitSlop={8}>
                   <Feather name="trash-2" size={14} color={colors.faint} />
+                </Pressable>
+              ) : canComment ? (
+                <Pressable
+                  onPress={() =>
+                    startReport({
+                      targetType: "comment",
+                      targetId: item.id,
+                      user: { id: item.user.id, username: item.user.username },
+                      onBlocked: (uid) => setComments((prev) => (prev ?? []).filter((c) => c.user.id !== uid)),
+                    })
+                  }
+                  hitSlop={8}
+                  accessibilityLabel="Yorumu şikayet et"
+                >
+                  <Feather name="flag" size={13} color={colors.faint} />
                 </Pressable>
               ) : null}
             </View>

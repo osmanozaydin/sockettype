@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { assertUserNotBanned } from "@/lib/moderation";
+import { isBlockedBetween } from "@/lib/blocks";
+import { notify } from "@/lib/notify";
+import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
 
 const schema = z.object({
@@ -15,11 +17,6 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const ban = await assertUserNotBanned(session.id);
-    if (!ban.ok) {
-      return NextResponse.json({ error: ban.error }, { status: 403 });
-    }
-
     const body = schema.parse(await request.json());
     if (body.userId === session.id) {
       return NextResponse.json(
@@ -47,9 +44,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ following: false });
     }
 
+    // Takipten çıkmak her zaman serbest; takip etmek kısıt ve engellemeye tabi
+    const g = await gate(session.id, "follow");
+    if (!g.ok) {
+      return NextResponse.json({ error: g.error }, { status: g.status });
+    }
+    if (await isBlockedBetween(session.id, body.userId)) {
+      return NextResponse.json({ error: "Bu kullanıcıyı takip edemezsin" }, { status: 403 });
+    }
     await prisma.follow.create({
       data: { followerId: session.id, followingId: body.userId },
     });
+    await notify({ userId: body.userId, actorId: session.id, type: "follow" });
     return NextResponse.json({ following: true });
   } catch (error) {
     if (error instanceof z.ZodError) {

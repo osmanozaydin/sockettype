@@ -24,10 +24,16 @@ export async function verifyPassword(password: string, hash: string) {
 }
 
 export async function createSessionToken(user: AuthUser) {
+  const { prisma } = await import("@/lib/prisma");
+  const row = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { sessionVersion: true },
+  });
   return new SignJWT({
     sub: user.id,
     email: user.email,
     name: user.name,
+    sv: row?.sessionVersion ?? 0,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -63,6 +69,14 @@ export async function verifySessionToken(
     ) {
       return null;
     }
+    // Silinmiş hesaplar ve şifre sıfırlama sonrası eski oturumlar geçersiz
+    const { prisma } = await import("@/lib/prisma");
+    const row = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { sessionVersion: true },
+    });
+    const sv = typeof payload.sv === "number" ? payload.sv : 0;
+    if (!row || row.sessionVersion !== sv) return null;
     return {
       id: payload.sub,
       email: payload.email,

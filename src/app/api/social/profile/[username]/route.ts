@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { publicUserSelect, serializePost } from "@/lib/social";
+import { postInclude, publicUserSelect, serializePost } from "@/lib/social";
 
 type Ctx = { params: Promise<{ username: string }> };
 
@@ -16,6 +16,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
       select: {
         ...publicUserSelect(),
         createdAt: true,
+        bannedAt: true,
         _count: {
           select: {
             posts: true,
@@ -30,6 +31,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
       select: {
         ...publicUserSelect(),
         createdAt: true,
+        bannedAt: true,
         _count: {
           select: {
             posts: true,
@@ -40,8 +42,26 @@ export async function GET(_request: NextRequest, context: Ctx) {
       },
     }));
 
-  if (!user) {
+  if (!user || (user.bannedAt && session?.id !== user.id)) {
     return NextResponse.json({ error: "Profil bulunamadı" }, { status: 404 });
+  }
+
+  // Engelleme: beni engelleyen profili göremem; engellediğim profili kısıtlı görürüm
+  let blockedByMe = false;
+  if (session && session.id !== user.id) {
+    const rows = await prisma.block.findMany({
+      where: {
+        OR: [
+          { blockerId: session.id, blockedId: user.id },
+          { blockerId: user.id, blockedId: session.id },
+        ],
+      },
+      select: { blockerId: true },
+    });
+    if (rows.some((r) => r.blockerId === user.id)) {
+      return NextResponse.json({ error: "Profil bulunamadı" }, { status: 404 });
+    }
+    blockedByMe = rows.length > 0;
   }
 
   let following = false;
@@ -57,21 +77,14 @@ export async function GET(_request: NextRequest, context: Ctx) {
     following = Boolean(rel);
   }
 
-  const posts = await prisma.post.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    take: 40,
-    include: {
-      user: { select: publicUserSelect() },
-      likes: { select: { userId: true } },
-      comments: { select: { id: true } },
-      hashtags: { include: { hashtag: { select: { tag: true } } } },
-      topics: {
-        include: { topic: { select: { id: true, name: true, slug: true } } },
-      },
-      _count: { select: { likes: true, comments: true } },
-    },
-  });
+  const posts = blockedByMe
+    ? []
+    : await prisma.post.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        include: postInclude(session?.id),
+      });
 
   return NextResponse.json({
     profile: {
@@ -86,6 +99,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
       followingCount: user._count.following,
       isMe: session?.id === user.id,
       following,
+      blockedByMe,
     },
     posts: posts.map((p) => serializePost(p, session?.id)),
   });

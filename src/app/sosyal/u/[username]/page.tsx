@@ -2,15 +2,31 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Camera, Loader2, Pencil, UserCheck, UserPlus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Flag,
+  Grid3x3,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Settings,
+  ShieldOff,
+  UserCheck,
+  UserPlus,
+} from "lucide-react";
+import { FollowListSheet, type FollowListType } from "@/components/social/FollowListSheet";
+import { ReportDialog, type ReportRequest } from "@/components/social/ReportDialog";
+import { socialApi } from "@/lib/social-client";
 import { AuthModal } from "@/components/AuthModal";
 import { PlatformHeader } from "@/components/PlatformHeader";
 import { Avatar } from "@/components/ui/Avatar";
-import { Sheet } from "@/components/ui/Sheet";
+import { SettingsPanel, type SettingsTab } from "@/components/SettingsPanel";
+import type { AuthUser } from "@/lib/types";
 import { CommentsSheet } from "@/components/social/CommentsSheet";
 import { PostCard } from "@/components/social/PostCard";
-import { uploadImage, type PostItem } from "@/components/social/types";
+import type { PostItem } from "@/components/social/types";
 
 type Profile = {
   id: string;
@@ -24,6 +40,7 @@ type Profile = {
   followingCount: number;
   isMe: boolean;
   following: boolean;
+  blockedByMe?: boolean;
 };
 
 async function fetchProfile(username: string) {
@@ -34,6 +51,7 @@ async function fetchProfile(username: string) {
   const data = await res.json().catch(() => ({}));
   return {
     viewerId: (me.user?.id ?? null) as string | null,
+    viewer: (me.user ?? null) as AuthUser | null,
     error: res.ok ? null : ((data.error as string | undefined) ?? "Profil bulunamadı"),
     profile: (data.profile ?? null) as Profile | null,
     posts: (data.posts ?? []) as PostItem[],
@@ -50,10 +68,62 @@ export default function SocialProfilePage() {
   const [authOpen, setAuthOpen] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
+  const [viewer, setViewer] = useState<AuthUser | null>(null);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const [followList, setFollowList] = useState<FollowListType | null>(null);
+  const [view, setView] = useState<"posts" | "saved">("posts");
+  const [saved, setSaved] = useState<PostItem[] | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [report, setReport] = useState<ReportRequest | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  useEffect(() => {
+    if (view !== "saved" || saved !== null) return;
+    let cancelled = false;
+    fetch("/api/social/posts?mode=saved")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setSaved(d.posts ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setSaved([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, saved]);
+
+  async function setBlocked(block: boolean) {
+    if (!profile) return;
+    setMenu(false);
+    if (!viewerId) return setAuthOpen(true);
+    if (
+      block &&
+      !window.confirm(
+        `@${profile.username} engellensin mi? Birbirinizin gönderilerini, hikayelerini ve mesajlarını göremezsiniz; karşılıklı takip kaldırılır.`,
+      )
+    )
+      return;
+    try {
+      await socialApi.setBlocked(profile.id, block);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "İşlem başarısız");
+    }
+  }
 
   const apply = useCallback((r: Awaited<ReturnType<typeof fetchProfile>>) => {
     setViewerId(r.viewerId);
+    setViewer(r.viewer);
     if (r.error) {
       setError(r.error);
       return;
@@ -115,9 +185,10 @@ export default function SocialProfilePage() {
     const res = await fetch(`/api/social/posts/${post.id}/like`, { method: "POST" });
     const d = await res.json();
     if (!res.ok) return;
-    setPosts((prev) =>
-      prev.map((p) => (p.id === post.id ? { ...p, likedByMe: d.liked, likeCount: d.likeCount } : p)),
-    );
+    const upd = (list: PostItem[]) =>
+      list.map((p) => (p.id === post.id ? { ...p, likedByMe: d.liked, likeCount: d.likeCount } : p));
+    setPosts(upd);
+    setSaved((prev) => (prev ? upd(prev) : prev));
   }
 
   return (
@@ -147,24 +218,96 @@ export default function SocialProfilePage() {
                     <Avatar name={profile.name} src={profile.avatarUrl} size={80} />
                   </span>
                   {profile.isMe ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditOpen(true)}
-                      className="btn btn-ghost btn-sm"
-                    >
-                      <Pencil size={14} />
-                      Profili düzenle
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSettingsTab("profile")}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        <Pencil size={14} />
+                        Profili düzenle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettingsTab("vehicles")}
+                        className="btn btn-ghost btn-sm btn-icon"
+                        aria-label="Ayarlar"
+                        title="Ayarlar"
+                      >
+                        <Settings size={15} />
+                      </button>
+                    </div>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={followBusy}
-                      onClick={() => void toggleFollow()}
-                      className={`btn btn-sm ${profile.following ? "btn-ghost" : "btn-social"}`}
-                    >
-                      {profile.following ? <UserCheck size={15} /> : <UserPlus size={15} />}
-                      {profile.following ? "Takiptesin" : "Takip et"}
-                    </button>
+                    <div className="flex gap-2">
+                      {profile.blockedByMe ? (
+                        <button type="button" onClick={() => void setBlocked(false)} className="btn btn-ghost btn-sm">
+                          Engeli kaldır
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={followBusy}
+                            onClick={() => void toggleFollow()}
+                            className={`btn btn-sm ${profile.following ? "btn-ghost" : "btn-social"}`}
+                          >
+                            {profile.following ? <UserCheck size={15} /> : <UserPlus size={15} />}
+                            {profile.following ? "Takiptesin" : "Takip et"}
+                          </button>
+                          <Link
+                            href={viewerId ? `/sosyal/mesajlar?to=${profile.id}` : "#"}
+                            onClick={(e) => {
+                              if (!viewerId) {
+                                e.preventDefault();
+                                setAuthOpen(true);
+                              }
+                            }}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Send size={14} />
+                            Mesaj
+                          </Link>
+                        </>
+                      )}
+                      <div ref={menuRef} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setMenu((m) => !m)}
+                          className="btn btn-ghost btn-sm btn-icon"
+                          aria-label="Diğer seçenekler"
+                        >
+                          <MoreHorizontal size={16} />
+                        </button>
+                        {menu ? (
+                          <div className="absolute right-0 top-10 z-20 w-56 overflow-hidden rounded-[12px] border border-[var(--line)] bg-[var(--surface)] py-1 shadow-xl">
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-[var(--surface-hover)]"
+                              onClick={() => {
+                                setMenu(false);
+                                if (!viewerId) return setAuthOpen(true);
+                                setReport({
+                                  targetType: "user",
+                                  targetId: profile.id,
+                                  user: profile.blockedByMe ? undefined : { id: profile.id, username: profile.username },
+                                });
+                              }}
+                            >
+                              <Flag size={15} />
+                              Hesabı şikayet et
+                            </button>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-[var(--bad)] hover:bg-[var(--surface-hover)]"
+                              onClick={() => void setBlocked(!profile.blockedByMe)}
+                            >
+                              <ShieldOff size={15} />
+                              {profile.blockedByMe ? "Engeli kaldır" : "Engelle"}
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
                   )}
                 </div>
                 <h1 className="font-display mt-4 text-[26px] leading-tight">{profile.name}</h1>
@@ -189,19 +332,86 @@ export default function SocialProfilePage() {
                     ["Takipçi", profile.followersCount],
                     ["Takip", profile.followingCount],
                   ] as const
-                ).map(([k, v]) => (
-                  <div key={k} className="border-r border-[var(--line)] py-3 text-center last:border-r-0">
-                    <p className="num text-[18px] font-semibold tracking-tight">{v}</p>
-                    <p className="eyebrow mt-0.5">{k}</p>
-                  </div>
-                ))}
+                ).map(([k, v]) => {
+                  const list: FollowListType | null =
+                    k === "Takipçi" ? "followers" : k === "Takip" ? "following" : null;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      disabled={!list || profile.blockedByMe}
+                      onClick={() => list && setFollowList(list)}
+                      className="border-r border-[var(--line)] py-3 text-center transition last:border-r-0 enabled:hover:bg-[var(--surface-hover)]"
+                    >
+                      <p className="num text-[18px] font-semibold tracking-tight">{v}</p>
+                      <p className="eyebrow mt-0.5">{k}</p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {error ? <p className="notice notice-error mt-4">{error}</p> : null}
 
-            <div className="mt-5 space-y-3">
-              {posts.length === 0 && (
+            {profile.blockedByMe ? (
+              <p className="panel mt-5 px-6 py-10 text-center text-sm text-[var(--muted)]">
+                Bu hesabı engelledin. Gönderilerini görmek için engeli kaldır.
+              </p>
+            ) : null}
+
+            {profile.isMe ? (
+              <div className="mt-5 flex gap-1 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-1">
+                {(
+                  [
+                    ["posts", "Gönderilerim", <Grid3x3 key="g" size={15} />],
+                    ["saved", "Kaydedilenler", <Bookmark key="b" size={15} />],
+                  ] as const
+                ).map(([id, label, icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setView(id)}
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-[9px] py-2 text-sm font-semibold transition ${
+                      view === id ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)] hover:bg-[var(--surface-hover)]"
+                    }`}
+                  >
+                    {icon}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {profile.isMe && view === "saved" ? (
+              <div className="mt-4 space-y-3">
+                {saved === null ? (
+                  <div className="skeleton h-40 rounded-[14px]" />
+                ) : saved.length === 0 ? (
+                  <p className="panel px-6 py-12 text-center text-sm text-[var(--muted)]">
+                    Kaydettiğin gönderiler burada görünür. Sadece sen görebilirsin.
+                  </p>
+                ) : (
+                  saved.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      viewerId={viewerId}
+                      onLike={(p) => void toggleLike(p)}
+                      onComments={(p) => setCommentsFor(p.id)}
+                      onDeleted={(id) => setSaved((prev) => (prev ?? []).filter((p) => p.id !== id))}
+                      onSavedChange={(id, isSaved) => {
+                        if (!isSaved) setSaved((prev) => (prev ?? []).filter((p) => p.id !== id));
+                      }}
+                      onBlocked={(uid) => setSaved((prev) => (prev ?? []).filter((p) => p.user.id !== uid))}
+                      onTag={(q) => router.push(`/sosyal?${q}`)}
+                    />
+                  ))
+                )}
+              </div>
+            ) : null}
+
+            <div className={`mt-5 space-y-3 ${profile.isMe && view === "saved" ? "hidden" : ""}`}>
+              {posts.length === 0 && !profile.blockedByMe && (
                 <p className="panel px-6 py-12 text-center text-sm text-[var(--muted)]">
                   {profile.isMe ? "Henüz paylaşım yapmadın." : "Henüz gönderi yok."}
                 </p>
@@ -218,6 +428,8 @@ export default function SocialProfilePage() {
                     setProfile((p) => (p ? { ...p, postsCount: Math.max(0, p.postsCount - 1) } : p));
                   }}
                   onTag={(q) => router.push(`/sosyal?${q}`)}
+                  onBlocked={() => void load()}
+                  onRequireAuth={() => setAuthOpen(true)}
                 />
               ))}
             </div>
@@ -230,18 +442,36 @@ export default function SocialProfilePage() {
         )}
       </main>
 
-      {profile?.isMe && editOpen ? (
-        <EditProfileSheet
+      {profile?.isMe && viewer && settingsTab ? (
+        <SettingsPanel
           open
-          profile={profile}
-          onClose={() => setEditOpen(false)}
-          onSaved={(username) => {
-            setEditOpen(false);
-            if (username !== params.username) router.replace(`/sosyal/u/${username}`);
-            else void load();
+          user={viewer}
+          initialTab={settingsTab}
+          onClose={() => setSettingsTab(null)}
+          onUserUpdated={(next) => {
+            setViewer(next);
+            if (next.username && next.username !== params.username) {
+              router.replace(`/sosyal/u/${next.username}`);
+            } else {
+              void load();
+            }
           }}
         />
       ) : null}
+
+      {profile ? (
+        <FollowListSheet
+          username={profile.username}
+          type={followList}
+          onClose={() => setFollowList(null)}
+          onTypeChange={setFollowList}
+          viewerId={viewerId}
+          onRequireAuth={() => setAuthOpen(true)}
+          onFollowChange={() => void load()}
+        />
+      ) : null}
+
+      <ReportDialog request={report} onClose={() => setReport(null)} onBlocked={() => void load()} />
 
       <CommentsSheet
         postId={commentsFor}
@@ -265,139 +495,3 @@ export default function SocialProfilePage() {
   );
 }
 
-function EditProfileSheet({
-  open,
-  profile,
-  onClose,
-  onSaved,
-}: {
-  open: boolean;
-  profile: Profile;
-  onClose: () => void;
-  onSaved: (username: string) => void;
-}) {
-  const [name, setName] = useState(profile.name);
-  const [username, setUsername] = useState(profile.username);
-  const [bio, setBio] = useState(profile.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl);
-  const [busy, setBusy] = useState<"save" | "avatar" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy("save");
-    setError(null);
-    try {
-      const res = await fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, username, bio, avatarUrl }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "Kaydedilemedi");
-      onSaved(d.user.username ?? username);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Kaydedilemedi");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      eyebrow="ST Sosyal"
-      title="Profili düzenle"
-      footer={
-        <div className="flex justify-end gap-2 pb-3 sm:pb-0">
-          <button type="button" onClick={onClose} className="btn btn-ghost">
-            Vazgeç
-          </button>
-          <button
-            type="submit"
-            form="edit-profile"
-            disabled={busy !== null}
-            className="btn btn-white"
-          >
-            {busy === "save" ? <Loader2 size={15} className="animate-spin" /> : null}
-            Kaydet
-          </button>
-        </div>
-      }
-    >
-      <form id="edit-profile" onSubmit={save} className="space-y-4">
-        <div className="flex items-center gap-4">
-          <Avatar name={name || profile.name} src={avatarUrl} size={64} />
-          <div className="flex flex-wrap gap-2">
-            <label className="btn btn-ghost btn-sm cursor-pointer">
-              {busy === "avatar" ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Camera size={14} />
-              )}
-              Fotoğraf seç
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!file) return;
-                  setBusy("avatar");
-                  void uploadImage(file, "avatars")
-                    .then(setAvatarUrl)
-                    .catch((err) => setError(err instanceof Error ? err.message : "Yükleme başarısız"))
-                    .finally(() => setBusy(null));
-                }}
-              />
-            </label>
-            {avatarUrl ? (
-              <button type="button" onClick={() => setAvatarUrl(null)} className="btn btn-quiet btn-sm">
-                Kaldır
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <label className="block">
-          <span className="field-label">Ad soyad</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            minLength={2}
-            maxLength={80}
-            required
-            className="field"
-          />
-        </label>
-        <label className="block">
-          <span className="field-label">Kullanıcı adı</span>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-            minLength={3}
-            maxLength={24}
-            required
-            className="field mono"
-          />
-        </label>
-        <label className="block">
-          <span className="field-label">Biyografi</span>
-          <textarea
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            maxLength={160}
-            rows={3}
-            className="field"
-            placeholder="Hangi aracı kullanıyorsun, nerelere gidiyorsun?"
-          />
-          <span className="mt-1 block text-right text-[11px] text-[var(--faint)]">
-            {bio.length}/160
-          </span>
-        </label>
-        {error ? <p className="notice notice-error">{error}</p> : null}
-      </form>
-    </Sheet>
-  );
-}

@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { compressImage, STORY_VIDEO_BITRATE } from "@/src/lib/media";
 import {
   CameraView,
   useCameraPermissions,
@@ -344,10 +345,12 @@ export default function NewStoryScreen() {
     setSharing(true);
     setError(null);
     try {
-      const { url } = await api.uploadFile(
-        { uri: media.uri, mimeType: media.mimeType },
-        "stories",
-      );
+      // Fotoğraflar yüklemeden önce 1920 px / JPEG'e küçültülür
+      const file =
+        media.type === "image"
+          ? await compressImage(media.uri, "story").catch(() => ({ uri: media.uri, mimeType: media.mimeType }))
+          : { uri: media.uri, mimeType: media.mimeType };
+      const { url } = await api.uploadFile({ uri: file.uri, mimeType: file.mimeType }, "stories");
       await api.createStory({
         mediaUrl: url,
         mediaType: media.type,
@@ -551,6 +554,7 @@ function StoryCamera({
     setSeconds(0);
     setRecording(true);
     try {
+      // codec verilmesi iOS'ta videoBitrate'in uygulanması için gerekli
       const video = await cam.recordAsync({ maxDuration: MAX_VIDEO_SEC, codec: "avc1" });
       if (video?.uri) {
         onCaptured({ uri: video.uri, type: "video", mimeType: mimeFromUri(video.uri, "video") });
@@ -573,7 +577,9 @@ function StoryCamera({
       mediaTypes: ["images", "videos"],
       quality: 0.85,
       videoMaxDuration: MAX_GALLERY_VIDEO_SEC,
-      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+      // Telefon videoları (4K/HDR) sunucu sınırını aşıyor: 960x540 H.264'e dönüştür
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_960x540,
+      videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
     });
     const asset = picked.canceled ? null : picked.assets[0];
     if (!asset) return;
@@ -582,8 +588,9 @@ function StoryCamera({
       onError(`Video en fazla ${MAX_GALLERY_VIDEO_SEC} saniye olabilir`);
       return;
     }
-    if (asset.fileSize && asset.fileSize > (type === "video" ? 60 : 8) * 1024 * 1024) {
-      onError(type === "video" ? "Video 60 MB’dan küçük olmalı" : "Görsel 8 MB’dan küçük olmalı");
+    // Görseller paylaşırken küçültülür; yalnızca dönüştürülmüş videonun boyutu kontrol edilir
+    if (type === "video" && asset.fileSize && asset.fileSize > 60 * 1024 * 1024) {
+      onError("Video çok büyük. Daha kısa bir video seç (en fazla 60 MB).");
       return;
     }
     onCaptured({ uri: asset.uri, type, mimeType: mimeFromUri(asset.uri, type, asset.mimeType) });
@@ -602,6 +609,7 @@ function StoryCamera({
           mode={mode}
           mute={mode === "video" && !micPerm?.granted}
           videoQuality="720p"
+          videoBitrate={STORY_VIDEO_BITRATE}
           mirror={facing === "front"}
           onCameraReady={() => setReady(true)}
           onMountError={() => onError("Kamera açılamadı")}

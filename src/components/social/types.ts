@@ -1,3 +1,4 @@
+import { compressImage, compressVideo } from "@/lib/media-compress";
 export type SocialUser = {
   id: string;
   name: string;
@@ -13,6 +14,9 @@ export type PostItem = {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  savedByMe?: boolean;
+  stations?: Array<{ id: number; name: string; brand: string | null }>;
+  brands?: Array<{ id: string; name: string }>;
   hashtags: string[];
   topics: Array<{ id: string; name: string; slug: string }>;
   user: SocialUser;
@@ -44,8 +48,18 @@ export type StoryGroup = {
   stories: StoryItem[];
 };
 
-/** Dosyayı (görsel/video) multipart olarak yükler. */
-export async function uploadFile(file: File, folder: "social" | "stories" | "avatars") {
+/**
+ * Dosyayı (görsel/video) multipart olarak yükler. Büyük görseller ve videolar
+ * önce tarayıcıda küçültülür.
+ */
+export async function uploadFile(
+  input: File,
+  folder: "social" | "stories" | "avatars",
+  onProgress?: (ratio: number) => void,
+) {
+  const file = input.type.startsWith("video/")
+    ? await compressVideo(input, onProgress)
+    : await compressImage(input, folder === "stories" ? "story" : folder === "avatars" ? "avatar" : "post");
   const isVideo = file.type.startsWith("video/");
   const max = isVideo ? 60 * 1024 * 1024 : 8 * 1024 * 1024;
   if (file.size > max) {

@@ -69,6 +69,19 @@ export type AuthUser = {
   bio?: string | null;
   avatarUrl?: string | null;
   birthDate?: string | null;
+  role?: string;
+  emailVerified?: boolean;
+  /** SMTP yapılandırılmışsa ve e-posta doğrulanmamışsa true */
+  verificationRequired?: boolean;
+  restrictions?: {
+    banned: boolean;
+    bannedUntil: string | null;
+    postBanUntil: string | null;
+    commentBanUntil: string | null;
+    followBanUntil: string | null;
+    dmBanUntil: string | null;
+  };
+  unreadNotifications?: number;
 };
 
 export type UserSettings = {

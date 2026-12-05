@@ -1,10 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "@/src/components/social/Avatar";
+import { AccountNotices } from "@/src/components/account/AccountNotices";
 import { useAuth } from "@/src/context/AuthContext";
-import { colors, eyebrow, gradients, hexA, radius, shadow } from "@/src/theme";
+import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type LinkItem = {
@@ -19,7 +22,7 @@ const ACCOUNT_LINKS: LinkItem[] = [
   {
     href: "/(tabs)/settings/profile",
     title: "Profil",
-    subtitle: "İsim ve şifre",
+    subtitle: "Fotoğraf, kullanıcı adı, biyografi, şifre",
     icon: "user",
     tint: colors.accent,
   },
@@ -43,6 +46,37 @@ const ACCOUNT_LINKS: LinkItem[] = [
     subtitle: "Haritada öncelikli markalar",
     icon: "star",
     tint: colors.social,
+  },
+];
+
+const SOCIAL_LINKS: LinkItem[] = [
+  {
+    href: "/notifications",
+    title: "Bildirimler",
+    subtitle: "Beğeni, yorum, takip ve mesajlar",
+    icon: "bell",
+    tint: colors.social,
+  },
+  {
+    href: "/messages",
+    title: "Mesajlar",
+    subtitle: "Uçtan uca şifreli sohbetler",
+    icon: "lock",
+    tint: colors.teal,
+  },
+  {
+    href: "/saved",
+    title: "Kaydedilenler",
+    subtitle: "Kaydettiğin gönderiler",
+    icon: "bookmark",
+    tint: colors.accent,
+  },
+  {
+    href: "/blocked",
+    title: "Engellenenler",
+    subtitle: "Engellediğin hesaplar",
+    icon: "slash",
+    tint: colors.faint,
   },
 ];
 
@@ -118,8 +152,15 @@ function Group({
 export default function SettingsHub() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const go = (href: string) => router.push(href as never);
+  const loggedIn = Boolean(user);
+  // Doğrulama / kısıtlama durumu sunucuda değişmiş olabilir
+  useFocusEffect(
+    useCallback(() => {
+      if (loggedIn) void refreshUser();
+    }, [loggedIn, refreshUser]),
+  );
 
   return (
     <ScrollView
@@ -136,24 +177,31 @@ export default function SettingsHub() {
 
       {user ? (
         <View style={styles.profile}>
-          <LinearGradient
-            colors={gradients.brand}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}
+          <Pressable
+            style={styles.profileMain}
+            onPress={() => go("/(tabs)/settings/profile")}
+            accessibilityLabel="Profili düzenle"
           >
-            <Text style={styles.avatarText}>
-              {(user.name || user.email).slice(0, 1).toUpperCase()}
-            </Text>
-          </LinearGradient>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.profileName} numberOfLines={1}>
-              {user.name}
-            </Text>
-            <Text style={styles.profileMail} numberOfLines={1}>
-              {user.email}
-            </Text>
-          </View>
+            <Avatar name={user.name || user.email} src={user.avatarUrl} size={54} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {user.name}
+              </Text>
+              <Text style={styles.profileMail} numberOfLines={1}>
+                {user.username ? `@${user.username} · ` : ""}
+                {user.email}
+              </Text>
+            </View>
+            <Feather name="edit-2" size={16} color={colors.faint} />
+          </Pressable>
+          <Pressable
+            style={styles.socialLink}
+            onPress={() => router.navigate("/(tabs)/social/profile" as never)}
+          >
+            <Feather name="users" size={15} color={colors.social} />
+            <Text style={styles.socialLinkText}>ST Sosyal profilimi gör</Text>
+            <Feather name="chevron-right" size={16} color={colors.faint} />
+          </Pressable>
         </View>
       ) : (
         <View style={styles.guest}>
@@ -175,10 +223,14 @@ export default function SettingsHub() {
         </View>
       )}
 
+      {user ? <AccountNotices user={user} onRefresh={() => void refreshUser()} /> : null}
+
       {user ? (
         <>
           <Text style={styles.section}>Hesabım</Text>
           <Group items={ACCOUNT_LINKS} onPress={go} />
+          <Text style={styles.section}>Sosyal ve güvenlik</Text>
+          <Group items={SOCIAL_LINKS} onPress={go} />
         </>
       ) : null}
 
@@ -191,11 +243,18 @@ export default function SettingsHub() {
           <Text style={styles.logoutText}>Çıkış yap</Text>
         </Pressable>
       ) : null}
+      {user ? (
+        <Pressable style={styles.deleteBtn} onPress={() => go("/delete-account")}>
+          <Text style={styles.deleteText}>Hesabı kalıcı olarak sil</Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  deleteBtn: { marginTop: 14, alignSelf: "center", padding: 8 },
+  deleteText: { color: colors.muted, fontSize: 13, textDecorationLine: "underline" },
   root: { flex: 1, backgroundColor: colors.bg },
   eyebrow: { ...eyebrow },
   title: {
@@ -207,24 +266,28 @@ const styles = StyleSheet.create({
   },
   profile: {
     marginTop: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 16,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
+    overflow: "hidden",
   },
-  avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  profileMain: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 14,
+    padding: 16,
   },
-  avatarText: { color: colors.onAccent, fontWeight: "600", letterSpacing: -0.8,
-    fontSize: 22 },
+  socialLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  socialLinkText: { flex: 1, color: colors.ink, fontWeight: "500", fontSize: 14 },
   profileName: { color: colors.ink, fontSize: 18, fontWeight: "600" },
   profileMail: { marginTop: 2, color: colors.muted, fontSize: 13 },
   guest: {

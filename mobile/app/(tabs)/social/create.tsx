@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { compressImage } from "@/src/lib/media";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -18,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
 import { Avatar } from "@/src/components/social/Avatar";
+import { TagChips, TagPicker } from "@/src/components/social/TagPicker";
+import type { PostBrandTag, PostStationTag } from "@/src/api/types";
 import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
@@ -33,6 +36,9 @@ export default function SocialCreateScreen() {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [busy, setBusy] = useState<"upload" | "submit" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tagOpen, setTagOpen] = useState(false);
+  const [tagStations, setTagStations] = useState<PostStationTag[]>([]);
+  const [tagBrands, setTagBrands] = useState<PostBrandTag[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,8 +61,7 @@ export default function SocialCreateScreen() {
     }
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ["images"],
-      quality: 0.7,
-      base64: true,
+      quality: 0.9,
       allowsEditing: true,
       aspect: [4, 3],
     };
@@ -64,15 +69,12 @@ export default function SocialCreateScreen() {
       source === "camera"
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
-    if (picked.canceled || !picked.assets[0]?.base64) return;
+    if (picked.canceled || !picked.assets[0]) return;
     const asset = picked.assets[0];
-    const mime = asset.mimeType ?? "image/jpeg";
     setBusy("upload");
     try {
-      const { url } = await api.uploadImage(
-        `data:${mime};base64,${asset.base64}`,
-        "social",
-      );
+      const file = await compressImage(asset.uri, "post");
+      const { url } = await api.uploadFile({ uri: file.uri, mimeType: file.mimeType }, "social");
       setImageUrl(url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Yükleme başarısız");
@@ -94,8 +96,12 @@ export default function SocialCreateScreen() {
         text: text.trim(),
         imageUrl: imageUrl ?? undefined,
         topicIds: topicId ? [topicId] : undefined,
+        stations: tagStations.length ? tagStations : undefined,
+        brandIds: tagBrands.length ? tagBrands.map((b) => b.id) : undefined,
       });
       setText("");
+      setTagStations([]);
+      setTagBrands([]);
       setImageUrl(null);
       setTopicId(null);
       router.navigate({
@@ -204,11 +210,22 @@ export default function SocialCreateScreen() {
               <Feather name="camera" size={17} color={colors.social} />
               <Text style={styles.toolText}>Kamera</Text>
             </Pressable>
+            <Pressable style={styles.tool} disabled={busy !== null} onPress={() => setTagOpen(true)}>
+              <Feather name="map-pin" size={17} color={colors.social} />
+              <Text style={styles.toolText}>Etiketle</Text>
+            </Pressable>
             <Text style={styles.counter}>
               {text.length}/2200
             </Text>
           </View>
         </View>
+
+        <TagChips
+          stations={tagStations}
+          brands={tagBrands}
+          onRemoveStation={(id) => setTagStations((p) => p.filter((s) => s.id !== id))}
+          onRemoveBrand={(id) => setTagBrands((p) => p.filter((b) => b.id !== id))}
+        />
 
         {topics.length > 0 ? (
           <>
@@ -247,6 +264,16 @@ export default function SocialCreateScreen() {
           )}
         </Pressable>
       </ScrollView>
+      <TagPicker
+        visible={tagOpen}
+        onClose={() => setTagOpen(false)}
+        stations={tagStations}
+        brands={tagBrands}
+        onChange={(n) => {
+          setTagStations(n.stations);
+          setTagBrands(n.brands);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

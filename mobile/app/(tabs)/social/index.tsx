@@ -23,7 +23,7 @@ import { StoryViewer } from "@/src/components/social/StoryViewer";
 import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
-type Params = { hashtag?: string; topic?: string; label?: string };
+type Params = { hashtag?: string; topic?: string; station?: string; brand?: string; label?: string };
 
 export default function SocialFeedScreen() {
   const insets = useSafeAreaInsets();
@@ -41,17 +41,31 @@ export default function SocialFeedScreen() {
 
   const hashtag = typeof params.hashtag === "string" ? params.hashtag : undefined;
   const topic = typeof params.topic === "string" ? params.topic : undefined;
+  const stationId =
+    typeof params.station === "string" && /^\d+$/.test(params.station)
+      ? Number(params.station)
+      : undefined;
+  const brand = typeof params.brand === "string" && params.brand ? params.brand : undefined;
   const filterLabel =
     (typeof params.label === "string" && params.label) ||
     (hashtag ? `#${hashtag}` : topic) ||
     null;
+  const [unread, setUnread] = useState(0);
 
   const load = useCallback(async () => {
-    const key = `${hashtag ?? ""}|${topic ?? ""}|${scope}|${user?.id ?? ""}`;
+    const key = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${scope}|${user?.id ?? ""}`;
+    if (user) {
+      api
+        .unreadNotifications()
+        .then((r) => setUnread(r.unread))
+        .catch(() => undefined);
+    }
     try {
       const [feed, storyData] = await Promise.all([
         api.getSocialPosts(
-          hashtag || topic ? { hashtag, topic } : { mode: user ? scope : "feed" },
+          hashtag || topic || stationId || brand
+            ? { hashtag, topic, station: stationId, brand }
+            : { mode: user ? scope : "feed" },
         ),
         api.getStories(),
       ]);
@@ -64,7 +78,7 @@ export default function SocialFeedScreen() {
       setLoadedKey(key);
       setRefreshing(false);
     }
-  }, [hashtag, topic, scope, user]);
+  }, [hashtag, topic, stationId, brand, scope, user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -73,7 +87,7 @@ export default function SocialFeedScreen() {
   );
 
   // Filtre / kapsam değişince eski liste yerine yükleme göstergesi
-  const queryKey = `${hashtag ?? ""}|${topic ?? ""}|${scope}|${user?.id ?? ""}`;
+  const queryKey = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${scope}|${user?.id ?? ""}`;
   const stale = loadedKey !== queryKey;
 
   const requireAuth = () => router.push("/auth");
@@ -92,11 +106,29 @@ export default function SocialFeedScreen() {
       .catch((e) => setError(e instanceof Error ? e.message : "Beğenilemedi"));
   };
 
-  const applyFilter = (f: { hashtag?: string; topic?: string; label: string }) =>
-    router.setParams({ hashtag: f.hashtag, topic: f.topic, label: f.label } as never);
+  const applyFilter = (f: {
+    hashtag?: string;
+    topic?: string;
+    station?: number;
+    brand?: string;
+    label: string;
+  }) =>
+    router.setParams({
+      hashtag: f.hashtag,
+      topic: f.topic,
+      station: f.station != null ? String(f.station) : undefined,
+      brand: f.brand,
+      label: f.label,
+    } as never);
 
   const clearFilter = () =>
-    router.setParams({ hashtag: undefined, topic: undefined, label: undefined } as never);
+    router.setParams({
+      hashtag: undefined,
+      topic: undefined,
+      station: undefined,
+      brand: undefined,
+      label: undefined,
+    } as never);
 
   const header = (
     <View>
@@ -108,9 +140,35 @@ export default function SocialFeedScreen() {
           </Text>
         </View>
         {user ? (
-          <Pressable onPress={() => router.navigate("/(tabs)/social/profile" as never)}>
-            <Avatar name={user.name} src={user.avatarUrl} size={36} />
-          </Pressable>
+          <View style={styles.headActions}>
+            <Pressable
+              style={styles.headIcon}
+              onPress={() => router.push("/messages" as never)}
+              accessibilityLabel="Mesajlar"
+              hitSlop={4}
+            >
+              <Feather name="send" size={18} color={colors.ink} />
+            </Pressable>
+            <Pressable
+              style={styles.headIcon}
+              onPress={() => {
+                setUnread(0);
+                router.push("/notifications" as never);
+              }}
+              accessibilityLabel="Bildirimler"
+              hitSlop={4}
+            >
+              <Feather name="bell" size={18} color={colors.ink} />
+              {unread > 0 ? (
+                <View style={styles.badgeDot}>
+                  <Text style={styles.badgeText}>{unread > 99 ? "99+" : unread}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable onPress={() => router.navigate("/(tabs)/social/profile" as never)}>
+              <Avatar name={user.name} src={user.avatarUrl} size={36} />
+            </Pressable>
+          </View>
         ) : (
           <Pressable style={styles.loginBtn} onPress={requireAuth}>
             <Text style={styles.loginText}>Giriş yap</Text>
@@ -256,6 +314,7 @@ export default function SocialFeedScreen() {
             onComments={(p) => setCommentsFor(p.id)}
             onDeleted={(id) => setPosts((prev) => prev.filter((p) => p.id !== id))}
             onTag={applyFilter}
+            onBlocked={(uid) => setPosts((prev) => prev.filter((p) => p.user.id !== uid))}
           />
         )}
       />
@@ -296,6 +355,32 @@ const styles = StyleSheet.create({
     color: colors.ink,
     letterSpacing: -1,
   },
+  headActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  badgeDot: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.social,
+    borderWidth: 2,
+    borderColor: colors.bg,
+  },
+  badgeText: { color: "#fff", fontSize: 9.5, fontWeight: "700" },
   loginBtn: {
     backgroundColor: colors.social,
     borderRadius: radius.sm + 2,

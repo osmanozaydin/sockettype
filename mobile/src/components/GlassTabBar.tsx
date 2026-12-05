@@ -84,8 +84,8 @@ export function GlassTabBar({ state, descriptors, navigateToTab }: Props) {
         },
         {
           key: "discover",
-          icon: "compass",
-          label: "Keşfet",
+          icon: "search",
+          label: "Ara",
           focused: socialFocus("discover"),
           onPress: () => goSocial("discover"),
         },

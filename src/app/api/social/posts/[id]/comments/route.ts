@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
+import { hiddenUserIds, isBlockedBetween } from "@/lib/blocks";
+import { moderateSocialContent } from "@/lib/moderation";
+import { notify, notifyMentions } from "@/lib/notify";
+import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
 import { publicUserSelect } from "@/lib/social";
 
@@ -53,8 +56,9 @@ export async function GET(_request: NextRequest, context: Ctx) {
     return NextResponse.json({ error: "Gönderi yok" }, { status: 404 });
   }
 
+  const hidden = await hiddenUserIds(session?.id);
   const comments = await prisma.comment.findMany({
-    where: { postId, user: { bannedAt: null } },
+    where: { postId, user: { bannedAt: null }, userId: { notIn: hidden } },
     orderBy: { createdAt: "asc" },
     take: 200,
     include: { user: { select: publicUserSelect() } },
@@ -74,9 +78,9 @@ export async function POST(request: NextRequest, context: Ctx) {
   }
 
   try {
-    const ban = await assertUserNotBanned(session.id);
-    if (!ban.ok) {
-      return NextResponse.json({ error: ban.error }, { status: 403 });
+    const g = await gate(session.id, "comment");
+    if (!g.ok) {
+      return NextResponse.json({ error: g.error }, { status: g.status });
     }
 
     const { id: postId } = await context.params;
@@ -86,6 +90,9 @@ export async function POST(request: NextRequest, context: Ctx) {
     });
     if (!post) {
       return NextResponse.json({ error: "Gönderi yok" }, { status: 404 });
+    }
+    if (await isBlockedBetween(session.id, post.userId)) {
+      return NextResponse.json({ error: "Bu gönderiye yorum yapamazsın" }, { status: 403 });
     }
 
     const body = schema.parse(await request.json());
@@ -106,6 +113,21 @@ export async function POST(request: NextRequest, context: Ctx) {
       include: { user: { select: publicUserSelect() } },
     });
     const commentCount = await prisma.comment.count({ where: { postId } });
+    await notify({
+      userId: post.userId,
+      actorId: session.id,
+      type: "comment",
+      postId,
+      commentId: comment.id,
+      text: body.text,
+    });
+    await notifyMentions({
+      text: body.text,
+      actorId: session.id,
+      postId,
+      commentId: comment.id,
+      skip: [post.userId],
+    });
 
     return NextResponse.json(
       {

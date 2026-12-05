@@ -47,6 +47,21 @@ export type AuthUser = {
   bio?: string | null;
   avatarUrl?: string | null;
   birthDate?: string | null;
+  role?: string;
+  emailVerified?: boolean;
+  /** SMTP yapılandırılmışsa ve e-posta doğrulanmamışsa true */
+  verificationRequired?: boolean;
+  restrictions?: Restrictions;
+  unreadNotifications?: number;
+};
+
+export type Restrictions = {
+  banned: boolean;
+  bannedUntil: string | null;
+  postBanUntil: string | null;
+  commentBanUntil: string | null;
+  followBanUntil: string | null;
+  dmBanUntil: string | null;
 };
 
 export type StationsResponse = {
@@ -160,6 +175,14 @@ export type SocialUser = {
   avatarUrl: string | null;
 };
 
+export type SocialSearchUser = SocialUser & {
+  bio: string | null;
+  followersCount: number;
+  postsCount: number;
+  following: boolean;
+  isMe: boolean;
+};
+
 export type SocialPost = {
   id: string;
   text: string;
@@ -168,10 +191,16 @@ export type SocialPost = {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  savedByMe?: boolean;
   hashtags: string[];
   topics: Array<{ id: string; name: string; slug: string }>;
+  stations?: PostStationTag[];
+  brands?: PostBrandTag[];
   user: SocialUser;
 };
+
+export type PostStationTag = { id: number; name: string; brand: string | null };
+export type PostBrandTag = { id: string; name: string };
 
 export type SocialComment = {
   id: string;
@@ -228,4 +257,87 @@ export type SocialProfile = {
   followingCount: number;
   isMe: boolean;
   following: boolean;
+  blockedByMe?: boolean;
 };
+
+export type FollowListUser = SocialUser & {
+  bio: string | null;
+  following: boolean;
+  isMe: boolean;
+};
+
+export type AppNotification = {
+  id: string;
+  type:
+    | "like"
+    | "comment"
+    | "follow"
+    | "mention"
+    | "story_mention"
+    | "dm"
+    | "moderation"
+    | "report_resolved"
+    | string;
+  text: string | null;
+  read: boolean;
+  createdAt: string;
+  actor: SocialUser | null;
+  post: { id: string; text: string; imageUrl: string | null } | null;
+  commentId: string | null;
+  followingBack: boolean;
+};
+
+export type ReportTarget = "post" | "comment" | "story" | "user" | "station_comment" | "message";
+export type ReportReason =
+  | "spam"
+  | "harassment"
+  | "hate"
+  | "sexual"
+  | "violence"
+  | "misinformation"
+  | "impersonation"
+  | "other";
+
+export type BlockedUser = SocialUser & { blockedAt: string };
+
+export type StationStatus = "working" | "broken" | "busy" | "charged";
+
+export type StationCommunity = {
+  status: { status: StationStatus; at: string; note: string | null } | null;
+  last24h: Partial<Record<StationStatus, number>>;
+  rating: { avg: number; count: number } | null;
+  reports: Array<{ id: string; status: StationStatus; note: string | null; createdAt: string; user: SocialUser }>;
+  comments: Array<{
+    id: string;
+    text: string;
+    imageUrl: string | null;
+    rating: number | null;
+    createdAt: string;
+    user: SocialUser;
+    mine: boolean;
+  }>;
+  posts: SocialPost[];
+};
+
+export type DmDevice = { id: string; userId: string; publicKey: string; label: string; createdAt: string };
+
+export type DmConversation = {
+  id: string;
+  user: SocialUser;
+  lastMessageAt: string;
+  lastFromMe: boolean;
+  hasMessages: boolean;
+  unread: number;
+};
+
+export type DmRawMessage = {
+  id: string;
+  senderId: string;
+  senderDeviceId: string;
+  senderPublicKey: string | null;
+  createdAt: string;
+  nonce: string | null;
+  ciphertext: string | null;
+};
+
+export type DmEnvelope = { deviceId: string; nonce: string; ciphertext: string };

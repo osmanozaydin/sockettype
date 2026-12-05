@@ -8,32 +8,56 @@ datasource db {
 }
 
 model User {
-  id             String              @id @default(cuid())
-  email          String              @unique
-  name           String
-  username       String?             @unique
-  bio            String?
-  avatarUrl      String?
-  birthDate      DateTime?
-  passwordHash   String
-  role           String              @default("USER")
-  bannedAt       DateTime?
-  banReason      String?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  favorites      Favorite[]
-  vehicles       UserVehicle[]
-  settings       UserSettings?
-  favoriteBrands UserFavoriteBrand[]
-  savedRoutes    SavedRoute[]
-  llmLogs        LlmLog[]
-  newsArticles   NewsArticle[]
-  posts          Post[]
-  stories        Story[]
-  likes          Like[]
-  comments       Comment[]
-  followers      Follow[]            @relation("UserFollowers")
-  following      Follow[]            @relation("UserFollowing")
+  id                String               @id @default(cuid())
+  email             String               @unique
+  name              String
+  username          String?              @unique
+  bio               String?
+  avatarUrl         String?
+  birthDate         DateTime?
+  passwordHash      String
+  role              String               @default("USER")
+  bannedAt          DateTime?
+  banReason         String?
+  /// Süreli ban bitişi (bannedAt kalıcı bandır)
+  bannedUntil       DateTime?
+  /// Süreli kısıtlamalar: gönderi/hikaye, yorum, takip, mesaj
+  postBanUntil      DateTime?
+  commentBanUntil   DateTime?
+  followBanUntil    DateTime?
+  dmBanUntil        DateTime?
+  /// Mevcut hesaplar doğrulanmış sayılır; yeni kayıtlarda false başlar
+  emailVerified     Boolean              @default(true)
+  /// Şifre sıfırlama vb. sonrası eski oturumları geçersiz kılmak için
+  sessionVersion    Int                  @default(0)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  favorites         Favorite[]
+  vehicles          UserVehicle[]
+  settings          UserSettings?
+  favoriteBrands    UserFavoriteBrand[]
+  savedRoutes       SavedRoute[]
+  llmLogs           LlmLog[]
+  newsArticles      NewsArticle[]
+  posts             Post[]
+  stories           Story[]
+  likes             Like[]
+  comments          Comment[]
+  followers         Follow[]             @relation("UserFollowers")
+  following         Follow[]             @relation("UserFollowing")
+  authTokens        AuthToken[]
+  reportsMade       Report[]             @relation("ReportsMade")
+  reportsAgainst    Report[]             @relation("ReportsAgainst")
+  blocksMade        Block[]              @relation("BlocksMade")
+  blockedBy         Block[]              @relation("BlockedBy")
+  notifications     Notification[]       @relation("NotificationsReceived")
+  notificationsSent Notification[]       @relation("NotificationsSent")
+  savedPosts        SavedPost[]
+  stationReports    StationReport[]
+  stationComments   StationComment[]
+  dmDevices         DmDevice[]
+  conversations     ConversationMember[]
+  dmMessages        DmMessage[]
 }
 
 model Favorite {
@@ -80,6 +104,7 @@ model ChargingBrand {
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
   favorites UserFavoriteBrand[]
+  postTags  PostBrandTag[]
 }
 
 model UserFavoriteBrand {
@@ -140,35 +165,39 @@ model AppSetting {
 }
 
 model NewsArticle {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   title       String
-  slug        String   @unique
+  slug        String    @unique
   summary     String
   content     String
   coverImage  String?
-  published   Boolean  @default(false)
+  published   Boolean   @default(false)
   authorId    String
   publishedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([published, publishedAt])
   @@index([createdAt])
 }
 
 model Post {
-  id        String        @id @default(cuid())
-  userId    String
-  text      String
-  imageUrl  String?
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  likes     Like[]
-  comments  Comment[]
-  hashtags  PostHashtag[]
-  topics    PostTopic[]
+  id            String           @id @default(cuid())
+  userId        String
+  text          String
+  imageUrl      String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes         Like[]
+  comments      Comment[]
+  hashtags      PostHashtag[]
+  topics        PostTopic[]
+  saves         SavedPost[]
+  stationTags   PostStationTag[]
+  brandTags     PostBrandTag[]
+  notifications Notification[]
 
   @@index([createdAt])
   @@index([userId])
@@ -205,13 +234,14 @@ model Like {
 }
 
 model Comment {
-  id        String   @id @default(cuid())
-  userId    String
-  postId    String
-  text      String
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  userId        String
+  postId        String
+  text          String
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  notifications Notification[]
 
   @@index([postId, createdAt])
 }
@@ -260,9 +290,212 @@ model Topic {
 model PostTopic {
   postId  String
   topicId String
-  post    Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
-  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  post    Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@id([postId, topicId])
   @@index([topicId])
+}
+
+/// E-posta doğrulama ve şifre sıfırlama bağlantıları (yalnızca hash saklanır)
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  /// "verify_email" | "reset_password"
+  type      String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+/// Kullanıcı şikayetleri; admin panelindeki şikayet kuyruğu
+model Report {
+  id           String    @id @default(cuid())
+  reporterId   String
+  /// "post" | "comment" | "story" | "user" | "station_comment" | "message"
+  targetType   String
+  targetId     String
+  targetUserId String?
+  /// spam | harassment | hate | sexual | violence | misinformation | impersonation | other
+  reason       String
+  details      String?
+  /// Şikayet anındaki içerik kopyası (içerik silinse de admin görebilsin)
+  snapshot     String?
+  /// open | resolved | dismissed
+  status       String    @default("open")
+  resolution   String?
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  reporter     User      @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser   User?     @relation("ReportsAgainst", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([targetUserId])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlockedBy", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  actorId   String?
+  /// like | comment | follow | mention | story_mention | dm | moderation | report_resolved | station
+  type      String
+  postId    String?
+  commentId String?
+  text      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation("NotificationsReceived", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("NotificationsSent", fields: [actorId], references: [id], onDelete: Cascade)
+  post      Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+model SavedPost {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, createdAt])
+}
+
+/// Gönderide etiketlenen şarj istasyonu (istasyonlar EPDK verisinden; ad kopyalanır)
+model PostStationTag {
+  postId    String
+  stationId Int
+  name      String
+  brand     String?
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, stationId])
+  @@index([stationId])
+}
+
+model PostBrandTag {
+  postId  String
+  brandId String
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  brand   ChargingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@id([postId, brandId])
+  @@index([brandId])
+}
+
+/// Topluluk durum bildirimi: çalışıyor / arızalı / dolu / şarj ettim
+model StationReport {
+  id        String   @id @default(cuid())
+  stationId Int
+  userId    String
+  /// working | broken | busy | charged
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([stationId, createdAt])
+  @@index([userId])
+}
+
+model StationComment {
+  id        String   @id @default(cuid())
+  stationId Int
+  userId    String
+  text      String
+  imageUrl  String?
+  /// 1-5 (opsiyonel)
+  rating    Int?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([stationId, createdAt])
+  @@index([userId])
+}
+
+/// Uçtan uca şifreli mesajlaşma: her cihazın kendi X25519 anahtar çifti vardır.
+/// Sunucu yalnızca açık anahtarı ve şifreli zarfları görür.
+model DmDevice {
+  id         String       @id @default(cuid())
+  userId     String
+  publicKey  String       @unique
+  label      String
+  createdAt  DateTime     @default(now())
+  lastSeenAt DateTime     @default(now())
+  revokedAt  DateTime?
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  envelopes  DmEnvelope[]
+
+  @@index([userId])
+}
+
+model Conversation {
+  id            String               @id @default(cuid())
+  /// 1:1 sohbetler için sıralı kullanıcı kimlikleri
+  pairKey       String               @unique
+  createdAt     DateTime             @default(now())
+  lastMessageAt DateTime             @default(now())
+  members       ConversationMember[]
+  messages      DmMessage[]
+
+  @@index([lastMessageAt])
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model DmMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  senderDeviceId String
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  envelopes      DmEnvelope[]
+
+  @@index([conversationId, createdAt])
+}
+
+/// Bir mesajın tek bir alıcı cihaz için şifrelenmiş kopyası (nacl.box)
+model DmEnvelope {
+  messageId  String
+  deviceId   String
+  nonce      String
+  ciphertext String
+  message    DmMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  device     DmDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, deviceId])
+  @@index([deviceId])
 }

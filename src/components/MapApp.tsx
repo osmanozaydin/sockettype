@@ -287,6 +287,20 @@ export function MapApp() {
     [stations, routePlan, selectStation],
   );
 
+  // /map?station=ID derin bağlantısı (ST Sosyal etiketleri): liste gelince bir kez seç
+  const deepLinkHandled = useRef(false);
+  useEffect(() => {
+    if (deepLinkHandled.current || !stations.length) return;
+    const id = Number(new URLSearchParams(window.location.search).get("station"));
+    deepLinkHandled.current = true;
+    if (!Number.isFinite(id) || id <= 0) return;
+    const hit = stations.find((s) => s.id === id);
+    if (hit) {
+      // Seçim, harita listesi yüklendikten sonraki ilk karede yapılır
+      requestAnimationFrame(() => selectStation(hit));
+    }
+  }, [stations, selectStation]);
+
   const goToStation = useCallback(
     (station: StationSummary, stationDetail: StationDetail | null) => {
       if (!user) {

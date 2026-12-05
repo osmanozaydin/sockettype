@@ -63,7 +63,10 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const { user, favorites, toggleFavorite } = useAuth();
   const { consumePending } = useRouteBridge();
-  const { plan: planParam } = useLocalSearchParams<{ plan?: string }>();
+  const { plan: planParam, station: stationParam } = useLocalSearchParams<{
+    plan?: string;
+    station?: string;
+  }>();
   const mapRef = useRef<StationMapHandle>(null);
   const searchRef = useRef<ElementRef<typeof TextInput>>(null);
   const progressRef = useRef(0);
@@ -378,6 +381,36 @@ export default function MapScreen() {
       });
     },
     [stations, routePlan, selectStation],
+  );
+
+  // Sosyal gönderideki istasyon etiketinden derin bağlantı: /(tabs)/map?station=ID
+  useFocusEffect(
+    useCallback(() => {
+    if (!stationParam || !/^\d+$/.test(stationParam)) return;
+    const id = Number(stationParam);
+    router.setParams({ station: undefined } as never);
+    const fromList = stations.find((s) => s.id === id);
+    if (fromList) {
+      selectStation(fromList);
+      return;
+    }
+    api
+      .getStation(id)
+      .then((d) =>
+        selectStation({
+          id: d.id,
+          lat: d.lat,
+          lng: d.lng,
+          brand: d.brand,
+          title: d.title,
+          green: d.green,
+          sockets: [],
+          available: true,
+        }),
+      )
+      .catch(() => setError("İstasyon bulunamadı"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stationParam]),
   );
 
   const goToStation = useCallback(

@@ -32,6 +32,16 @@ export default function RootLayout() {
           <Stack.Screen name="news/[slug]" options={{ title: "Haber" }} />
           <Stack.Screen name="legal/[slug]" options={{ title: "Sözleşme" }} />
           <Stack.Screen name="user/[username]" options={{ headerShown: false }} />
+          <Stack.Screen name="post/[id]" options={{ title: "Gönderi" }} />
+          <Stack.Screen name="station-posts" options={{ title: "Gönderiler" }} />
+          <Stack.Screen name="saved" options={{ title: "Kaydedilenler" }} />
+          <Stack.Screen name="notifications" options={{ title: "Bildirimler" }} />
+          <Stack.Screen name="follows" options={{ title: "Takip" }} />
+          <Stack.Screen name="blocked" options={{ title: "Engellenenler" }} />
+          <Stack.Screen name="messages/index" options={{ title: "Mesajlar" }} />
+          <Stack.Screen name="messages/[id]" options={{ title: "" }} />
+          <Stack.Screen name="forgot-password" options={{ presentation: "modal", title: "Şifremi unuttum" }} />
+          <Stack.Screen name="delete-account" options={{ title: "Hesabı sil" }} />
           <Stack.Screen
             name="story/new"
             options={{

@@ -1,7 +1,20 @@
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import type {
+  AppNotification,
   AuthUser,
+  BlockedUser,
+  DmConversation,
+  DmDevice,
+  DmEnvelope,
+  DmRawMessage,
+  FollowListUser,
+  PostBrandTag,
+  PostStationTag,
+  ReportReason,
+  ReportTarget,
+  StationCommunity,
+  StationStatus,
   BrandItem,
   CatalogVariant,
   GeoPlace,
@@ -10,6 +23,7 @@ import type {
   SocialComment,
   SocialPost,
   SocialProfile,
+  SocialSearchUser,
   SocialStoryGroup,
   StoryOverlay,
   SocialUser,
@@ -109,22 +123,36 @@ export const api = {
     });
   },
 
-  register(
-    name: string,
-    email: string,
-    password: string,
-    birthDate: string,
-  ) {
+  register(body: {
+    name: string;
+    username: string;
+    email: string;
+    password: string;
+    birthDate: string;
+  }) {
     return request<{ user: AuthUser; token: string }>("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({
-        name,
-        email,
-        password,
-        birthDate,
-        acceptedTerms: true,
-      }),
+      body: JSON.stringify({ ...body, acceptedTerms: true }),
     });
+  },
+
+  /** Kullanıcı adı uygunluğu; `name` ile boş `u` gönderilirse öneri döner. */
+  checkUsername(u: string, name?: string) {
+    const qs = new URLSearchParams({ u });
+    if (name) qs.set("name", name);
+    return request<{
+      available: boolean;
+      error?: string;
+      suggestion?: string | null;
+    }>(`/api/auth/username?${qs.toString()}`);
+  },
+
+  searchSocial(q: string) {
+    return request<{
+      users: SocialSearchUser[];
+      posts: SocialPost[];
+      hashtags: Array<{ tag: string; count: number }>;
+    }>(`/api/social/search?q=${encodeURIComponent(q)}`);
   },
 
   absoluteUrl(path?: string | null) {
@@ -172,23 +200,33 @@ export const api = {
   },
 
   getSocialPosts(params?: {
-    mode?: "feed" | "following";
+    mode?: "feed" | "following" | "saved";
     hashtag?: string;
     topic?: string;
     userId?: string;
+    station?: number;
+    brand?: string;
   }) {
     const search = new URLSearchParams();
     if (params?.mode) search.set("mode", params.mode);
     if (params?.hashtag) search.set("hashtag", params.hashtag);
     if (params?.topic) search.set("topic", params.topic);
     if (params?.userId) search.set("userId", params.userId);
+    if (params?.station) search.set("station", String(params.station));
+    if (params?.brand) search.set("brand", params.brand);
     const qs = search.toString();
     return request<{ posts: SocialPost[] }>(
       `/api/social/posts${qs ? `?${qs}` : ""}`,
     );
   },
 
-  createPost(body: { text: string; imageUrl?: string; topicIds?: string[] }) {
+  createPost(body: {
+    text: string;
+    imageUrl?: string;
+    topicIds?: string[];
+    stations?: PostStationTag[];
+    brandIds?: string[];
+  }) {
     return request<{ post: SocialPost }>("/api/social/posts", {
       method: "POST",
       body: JSON.stringify(body),
@@ -335,7 +373,7 @@ export const api = {
     return request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
   },
 
-  updateProfile(body: {
+  async updateProfile(body: {
     name?: string;
     username?: string;
     bio?: string;
@@ -343,10 +381,208 @@ export const api = {
     currentPassword?: string;
     newPassword?: string;
   }) {
-    return request<{ user: AuthUser; token?: string }>("/api/auth/profile", {
+    const d = await request<{ user: AuthUser; token?: string }>("/api/auth/profile", {
       method: "PATCH",
       body: JSON.stringify(body),
     });
+    // Şifre değişince eski oturumlar geçersiz olur; yeni jetonu sakla
+    if (d.token) await setToken(d.token);
+    return d;
+  },
+
+  // --- Hesap ---
+  forgotPassword(email: string) {
+    return request<{ ok: boolean }>("/api/auth/password/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resendVerification() {
+    return request<{ ok: boolean; alreadyVerified?: boolean }>("/api/auth/verify-email/resend", {
+      method: "POST",
+    });
+  },
+
+  verifyEmail(token: string) {
+    return request<{ ok: boolean; email: string }>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  resetPassword(token: string, password: string) {
+    return request<{ ok: boolean }>("/api/auth/password/reset", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    });
+  },
+
+  deleteAccount(password: string) {
+    return request<{ ok: boolean }>("/api/auth/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  // --- Sosyal: tek gönderi, kaydetme, takip listeleri ---
+  getPost(id: string) {
+    return request<{ post: SocialPost }>(`/api/social/posts/${encodeURIComponent(id)}`);
+  },
+
+  toggleSave(postId: string) {
+    return request<{ saved: boolean }>(`/api/social/posts/${postId}/save`, { method: "POST" });
+  },
+
+  getFollows(username: string, type: "followers" | "following") {
+    return request<{ users: FollowListUser[] }>(
+      `/api/social/profile/${encodeURIComponent(username)}/follows?type=${type}`,
+    );
+  },
+
+  searchTags(q: string, geo?: { lat: number; lng: number } | null) {
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    if (geo) {
+      qs.set("lat", String(geo.lat));
+      qs.set("lng", String(geo.lng));
+    }
+    return request<{ stations: PostStationTag[]; brands: PostBrandTag[] }>(`/api/social/tags?${qs.toString()}`);
+  },
+
+  // --- Güvenlik: şikayet & engelleme ---
+  report(body: {
+    targetType: ReportTarget;
+    targetId: string;
+    reason: ReportReason;
+    details?: string;
+    messageText?: string;
+  }) {
+    return request<{ ok: boolean; duplicate?: boolean }>("/api/social/reports", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  setBlocked(userId: string, block: boolean) {
+    return request<{ blocked: boolean }>("/api/social/blocks", {
+      method: "POST",
+      body: JSON.stringify({ userId, block }),
+    });
+  },
+
+  getBlocked() {
+    return request<{ users: BlockedUser[] }>("/api/social/blocks");
+  },
+
+  // --- Bildirimler ---
+  getNotifications(before?: string) {
+    return request<{ notifications: AppNotification[]; unread: number }>(
+      `/api/notifications${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+    );
+  },
+
+  unreadNotifications() {
+    return request<{ unread: number }>("/api/notifications?count=1");
+  },
+
+  markNotificationsRead(ids?: string[]) {
+    return request<{ ok: boolean }>("/api/notifications", {
+      method: "POST",
+      body: JSON.stringify(ids ? { ids } : {}),
+    });
+  },
+
+  // --- İstasyon topluluğu ---
+  getStationCommunity(stationId: number) {
+    return request<StationCommunity>(`/api/stations/${stationId}/community`);
+  },
+
+  reportStationStatus(stationId: number, status: StationStatus, note?: string) {
+    return request<{ ok: boolean }>(`/api/stations/${stationId}/reports`, {
+      method: "POST",
+      body: JSON.stringify({ status, note }),
+    });
+  },
+
+  addStationComment(stationId: number, body: { text: string; rating?: number; imageUrl?: string }) {
+    return request<{ ok: boolean }>(`/api/stations/${stationId}/comments`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  deleteStationComment(commentId: string) {
+    return request<{ ok: boolean }>(`/api/stations/comments/${commentId}`, { method: "DELETE" });
+  },
+
+  // --- Uçtan uca şifreli DM ---
+  registerDmDevice(publicKey: string, label: string) {
+    return request<{ device: { id: string; label: string } }>("/api/dm/devices", {
+      method: "POST",
+      body: JSON.stringify({ publicKey, label }),
+    });
+  },
+
+  getDmDevices(userIds?: string[]) {
+    return request<{ devices: DmDevice[] }>(
+      `/api/dm/devices${userIds?.length ? `?userIds=${userIds.join(",")}` : ""}`,
+    );
+  },
+
+  revokeDmDevice(id: string) {
+    return request<{ ok: boolean }>(`/api/dm/devices/${id}`, { method: "DELETE" });
+  },
+
+  getConversations() {
+    return request<{ conversations: DmConversation[]; unread: number }>("/api/dm/conversations");
+  },
+
+  openConversation(userId: string) {
+    return request<{ id: string }>("/api/dm/conversations", {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  },
+
+  getDmMessages(conversationId: string, deviceId: string, opts?: { after?: string; before?: string }) {
+    const qs = new URLSearchParams({ deviceId });
+    if (opts?.after) qs.set("after", opts.after);
+    if (opts?.before) qs.set("before", opts.before);
+    return request<{
+      other: SocialUser | null;
+      otherLastReadAt: string | null;
+      messages: DmRawMessage[];
+    }>(`/api/dm/conversations/${conversationId}/messages?${qs.toString()}`);
+  },
+
+  /** 409 + stale durumunda hata mesajıyla birlikte `stale` bilgisini döndürür. */
+  async sendDmMessage(conversationId: string, deviceId: string, envelopes: DmEnvelope[]) {
+    const token = await getToken();
+    const res = await fetch(`${apiBaseUrl}/api/dm/conversations/${conversationId}/messages`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ deviceId, envelopes }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      createdAt?: string;
+      error?: string;
+      stale?: boolean;
+    };
+    return { ok: res.ok, status: res.status, ...data };
+  },
+
+  markConversationRead(conversationId: string) {
+    return request<{ ok: boolean }>(`/api/dm/conversations/${conversationId}/read`, { method: "POST" });
+  },
+
+  deleteDmMessage(id: string) {
+    return request<{ ok: boolean }>(`/api/dm/messages/${id}`, { method: "DELETE" });
   },
 
   getFavorites() {

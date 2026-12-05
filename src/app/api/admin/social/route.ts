@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
+import { activeRestrictions } from "@/lib/restrictions";
 
 export async function GET(request: NextRequest) {
   const admin = await requireAdmin();
@@ -23,6 +24,11 @@ export async function GET(request: NextRequest) {
         role: true,
         bannedAt: true,
         banReason: true,
+        bannedUntil: true,
+        postBanUntil: true,
+        commentBanUntil: true,
+        followBanUntil: true,
+        dmBanUntil: true,
         createdAt: true,
         _count: {
           select: { posts: true, stories: true, followers: true },
@@ -31,9 +37,16 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json({
       users: users.map((u) => ({
-        ...u,
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        username: u.username,
+        role: u.role,
+        banReason: u.banReason,
         bannedAt: u.bannedAt?.toISOString() ?? null,
         createdAt: u.createdAt.toISOString(),
+        restrictions: activeRestrictions(u),
+        _count: u._count,
       })),
     });
   }
@@ -182,7 +195,7 @@ export async function POST(request: NextRequest) {
     if (body.action === "unban_user") {
       await prisma.user.update({
         where: { id: body.userId },
-        data: { bannedAt: null, banReason: null },
+        data: { bannedAt: null, bannedUntil: null, banReason: null },
       });
       return NextResponse.json({ ok: true });
     }

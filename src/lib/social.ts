@@ -80,6 +80,23 @@ export function publicUserSelect() {
   } as const;
 }
 
+/** Gönderi listelerinde ortak include (izleyiciye göre kaydetme bilgisi dahil) */
+export function postInclude(viewerId?: string | null) {
+  return {
+    user: { select: publicUserSelect() },
+    likes: { select: { userId: true } },
+    comments: { select: { id: true } },
+    hashtags: { include: { hashtag: { select: { tag: true } } } },
+    topics: {
+      include: { topic: { select: { id: true, name: true, slug: true } } },
+    },
+    stationTags: { select: { stationId: true, name: true, brand: true } },
+    brandTags: { include: { brand: { select: { id: true, name: true } } } },
+    saves: { where: { userId: viewerId ?? "__none__" }, select: { userId: true } },
+    _count: { select: { likes: true, comments: true } },
+  } as const;
+}
+
 export function serializePost<
   T extends {
     id: string;
@@ -97,6 +114,9 @@ export function serializePost<
     comments: unknown[];
     hashtags?: { hashtag: { tag: string } }[];
     topics?: { topic: { id: string; name: string; slug: string } }[];
+    stationTags?: { stationId: number; name: string; brand: string | null }[];
+    brandTags?: { brand: { id: string; name: string } }[];
+    saves?: { userId: string }[];
     _count?: { likes: number; comments: number };
   },
 >(post: T, viewerId?: string | null) {
@@ -116,7 +136,14 @@ export function serializePost<
     likedByMe: viewerId
       ? post.likes.some((l) => l.userId === viewerId)
       : false,
+    savedByMe: viewerId ? (post.saves ?? []).some((s) => s.userId === viewerId) : false,
     hashtags: (post.hashtags ?? []).map((h) => h.hashtag.tag),
     topics: (post.topics ?? []).map((t) => t.topic),
+    stations: (post.stationTags ?? []).map((t) => ({
+      id: t.stationId,
+      name: t.name,
+      brand: t.brand,
+    })),
+    brands: (post.brandTags ?? []).map((t) => t.brand),
   };
 }

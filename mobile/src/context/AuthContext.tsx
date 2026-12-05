@@ -9,18 +9,20 @@ import {
 } from "react";
 import { api, setToken } from "@/src/api/client";
 import type { AuthUser } from "@/src/api/types";
+import { ensureDevice } from "@/src/lib/e2e";
 
 type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   favorites: number[];
   login: (email: string, password: string) => Promise<void>;
-  register: (
-    name: string,
-    email: string,
-    password: string,
-    birthDate: string,
-  ) => Promise<void>;
+  register: (body: {
+    name: string;
+    username: string;
+    email: string;
+    password: string;
+    birthDate: string;
+  }) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshFavorites: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -53,6 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
     }
   }, [refreshFavorites]);
+
+  // Şifreli DM için bu cihazın anahtarını kaydet (kullanıcı değişince bir kez)
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    ensureDevice(userId).catch(() => undefined);
+  }, [userId]);
 
   const setUserLocal = useCallback((next: AuthUser) => {
     setUser(next);
@@ -87,16 +96,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshFavorites]);
 
   const register = useCallback(
-    async (
-      name: string,
-      email: string,
-      password: string,
-      birthDate: string,
-    ) => {
-      const data = await api.register(name, email, password, birthDate);
+    async (body: {
+      name: string;
+      username: string;
+      email: string;
+      password: string;
+      birthDate: string;
+    }) => {
+      const data = await api.register(body);
       await setToken(data.token);
       setUser(data.user);
       await refreshFavorites();
+      return data.user;
     },
     [refreshFavorites],
   );

@@ -1,10 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { api } from "@/src/api/client";
 import type { SocialPost } from "@/src/api/types";
 import { timeAgo } from "@/src/lib/time";
 import { colors, hexA, radius } from "@/src/theme";
+import { confirmBlock, showOptions } from "@/src/lib/actions";
+import { startReport } from "@/src/lib/report";
 import { Avatar } from "./Avatar";
 
 type Props = {
@@ -13,12 +16,94 @@ type Props = {
   onLike: (post: SocialPost) => void;
   onComments: (post: SocialPost) => void;
   onDeleted: (postId: string) => void;
-  onTag?: (filter: { hashtag?: string; topic?: string; label: string }) => void;
+  onTag?: (filter: {
+    hashtag?: string;
+    topic?: string;
+    station?: number;
+    brand?: string;
+    label: string;
+  }) => void;
+  /** Kayıt durumu değişti */
+  onSavedChange?: (postId: string, saved: boolean) => void;
+  /** Gönderi sahibi engellendi */
+  onBlocked?: (userId: string) => void;
 };
 
-export function PostCard({ post, viewerId, onLike, onComments, onDeleted, onTag }: Props) {
+export function postShareUrl(postId: string) {
+  return `${api.baseUrl}/sosyal/p/${postId}`;
+}
+
+/** Gönderi bağlantısını sistem paylaşım menüsüyle paylaşır. */
+export async function sharePost(post: SocialPost) {
+  const url = postShareUrl(post.id);
+  const text = post.text ? `${post.text.slice(0, 120)}${post.text.length > 120 ? "…" : ""}\n` : "";
+  await Share.share(
+    Platform.OS === "ios"
+      ? { url, message: `@${post.user.username} ST Sosyal'de: ${text}` }
+      : { message: `@${post.user.username} ST Sosyal'de: ${text}${url}` },
+  ).catch(() => undefined);
+}
+
+export function PostCard({
+  post,
+  viewerId,
+  onLike,
+  onComments,
+  onDeleted,
+  onTag,
+  onSavedChange,
+  onBlocked,
+}: Props) {
   const router = useRouter();
   const mine = viewerId === post.user.id;
+  const [saved, setSaved] = useState(Boolean(post.savedByMe));
+
+  const toggleSave = () => {
+    if (!viewerId) return router.push("/auth");
+    const next = !saved;
+    setSaved(next);
+    api
+      .toggleSave(post.id)
+      .then((r) => {
+        setSaved(r.saved);
+        onSavedChange?.(post.id, r.saved);
+      })
+      .catch((e) => {
+        setSaved(!next);
+        Alert.alert("Kaydedilemedi", e instanceof Error ? e.message : "Hata");
+      });
+  };
+
+  const openMenu = () => {
+    const opts: Array<{ label: string; destructive?: boolean; onPress: () => void }> = [
+      { label: "Paylaş", onPress: () => void sharePost(post) },
+    ];
+    if (mine) {
+      opts.push({ label: "Gönderiyi sil", destructive: true, onPress: remove });
+    } else {
+      opts.push({
+        label: "Şikayet et",
+        onPress: () => {
+          if (!viewerId) return router.push("/auth");
+          startReport({
+            targetType: "post",
+            targetId: post.id,
+            user: { id: post.user.id, username: post.user.username },
+            onBlocked,
+          });
+        },
+      });
+      opts.push({
+        label: `@${post.user.username} engelle`,
+        destructive: true,
+        onPress: () => {
+          if (!viewerId) return router.push("/auth");
+          confirmBlock(post.user, () => onBlocked?.(post.user.id));
+        },
+      });
+    }
+    showOptions("Gönderi", opts);
+  };
   const openProfile = () =>
     router.push({
       pathname: "/user/[username]",
@@ -66,14 +151,53 @@ export function PostCard({ post, viewerId, onLike, onComments, onDeleted, onTag 
             <Text style={styles.badgeText}>{post.topics[0].name}</Text>
           </Pressable>
         ) : null}
-        {mine ? (
-          <Pressable onPress={remove} hitSlop={8} style={styles.iconBtn}>
-            <Feather name="trash-2" size={15} color={colors.faint} />
-          </Pressable>
-        ) : null}
+        <Pressable onPress={openMenu} hitSlop={8} style={styles.iconBtn} accessibilityLabel="Gönderi seçenekleri">
+          <Feather name="more-horizontal" size={17} color={colors.faint} />
+        </Pressable>
       </View>
 
-      {post.text ? <Text style={styles.text}>{post.text}</Text> : null}
+      {post.text ? (
+        <Pressable
+          onPress={() => router.push({ pathname: "/post/[id]", params: { id: post.id } } as never)}
+        >
+          <Text style={styles.text}>{post.text}</Text>
+        </Pressable>
+      ) : null}
+      {post.stations?.length || post.brands?.length ? (
+        <View style={styles.chips}>
+          {(post.stations ?? []).map((st) => (
+            <Pressable
+              key={st.id}
+              onPress={() =>
+                onTag
+                  ? onTag({ station: st.id, label: st.name })
+                  : router.push({ pathname: "/station-posts", params: { station: String(st.id), label: st.name } } as never)
+              }
+              onLongPress={() => router.push({ pathname: "/(tabs)/map", params: { station: String(st.id) } } as never)}
+              style={styles.chip}
+            >
+              <Feather name="map-pin" size={11} color={colors.social} />
+              <Text style={styles.chipText} numberOfLines={1}>
+                {st.name}
+              </Text>
+            </Pressable>
+          ))}
+          {(post.brands ?? []).map((b) => (
+            <Pressable
+              key={b.id}
+              onPress={() =>
+                onTag
+                  ? onTag({ brand: b.id, label: b.name })
+                  : router.push({ pathname: "/station-posts", params: { brand: b.id, label: b.name } } as never)
+              }
+              style={styles.chip}
+            >
+              <Feather name="briefcase" size={11} color={colors.social} />
+              <Text style={styles.chipText}>{b.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {imageUri ? <Image source={{ uri: imageUri }} style={styles.image} alt="" /> : null}
 
       <View style={styles.actions}>
@@ -100,6 +224,17 @@ export function PostCard({ post, viewerId, onLike, onComments, onDeleted, onTag 
         >
           <Feather name="message-circle" size={15} color={colors.muted} />
           <Text style={styles.count}>{post.commentCount}</Text>
+        </Pressable>
+        <Pressable onPress={() => void sharePost(post)} style={styles.action} hitSlop={4} accessibilityLabel="Paylaş">
+          <Feather name="send" size={15} color={colors.muted} />
+        </Pressable>
+        <Pressable
+          onPress={toggleSave}
+          style={[styles.action, saved && styles.actionOn]}
+          hitSlop={4}
+          accessibilityLabel={saved ? "Kaydedilenlerden çıkar" : "Kaydet"}
+        >
+          <Feather name="bookmark" size={15} color={saved ? colors.ink : colors.muted} />
         </Pressable>
         <View style={styles.tags}>
           {post.hashtags.map((tag) => (
@@ -160,4 +295,17 @@ const styles = StyleSheet.create({
   count: { fontSize: 13, fontWeight: "600", color: colors.muted },
   tags: { flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 },
   tag: { fontSize: 12, fontWeight: "600", color: colors.social },
+  chips: { marginTop: 10, flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    maxWidth: "100%",
+    height: 26,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+  },
+  chipText: { fontSize: 12, fontWeight: "600", color: colors.ink, flexShrink: 1 },
 });

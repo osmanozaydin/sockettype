@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminGate } from "@/components/admin/AdminGate";
+import { type Restrictions, UserModeration } from "@/components/admin/UserModeration";
 
 type Tab = "posts" | "stories" | "users";
 
@@ -42,6 +43,7 @@ type UserRow = {
   role: string;
   bannedAt: string | null;
   banReason: string | null;
+  restrictions: Restrictions;
   _count: { posts: number; stories: number; followers: number };
 };
 
@@ -248,49 +250,16 @@ export default function AdminSocialPage() {
                       <span className="text-[#0654C7]">{u.role}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap gap-2">
-                      {u.bannedAt ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="rounded-lg border border-[#D5DEE8] px-2 py-1 text-xs font-semibold"
-                          onClick={() =>
-                            void act({ action: "unban_user", userId: u.id })
-                          }
-                        >
-                          Ban kaldır
-                        </button>
-                      ) : u.role !== "ADMIN" ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="rounded-lg border border-[#FECACA] px-2 py-1 text-xs font-semibold text-[#C2410C]"
-                          onClick={() =>
-                            void act({
-                              action: "ban_user",
-                              userId: u.id,
-                              reason: "Admin tarafından banlandı",
-                            })
-                          }
-                        >
-                          Banla
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="rounded-lg border border-[#D5DEE8] px-2 py-1 text-xs font-semibold"
-                        onClick={() =>
-                          void act({
-                            action: "delete_user_content",
-                            userId: u.id,
-                          })
-                        }
-                      >
-                        İçerikleri sil
-                      </button>
-                    </div>
+                  <td className="min-w-[320px] px-3 py-2">
+                    <UserModeration
+                      userId={u.id}
+                      isAdmin={u.role === "ADMIN"}
+                      restrictions={u.restrictions}
+                      onDone={(m) => {
+                        setMessage(m);
+                        void load();
+                      }}
+                    />
                   </td>
                 </tr>
               ))}

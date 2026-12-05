@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   AuthUser,
   BrandItem,
@@ -10,8 +10,11 @@ import type {
 import { Check, Plus, Search } from "lucide-react";
 import { Segmented, Sheet } from "@/components/ui/Sheet";
 import { VehicleList } from "@/components/VehiclesModal";
+import { ProfileForm } from "@/components/account/ProfileForm";
+import { BlockedUsers, DeleteAccount } from "@/components/account/AccountSafety";
 
-type Tab = "profile" | "vehicles" | "route" | "brands";
+export type SettingsTab = "profile" | "vehicles" | "route" | "brands";
+type Tab = SettingsTab;
 
 type CatalogVariant = {
   id: string;
@@ -28,8 +31,10 @@ type Props = {
   onClose: () => void;
   onUserUpdated: (user: AuthUser) => void;
   onOpenVehicles?: () => void;
-  onFavoriteBrandsChanged: (brands: BrandItem[]) => void;
+  onFavoriteBrandsChanged?: (brands: BrandItem[]) => void;
   onSettingsChanged?: (settings: UserSettings) => void;
+  initialTab?: SettingsTab;
+  zIndex?: number;
 };
 
 export function SettingsPanel({
@@ -40,11 +45,10 @@ export function SettingsPanel({
   onOpenVehicles: _onOpenVehicles,
   onFavoriteBrandsChanged,
   onSettingsChanged,
+  initialTab = "profile",
+  zIndex,
 }: Props) {
-  const [tab, setTab] = useState<Tab>("profile");
-  const [name, setName] = useState(user.name);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [endSoc, setEndSoc] = useState(20);
   const [chargeTarget, setChargeTarget] = useState(80);
@@ -85,8 +89,7 @@ export function SettingsPanel({
 
   useEffect(() => {
     if (!open) return;
-    setName(user.name);
-    setTab("profile");
+    setTab(initialTab);
     setMessage(null);
     setError(null);
     void (async () => {
@@ -120,7 +123,8 @@ export function SettingsPanel({
         setError("Ayarlar yüklenemedi");
       }
     })();
-  }, [open, user.name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca açılışta
+  }, [open]);
 
   useEffect(() => {
     if (!vehicleBrand) {
@@ -167,35 +171,6 @@ export function SettingsPanel({
     );
   }, [allBrands, brandQuery]);
 
-  async function saveProfile(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          currentPassword: currentPassword || undefined,
-          newPassword: newPassword || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? "Kaydedilemedi");
-        return;
-      }
-      onUserUpdated(data.user);
-      setCurrentPassword("");
-      setNewPassword("");
-      setMessage("Profil güncellendi");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveRouteDefaults() {
     setBusy(true);
     setError(null);
@@ -237,7 +212,7 @@ export function SettingsPanel({
         setError(data.error ?? "Kaydedilemedi");
         return;
       }
-      onFavoriteBrandsChanged(data.brands ?? []);
+      onFavoriteBrandsChanged?.(data.brands ?? []);
       setMessage(
         selectedIds.size
           ? `${selectedIds.size} favori firma kaydedildi`
@@ -265,6 +240,7 @@ export function SettingsPanel({
       eyebrow="Hesap"
       title="Ayarlar"
       maxWidth="max-w-xl"
+      zIndex={zIndex}
       toolbar={
         <Segmented
           className="mb-4"
@@ -278,8 +254,8 @@ export function SettingsPanel({
         />
       }
     >
-      {error && <p className="notice notice-error mb-3">{error}</p>}
-      {message && (
+      {error && tab !== "profile" && <p className="notice notice-error mb-3">{error}</p>}
+      {message && tab !== "profile" && (
         <p className="notice notice-success mb-3">
           <Check size={16} className="mt-0.5 shrink-0" />
           {message}
@@ -287,57 +263,11 @@ export function SettingsPanel({
       )}
 
       {tab === "profile" ? (
-        <form onSubmit={(e) => void saveProfile(e)} className="space-y-4">
-          <div className="panel-2 flex items-center gap-4 p-4">
-            <span
-              className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold text-white"
-              style={{ background: "var(--grad)" }}
-            >
-              {user.name.trim().charAt(0).toLocaleUpperCase("tr-TR")}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[17px] font-semibold">{user.name}</p>
-              <p className="truncate text-sm text-[var(--muted)]">{user.email}</p>
-            </div>
-          </div>
-          <label className="block">
-            <span className="field-label">Ad Soyad</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="field"
-            />
-          </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="field-label">Mevcut şifre</span>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="field"
-                autoComplete="current-password"
-              />
-            </label>
-            <label className="block">
-              <span className="field-label">Yeni şifre</span>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="field"
-                autoComplete="new-password"
-              />
-            </label>
-          </div>
-          <p className="text-xs text-[var(--faint)]">
-            Şifreni değiştirmek istemiyorsan şifre alanlarını boş bırak.
-          </p>
-          <button type="submit" disabled={busy} className="btn btn-primary btn-lg w-full">
-            {busy ? "Kaydediliyor…" : "Değişiklikleri kaydet"}
-          </button>
-        </form>
+        <div className="space-y-4">
+          <ProfileForm key={user.id} user={user} onSaved={onUserUpdated} />
+          <BlockedUsers />
+          <DeleteAccount />
+        </div>
       ) : null}
 
       {tab === "vehicles" ? (

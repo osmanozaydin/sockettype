@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { assertUserNotBanned } from "@/lib/moderation";
+import { isBlockedBetween } from "@/lib/blocks";
+import { notify } from "@/lib/notify";
+import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -10,15 +12,18 @@ export async function POST(_request: NextRequest, context: Ctx) {
   if (!session) {
     return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
   }
-  const ban = await assertUserNotBanned(session.id);
-  if (!ban.ok) {
-    return NextResponse.json({ error: ban.error }, { status: 403 });
+  const g = await gate(session.id, "like");
+  if (!g.ok) {
+    return NextResponse.json({ error: g.error }, { status: g.status });
   }
 
   const { id: postId } = await context.params;
   const post = await prisma.post.findUnique({ where: { id: postId } });
   if (!post) {
     return NextResponse.json({ error: "Gönderi yok" }, { status: 404 });
+  }
+  if (await isBlockedBetween(session.id, post.userId)) {
+    return NextResponse.json({ error: "Bu gönderiyle etkileşemezsin" }, { status: 403 });
   }
 
   const existing = await prisma.like.findUnique({
@@ -32,6 +37,7 @@ export async function POST(_request: NextRequest, context: Ctx) {
   }
 
   await prisma.like.create({ data: { userId: session.id, postId } });
+  await notify({ userId: post.userId, actorId: session.id, type: "like", postId });
   const likeCount = await prisma.like.count({ where: { postId } });
   return NextResponse.json({ liked: true, likeCount });
 }

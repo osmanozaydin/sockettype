@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
+import { hiddenUserIds } from "@/lib/blocks";
+import { moderateSocialContent } from "@/lib/moderation";
+import { notify } from "@/lib/notify";
+import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
 import { publicUserSelect, STORY_TTL_MS } from "@/lib/social";
 import {
@@ -30,8 +33,14 @@ type PublicUser = {
 
 export async function GET() {
   const now = new Date();
+  const session = await getSessionUser();
+  const hidden = await hiddenUserIds(session?.id);
   const stories = await prisma.story.findMany({
-    where: { expiresAt: { gt: now }, user: { bannedAt: null } },
+    where: {
+      expiresAt: { gt: now },
+      user: { bannedAt: null },
+      ...(hidden.length ? { userId: { notIn: hidden } } : {}),
+    },
     // Kullanıcının hikayeleri eskiden yeniye oynar; gruplar en yeni hikayeye göre sıralanır
     orderBy: { createdAt: "asc" },
     include: { user: { select: publicUserSelect() } },
@@ -67,9 +76,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const ban = await assertUserNotBanned(session.id);
-    if (!ban.ok) {
-      return NextResponse.json({ error: ban.error }, { status: 403 });
+    const g = await gate(session.id, "post");
+    if (!g.ok) {
+      return NextResponse.json({ error: g.error }, { status: g.status });
     }
 
     const body = schema.parse(await request.json());
@@ -106,6 +115,17 @@ export async function POST(request: NextRequest) {
       },
       include: { user: { select: publicUserSelect() } },
     });
+
+    for (const o of overlays) {
+      if (o.type === "mention" && o.userId) {
+        await notify({
+          userId: o.userId,
+          actorId: session.id,
+          type: "story_mention",
+          text: "Seni hikayesinde etiketledi",
+        });
+      }
+    }
 
     return NextResponse.json(
       {

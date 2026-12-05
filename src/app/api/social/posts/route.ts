@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { assertUserNotBanned, moderateSocialContent } from "@/lib/moderation";
+import { hiddenUserIds } from "@/lib/blocks";
+import { moderateSocialContent } from "@/lib/moderation";
+import { notifyMentions } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
+import { gate } from "@/lib/restrictions";
 import {
   ensureDefaultTopics,
-  publicUserSelect,
+  postInclude,
   serializePost,
   syncPostHashtags,
 } from "@/lib/social";
@@ -14,59 +17,85 @@ const createSchema = z.object({
   text: z.string().trim().max(2200).default(""),
   imageUrl: z.string().trim().max(2000).optional().or(z.literal("")),
   topicIds: z.array(z.string()).max(5).optional(),
+  /** Etiketlenen şarj istasyonları (EPDK kimliği + görünen ad) */
+  stations: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        name: z.string().trim().min(1).max(160),
+        brand: z.string().trim().max(120).nullable().optional(),
+      }),
+    )
+    .max(3)
+    .optional(),
+  /** Etiketlenen şarj firmaları (ChargingBrand kimliği) */
+  brandIds: z.array(z.string().min(1)).max(3).optional(),
 });
 
 export async function GET(request: NextRequest) {
   const session = await getSessionUser();
-  const mode = request.nextUrl.searchParams.get("mode") ?? "feed";
-  const hashtag = request.nextUrl.searchParams.get("hashtag");
-  const topic = request.nextUrl.searchParams.get("topic");
-  const userId = request.nextUrl.searchParams.get("userId");
-  const limit = Math.min(
-    Number(request.nextUrl.searchParams.get("limit") ?? "30") || 30,
-    50,
-  );
+  const sp = request.nextUrl.searchParams;
+  const mode = sp.get("mode") ?? "feed";
+  const hashtag = sp.get("hashtag");
+  const topic = sp.get("topic");
+  const userId = sp.get("userId");
+  const station = sp.get("station");
+  const brand = sp.get("brand");
+  const limit = Math.min(Number(sp.get("limit") ?? "30") || 30, 50);
+  const before = sp.get("before");
 
-  const notBanned = { user: { bannedAt: null } };
-  let where: Record<string, unknown> = { ...notBanned };
+  const hidden = await hiddenUserIds(session?.id);
+  const base: Record<string, unknown> = {
+    user: { bannedAt: null },
+    ...(hidden.length ? { userId: { notIn: hidden } } : {}),
+    ...(before ? { createdAt: { lt: new Date(before) } } : {}),
+  };
+  let where: Record<string, unknown> = base;
+
+  if (mode === "saved") {
+    if (!session) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+    const saved = await prisma.savedPost.findMany({
+      where: { userId: session.id },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { postId: true },
+    });
+    const order = saved.map((s) => s.postId);
+    const posts = await prisma.post.findMany({
+      where: { ...base, id: { in: order } },
+      include: postInclude(session.id),
+    });
+    posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    return NextResponse.json({ posts: posts.map((p) => serializePost(p, session.id)) });
+  }
 
   if (hashtag) {
     where = {
-      ...notBanned,
-      hashtags: {
-        some: { hashtag: { tag: hashtag.toLocaleLowerCase("tr-TR") } },
-      },
+      ...base,
+      hashtags: { some: { hashtag: { tag: hashtag.toLocaleLowerCase("tr-TR") } } },
     };
   } else if (topic) {
-    where = {
-      ...notBanned,
-      topics: { some: { topic: { slug: topic } } },
-    };
+    where = { ...base, topics: { some: { topic: { slug: topic } } } };
+  } else if (station && Number.isFinite(Number(station))) {
+    where = { ...base, stationTags: { some: { stationId: Number(station) } } };
+  } else if (brand) {
+    where = { ...base, brandTags: { some: { brandId: brand } } };
   } else if (userId) {
-    where = { ...notBanned, userId };
+    where = hidden.includes(userId) ? { id: "__none__" } : { ...base, userId };
   } else if (mode === "following" && session) {
     const follows = await prisma.follow.findMany({
       where: { followerId: session.id },
       select: { followingId: true },
     });
-    const ids = follows.map((f) => f.followingId);
-    where = { ...notBanned, userId: { in: [...ids, session.id] } };
+    const ids = follows.map((f) => f.followingId).filter((id) => !hidden.includes(id));
+    where = { ...base, userId: { in: [...ids, session.id] } };
   }
 
   const posts = await prisma.post.findMany({
     where,
     orderBy: { createdAt: "desc" },
     take: limit,
-    include: {
-      user: { select: publicUserSelect() },
-      likes: { select: { userId: true } },
-      comments: { select: { id: true } },
-      hashtags: { include: { hashtag: { select: { tag: true } } } },
-      topics: {
-        include: { topic: { select: { id: true, name: true, slug: true } } },
-      },
-      _count: { select: { likes: true, comments: true } },
-    },
+    include: postInclude(session?.id),
   });
 
   return NextResponse.json({
@@ -81,18 +110,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const ban = await assertUserNotBanned(session.id);
-    if (!ban.ok) {
-      return NextResponse.json({ error: ban.error }, { status: 403 });
+    const g = await gate(session.id, "post");
+    if (!g.ok) {
+      return NextResponse.json({ error: g.error }, { status: g.status });
     }
 
     await ensureDefaultTopics();
     const body = createSchema.parse(await request.json());
     if (!body.text && !body.imageUrl) {
-      return NextResponse.json(
-        { error: "Metin ya da görsel ekleyin" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Metin ya da görsel ekleyin" }, { status: 400 });
     }
     const moderation = await moderateSocialContent({
       text: body.text,
@@ -106,43 +132,46 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const brandIds = body.brandIds?.length
+      ? (
+          await prisma.chargingBrand.findMany({
+            where: { id: { in: body.brandIds } },
+            select: { id: true },
+          })
+        ).map((b) => b.id)
+      : [];
+    const stations = [...new Map((body.stations ?? []).map((s) => [s.id, s])).values()];
+
     const post = await prisma.post.create({
       data: {
         userId: session.id,
         text: body.text,
         imageUrl: body.imageUrl || null,
         topics: body.topicIds?.length
+          ? { create: body.topicIds.map((topicId) => ({ topicId })) }
+          : undefined,
+        stationTags: stations.length
           ? {
-              create: body.topicIds.map((topicId) => ({ topicId })),
+              create: stations.map((s) => ({
+                stationId: s.id,
+                name: s.name,
+                brand: s.brand ?? null,
+              })),
             }
           : undefined,
+        brandTags: brandIds.length
+          ? { create: brandIds.map((brandId) => ({ brandId })) }
+          : undefined,
       },
-      include: {
-        user: { select: publicUserSelect() },
-        likes: { select: { userId: true } },
-        comments: { select: { id: true } },
-        hashtags: { include: { hashtag: { select: { tag: true } } } },
-        topics: {
-          include: { topic: { select: { id: true, name: true, slug: true } } },
-        },
-        _count: { select: { likes: true, comments: true } },
-      },
+      select: { id: true },
     });
 
     await syncPostHashtags(post.id, body.text);
+    await notifyMentions({ text: body.text, actorId: session.id, postId: post.id });
 
     const refreshed = await prisma.post.findUniqueOrThrow({
       where: { id: post.id },
-      include: {
-        user: { select: publicUserSelect() },
-        likes: { select: { userId: true } },
-        comments: { select: { id: true } },
-        hashtags: { include: { hashtag: { select: { tag: true } } } },
-        topics: {
-          include: { topic: { select: { id: true, name: true, slug: true } } },
-        },
-        _count: { select: { likes: true, comments: true } },
-      },
+      include: postInclude(session.id),
     });
 
     return NextResponse.json(

@@ -14,6 +14,7 @@ import { useKeyboardHeight } from "@/src/hooks/useKeyboardHeight";
 import { openDirections, shareStationOrRoute } from "@/src/lib/share";
 import { colors } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
+import { StationCommunity } from "./StationCommunity";
 
 type Props = {
   station: StationSummary;
@@ -216,6 +217,13 @@ export function StationSheet({
               ))}
             </View>
           ) : null}
+          <StationCommunity
+            key={station.id}
+            stationId={station.id}
+            stationName={title}
+            loggedIn={loggedIn}
+            onRequireAuth={onRequireAuth}
+          />
         </ScrollView>
       ) : null}
     </View>

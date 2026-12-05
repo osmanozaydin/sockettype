@@ -1,27 +1,26 @@
 import { Feather } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, setToken } from "@/src/api/client";
+import { api } from "@/src/api/client";
 import type { SocialPost, SocialProfile } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
-import { colors, eyebrow, mono, radius, shadow } from "@/src/theme";
+import { colors, eyebrow, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
+import { ProfileForm } from "@/src/components/account/ProfileForm";
+import { confirmBlock, showOptions } from "@/src/lib/actions";
+import { startReport } from "@/src/lib/report";
 import { Avatar } from "./Avatar";
 import { CommentsSheet } from "./CommentsSheet";
 import { PostCard } from "./PostCard";
@@ -30,7 +29,7 @@ import { PostCard } from "./PostCard";
 export function ProfileView({ username, showBack }: { username?: string; showBack?: boolean }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, setUserLocal } = useAuth();
+  const { user } = useAuth();
   const key = username ?? user?.username ?? user?.id ?? null;
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [posts, setPosts] = useState<SocialPost[]>([]);
@@ -118,6 +117,49 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
       .catch(() => undefined);
   };
 
+  const openMenu = () => {
+    if (!profile) return;
+    if (!user) {
+      router.push("/auth");
+      return;
+    }
+    const opts: Array<{ label: string; destructive?: boolean; onPress: () => void }> = [
+      {
+        label: "Şikayet et",
+        onPress: () =>
+          startReport({
+            targetType: "user",
+            targetId: profile.id,
+            user: { id: profile.id, username: profile.username },
+            onBlocked: () => void load(),
+          }),
+      },
+    ];
+    if (profile.blockedByMe) {
+      opts.push({ label: "Engeli kaldır", onPress: unblock });
+    } else {
+      opts.push({
+        label: `@${profile.username} engelle`,
+        destructive: true,
+        onPress: () => confirmBlock(profile, () => void load()),
+      });
+    }
+    showOptions(`@${profile.username}`, opts);
+  };
+
+  const unblock = () => {
+    if (!profile) return;
+    api
+      .setBlocked(profile.id, false)
+      .then(() => load())
+      .catch((e) => setError(e instanceof Error ? e.message : "Engel kaldırılamadı"));
+  };
+
+  const openFollows = (type: "followers" | "following") => {
+    if (!profile) return;
+    router.push({ pathname: "/follows", params: { username: profile.username, type } } as never);
+  };
+
   const header = (
     <View>
       {showBack ? (
@@ -151,7 +193,24 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
                 <Feather name="edit-2" size={14} color={colors.ink} />
                 <Text style={styles.ghostText}>Düzenle</Text>
               </Pressable>
+            ) : profile.blockedByMe ? (
+              <Pressable style={styles.ghost} onPress={unblock}>
+                <Feather name="slash" size={14} color={colors.ink} />
+                <Text style={styles.ghostText}>Engeli kaldır</Text>
+              </Pressable>
             ) : (
+              <View style={styles.topActions}>
+              <Pressable
+                style={styles.ghostIcon}
+                onPress={() =>
+                  user
+                    ? router.push({ pathname: "/messages", params: { to: profile.id } } as never)
+                    : router.push("/auth")
+                }
+                accessibilityLabel="Mesaj gönder"
+              >
+                <Feather name="send" size={14} color={colors.ink} />
+              </Pressable>
               <Pressable
                 disabled={followBusy}
                 style={profile.following ? styles.ghost : styles.follow}
@@ -166,6 +225,14 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
                   {profile.following ? "Takiptesin" : "Takip et"}
                 </Text>
               </Pressable>
+              <Pressable
+                style={styles.ghostIcon}
+                onPress={openMenu}
+                accessibilityLabel="Profil seçenekleri"
+              >
+                <Feather name="more-horizontal" size={15} color={colors.ink} />
+              </Pressable>
+              </View>
             )}
           </View>
           <Text style={styles.name}>{profile.name}</Text>
@@ -181,17 +248,39 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
           <View style={styles.stats}>
             {(
               [
-                ["Gönderi", profile.postsCount],
-                ["Takipçi", profile.followersCount],
-                ["Takip", profile.followingCount],
+                ["Gönderi", profile.postsCount, null],
+                ["Takipçi", profile.followersCount, "followers"],
+                ["Takip", profile.followingCount, "following"],
               ] as const
-            ).map(([label, value], i) => (
-              <View key={label} style={[styles.stat, i > 0 && styles.statDivider]}>
+            ).map(([label, value, type], i) => (
+              <Pressable
+                key={label}
+                disabled={!type}
+                onPress={() => type && openFollows(type)}
+                style={[styles.stat, i > 0 && styles.statDivider]}
+              >
                 <Text style={styles.statValue}>{value}</Text>
                 <Text style={eyebrow}>{label}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
+          {profile.isMe ? (
+            <View style={styles.links}>
+              <Pressable style={styles.linkBtn} onPress={() => router.push("/saved" as never)}>
+                <Feather name="bookmark" size={14} color={colors.ink} />
+                <Text style={styles.ghostText}>Kaydedilenler</Text>
+              </Pressable>
+              <Pressable style={styles.linkBtn} onPress={() => router.push("/messages" as never)}>
+                <Feather name="send" size={14} color={colors.ink} />
+                <Text style={styles.ghostText}>Mesajlar</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {profile.blockedByMe ? (
+            <Text style={styles.blockedNote}>
+              Bu kullanıcıyı engelledin. Gönderilerini görmez, seninle etkileşemez.
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -249,8 +338,12 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
               setProfile((p) => (p ? { ...p, postsCount: Math.max(0, p.postsCount - 1) } : p));
             }}
             onTag={(f) =>
-              router.navigate({ pathname: "/(tabs)/social", params: f } as never)
+              router.navigate({
+                pathname: "/(tabs)/social",
+                params: { ...f, station: f.station != null ? String(f.station) : undefined },
+              } as never)
             }
+            onBlocked={() => void load()}
           />
         )}
       />
@@ -276,20 +369,31 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
           onRequestClose={() => setEditOpen(false)}
         >
           {editOpen ? (
-            <EditProfile
-              profile={profile}
-              onClose={() => setEditOpen(false)}
-              onSaved={async (next, token) => {
-                if (token) await setToken(token);
-                setUserLocal(next);
-                setEditOpen(false);
-                if (username && next.username && next.username !== username) {
-                  router.setParams({ username: next.username } as never);
-                } else {
-                  void load();
-                }
-              }}
-            />
+            <View style={{ flex: 1, backgroundColor: colors.bg }}>
+              <View style={styles.sheetHead}>
+                <Pressable onPress={() => setEditOpen(false)} hitSlop={8}>
+                  <Text style={styles.sheetCancel}>Kapat</Text>
+                </Pressable>
+                <Text style={styles.sheetTitle}>Profili düzenle</Text>
+                <View style={{ width: 44 }} />
+              </View>
+              <ScrollView
+                contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets
+              >
+                <ProfileForm
+                  onSaved={(next) => {
+                    setEditOpen(false);
+                    if (username && next.username && next.username !== username) {
+                      router.setParams({ username: next.username } as never);
+                    } else {
+                      void load();
+                    }
+                  }}
+                />
+              </ScrollView>
+            </View>
           ) : null}
         </Modal>
       ) : null}
@@ -297,161 +401,32 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
   );
 }
 
-type SavedUser = Awaited<ReturnType<typeof api.updateProfile>>["user"];
-
-function EditProfile({
-  profile,
-  onClose,
-  onSaved,
-}: {
-  profile: SocialProfile;
-  onClose: () => void;
-  onSaved: (user: SavedUser, token?: string) => void | Promise<void>;
-}) {
-  const [name, setName] = useState(profile.name);
-  const [username, setUsername] = useState(profile.username);
-  const [bio, setBio] = useState(profile.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl);
-  const [busy, setBusy] = useState<"save" | "avatar" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function pickAvatar() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setError("Galeri izni gerekli");
-      return;
-    }
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.7,
-      base64: true,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (picked.canceled || !picked.assets[0]?.base64) return;
-    const asset = picked.assets[0];
-    setBusy("avatar");
-    setError(null);
-    try {
-      const { url } = await api.uploadImage(
-        `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`,
-        "avatars",
-      );
-      setAvatarUrl(url);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Yükleme başarısız");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function save() {
-    setBusy("save");
-    setError(null);
-    try {
-      const d = await api.updateProfile({
-        name: name.trim(),
-        username: username.trim(),
-        bio: bio.trim(),
-        avatarUrl,
-      });
-      await onSaved(d.user, d.token);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Kaydedilemedi");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <View style={styles.sheetHead}>
-        <Pressable onPress={onClose} hitSlop={8}>
-          <Text style={styles.sheetCancel}>Vazgeç</Text>
-        </Pressable>
-        <Text style={styles.sheetTitle}>Profili düzenle</Text>
-        <Pressable onPress={() => void save()} disabled={busy !== null} hitSlop={8}>
-          {busy === "save" ? (
-            <ActivityIndicator color={colors.social} />
-          ) : (
-            <Text style={styles.sheetSave}>Kaydet</Text>
-          )}
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={{ alignItems: "center", gap: 10 }}>
-          <Avatar name={name || profile.name} src={avatarUrl} size={84} />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable style={styles.ghost} onPress={() => void pickAvatar()} disabled={busy !== null}>
-              {busy === "avatar" ? (
-                <ActivityIndicator size="small" color={colors.ink} />
-              ) : (
-                <Feather name="camera" size={14} color={colors.ink} />
-              )}
-              <Text style={styles.ghostText}>Fotoğraf seç</Text>
-            </Pressable>
-            {avatarUrl ? (
-              <Pressable style={styles.ghost} onPress={() => setAvatarUrl(null)}>
-                <Text style={styles.ghostText}>Kaldır</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-
-        <Field label="Ad soyad">
-          <TextInput value={name} onChangeText={setName} maxLength={80} style={styles.field} />
-        </Field>
-        <Field label="Kullanıcı adı" hint="3-24 karakter; harf, rakam ve _">
-          <TextInput
-            value={username}
-            onChangeText={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={24}
-            style={[styles.field, { fontFamily: mono }]}
-          />
-        </Field>
-        <Field label="Biyografi" hint={`${bio.length}/160`}>
-          <TextInput
-            value={bio}
-            onChangeText={setBio}
-            maxLength={160}
-            multiline
-            placeholder="Hangi aracı kullanıyorsun, nerelere gidiyorsun?"
-            placeholderTextColor={colors.faint}
-            style={[styles.field, { minHeight: 90, paddingTop: 10, textAlignVertical: "top" }]}
-          />
-        </Field>
-        {error ? <Text style={styles.inlineError}>{error}</Text> : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-        <Text style={styles.fieldLabel}>{label}</Text>
-        {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  topActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ghostIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm + 2,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+  },
+  links: { marginTop: 12, flexDirection: "row", gap: 8 },
+  linkBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 36,
+    borderRadius: radius.sm + 2,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+  },
+  blockedNote: { marginTop: 12, fontSize: 13, color: colors.muted },
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   back: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 10, alignSelf: "flex-start" },
@@ -551,17 +526,4 @@ const styles = StyleSheet.create({
   },
   sheetCancel: { fontSize: 15, color: colors.muted },
   sheetTitle: { fontSize: 16, fontWeight: "600", color: colors.ink },
-  sheetSave: { fontSize: 15, fontWeight: "600", color: colors.social },
-  fieldLabel: { fontSize: 13, fontWeight: "600", color: colors.ink2 },
-  fieldHint: { fontSize: 12, color: colors.faint },
-  field: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-    color: colors.ink,
-    fontSize: 15,
-  },
 });

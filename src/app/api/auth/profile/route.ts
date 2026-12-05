@@ -8,18 +8,14 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { bioSchema, isReservedUsername, USERNAME_HINT, USERNAME_RE } from "@/lib/username";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   currentPassword: z.string().min(1).optional(),
   newPassword: z.string().min(6).max(100).optional(),
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9_]{3,24}$/, "Kullanıcı adı 3-24 karakter; harf, rakam ve _ olmalı")
-    .optional(),
-  bio: z.string().trim().max(160, "Biyografi en fazla 160 karakter").optional(),
+  username: z.string().trim().toLowerCase().regex(USERNAME_RE, USERNAME_HINT).optional(),
+  bio: bioSchema.optional(),
   avatarUrl: z.string().trim().max(2000).nullable().optional(),
 });
 
@@ -31,6 +27,7 @@ function publicAuthUser(u: {
   bio: string | null;
   avatarUrl: string | null;
   birthDate: Date | null;
+  emailVerified: boolean;
 }) {
   return {
     id: u.id,
@@ -40,6 +37,7 @@ function publicAuthUser(u: {
     bio: u.bio,
     avatarUrl: u.avatarUrl,
     birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null,
+    emailVerified: u.emailVerified,
   };
 }
 
@@ -59,12 +57,16 @@ export async function PATCH(request: NextRequest) {
     const data: {
       name?: string;
       passwordHash?: string;
+      sessionVersion?: { increment: number };
       username?: string;
       bio?: string | null;
       avatarUrl?: string | null;
     } = {};
 
     if (body.username && body.username !== user.username) {
+      if (isReservedUsername(body.username)) {
+        return NextResponse.json({ error: "Bu kullanıcı adı kullanılamaz" }, { status: 400 });
+      }
       const taken = await prisma.user.findUnique({
         where: { username: body.username },
         select: { id: true },
@@ -105,6 +107,8 @@ export async function PATCH(request: NextRequest) {
         );
       }
       data.passwordHash = await hashPassword(body.newPassword);
+      // Diğer cihazlardaki oturumlar kapanır; bu cihaz yeni token alır
+      data.sessionVersion = { increment: 1 };
     }
 
     if (!Object.keys(data).length) {

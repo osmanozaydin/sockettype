@@ -1,5 +1,6 @@
 "use client";
 
+import { StationCommunity } from "@/components/StationCommunity";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -378,6 +379,16 @@ export function StationDetailPanel({
                   )}
                 </div>
               )}
+
+              {station ? (
+                <StationCommunity
+                  key={station.id}
+                  stationId={station.id}
+                  stationName={station.title}
+                  user={user}
+                  onRequireAuth={onRequireAuth}
+                />
+              ) : null}
             </div>
           )}
         </div>

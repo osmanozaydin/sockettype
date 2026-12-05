@@ -67,6 +67,7 @@ export function StoryEditor({
   const [camera, setCamera] = useState(false);
   const [muted, setMuted] = useState(true);
   const [sharing, setSharing] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -99,8 +100,9 @@ export function StoryEditor({
       setError("Fotoğraf ya da video seç");
       return;
     }
-    if (file.size > (type === "video" ? 60 : 8) * 1024 * 1024) {
-      setError(type === "video" ? "Video en fazla 60 MB olabilir" : "Görsel en fazla 8 MB olabilir");
+    // Büyük dosyalar yüklemeden önce küçültülür; yalnızca aşırı büyükleri reddet
+    if (file.size > (type === "video" ? 500 : 60) * 1024 * 1024) {
+      setError(type === "video" ? "Video çok büyük (en fazla 500 MB)" : "Görsel çok büyük");
       return;
     }
     setError(null);
@@ -216,7 +218,7 @@ export function StoryEditor({
     setSharing(true);
     setError(null);
     try {
-      const url = await uploadFile(media.file, "stories");
+      const url = await uploadFile(media.file, "stories", (r) => setProgress(r));
       const res = await fetch("/api/social/stories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -239,6 +241,7 @@ export function StoryEditor({
       setError(err instanceof Error ? err.message : "Hikaye paylaşılamadı");
     } finally {
       setSharing(false);
+      setProgress(null);
     }
   }
 
@@ -432,7 +435,7 @@ export function StoryEditor({
             className="flex h-11 items-center gap-2 rounded-full bg-white pl-1.5 pr-3.5 font-bold text-[#15171a] disabled:opacity-70"
           >
             <Avatar name={me.name} src={me.avatarUrl} size={28} />
-            Hikayene ekle
+            {progress !== null && progress < 1 ? `Hazırlanıyor %${Math.round(progress * 100)}` : "Hikayene ekle"}
             {sharing ? <Loader2 size={16} className="animate-spin" /> : <ChevronRight size={17} />}
           </button>
         ) : null}

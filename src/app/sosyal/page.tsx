@@ -13,8 +13,10 @@ import {
   ImagePlus,
   Loader2,
   Map as MapIcon,
+  MapPin,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Users,
   X,
@@ -25,12 +27,17 @@ import { CommentsSheet } from "@/components/social/CommentsSheet";
 import { PostCard } from "@/components/social/PostCard";
 import { StoryEditor } from "@/components/social/StoryEditor";
 import { StoryViewer } from "@/components/social/StoryViewer";
+import { SocialSearch } from "@/components/social/SocialSearch";
+import { SocialNavButtons } from "@/components/social/SocialNavButtons";
+import { TagChips, TagPicker, type BrandTag, type StationTag } from "@/components/social/TagPicker";
+import { AccountNotices } from "@/components/account/AccountNotices";
 import {
-  uploadImage,
+  uploadFile,
   type PostItem,
   type StoryGroup,
 } from "@/components/social/types";
 import type { AuthUser } from "@/lib/types";
+import { ensureDevice } from "@/lib/e2e";
 
 type Discover = {
   hashtags: Array<{ tag: string; count: number }>;
@@ -92,8 +99,19 @@ function SosyalView() {
     // /sosyal?hashtag=… ya da ?topic=… ile gelindiyse filtreyi uygula
     const tag = searchParams.get("hashtag");
     const topic = searchParams.get("topic");
+    const station = searchParams.get("station");
+    const brand = searchParams.get("brand");
     if (tag) return { query: `hashtag=${encodeURIComponent(tag)}`, label: `#${tag}` };
     if (topic) return { query: `topic=${encodeURIComponent(topic)}`, label: topic };
+    if (station) {
+      return {
+        query: `station=${encodeURIComponent(station)}`,
+        label: searchParams.get("label") ?? "İstasyon gönderileri",
+      };
+    }
+    if (brand) {
+      return { query: `brand=${encodeURIComponent(brand)}`, label: searchParams.get("label") ?? "Firma gönderileri" };
+    }
     return null;
   });
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -103,6 +121,9 @@ function SosyalView() {
   const [text, setText] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [topicId, setTopicId] = useState("");
+  const [tagStations, setTagStations] = useState<StationTag[]>([]);
+  const [tagBrands, setTagBrands] = useState<BrandTag[]>([]);
+  const [tagPicker, setTagPicker] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -111,6 +132,8 @@ function SosyalView() {
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"post" | "image" | "story" | null>(null);
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
+  const searching = search.trim().length > 0;
 
   const applyMeta = useCallback((m: Awaited<ReturnType<typeof fetchMeta>>) => {
     setUser(m.user);
@@ -155,6 +178,12 @@ function SosyalView() {
     };
   }, [postQuery]);
 
+  // Başkaları sana şifreli mesaj gönderebilsin diye bu tarayıcıyı cihaz olarak kaydet
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void ensureDevice(userId).catch(() => undefined);
+  }, [userId]);
+
   function requireAuth() {
     setAuthOpen(true);
   }
@@ -173,6 +202,8 @@ function SosyalView() {
           text,
           imageUrl,
           topicIds: topicId ? [topicId] : [],
+          stations: tagStations,
+          brandIds: tagBrands.map((b) => b.id),
         }),
       });
       const data = await res.json();
@@ -180,6 +211,8 @@ function SosyalView() {
       setText("");
       setImageUrl("");
       setTopicId("");
+      setTagStations([]);
+      setTagBrands([]);
       setFilter(null);
       setPosts((prev) => [data.post, ...prev.filter((p) => p.id !== data.post.id)]);
       void refreshMeta();
@@ -209,9 +242,16 @@ function SosyalView() {
     const params = new URLSearchParams(query);
     const tag = params.get("hashtag");
     const topic = params.get("topic");
+    const station = params.get("station");
+    const brand = params.get("brand");
+    const all = posts;
     const label = tag
       ? `#${tag}`
-      : (discover?.topics.find((t) => t.slug === topic)?.name ?? topic ?? "");
+      : station
+        ? (all.flatMap((p) => p.stations ?? []).find((s) => String(s.id) === station)?.name ?? "İstasyon")
+        : brand
+          ? (all.flatMap((p) => p.brands ?? []).find((b) => b.id === brand)?.name ?? "Firma")
+          : (discover?.topics.find((t) => t.slug === topic)?.name ?? topic ?? "");
     setFilter({ query, label });
     setTab("feed");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -236,12 +276,16 @@ function SosyalView() {
       />
       <main className="mx-auto grid max-w-6xl gap-8 px-4 pb-20 pt-6 md:px-6 md:pt-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0">
-          <div className="px-1">
-            <p className="eyebrow">Topluluk</p>
-            <h1 className="font-display mt-2 text-[32px] leading-none md:text-[40px]">
-              ST <span className="text-[var(--pink)]">Sosyal</span>
-            </h1>
+          <div className="flex items-end justify-between gap-3 px-1">
+            <div>
+              <p className="eyebrow">Topluluk</p>
+              <h1 className="font-display mt-2 text-[32px] leading-none md:text-[40px]">
+                ST <span className="text-[var(--pink)]">Sosyal</span>
+              </h1>
+            </div>
+            <SocialNavButtons signedIn={Boolean(user)} unread={user?.unreadNotifications ?? 0} />
           </div>
+          <AccountNotices user={user} className="mt-4" />
 
           {/* Hikayeler */}
           <div className="no-scrollbar -mx-4 mt-5 flex gap-3.5 overflow-x-auto px-5 pb-2 md:mx-0 md:px-1">
@@ -287,8 +331,44 @@ function SosyalView() {
             ))}
           </div>
 
+          <div className="search-wrap mt-4">
+            <Search size={17} />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Kişi, gönderi ya da #etiket ara"
+              className="field"
+              aria-label="ST Sosyal'de ara"
+              enterKeyHint="search"
+            />
+            {searching ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-[var(--faint)] hover:text-[var(--ink)]"
+                aria-label="Aramayı temizle"
+              >
+                <X size={15} />
+              </button>
+            ) : null}
+          </div>
+
+          {searching ? (
+            <SocialSearch
+              query={search}
+              viewerId={user?.id ?? null}
+              onRequireAuth={requireAuth}
+              onComments={(p) => setCommentsFor(p.id)}
+              onTag={(q) => {
+                setSearch("");
+                applyFilter(q);
+              }}
+            />
+          ) : null}
+
           <Segmented
-            className="mt-4"
+            className={searching ? "hidden" : "mt-4"}
             value={tab}
             onChange={setTab}
             items={[
@@ -307,7 +387,7 @@ function SosyalView() {
             </p>
           ) : null}
 
-          {tab === "feed" ? (
+          {!searching && tab === "feed" ? (
             <>
               <form onSubmit={createPost} className="panel mt-4 p-4">
                 <div className="flex gap-3">
@@ -346,6 +426,12 @@ function SosyalView() {
                     </button>
                   </div>
                 ) : null}
+                <TagChips
+                  stations={tagStations}
+                  brands={tagBrands}
+                  onRemoveStation={(id) => setTagStations((x) => x.filter((s) => s.id !== id))}
+                  onRemoveBrand={(id) => setTagBrands((x) => x.filter((b) => b.id !== id))}
+                />
                 <div className="mt-3 flex items-center gap-2 border-t border-[var(--line)] pt-3 sm:ml-[50px]">
                   <label
                     className="btn btn-quiet btn-sm btn-icon cursor-pointer text-[var(--pink)]"
@@ -372,7 +458,7 @@ function SosyalView() {
                         e.target.value = "";
                         if (!file) return;
                         setBusy("image");
-                        void uploadImage(file, "social")
+                        void uploadFile(file, "social")
                           .then(setImageUrl)
                           .catch((err) =>
                             setMessage(err instanceof Error ? err.message : "Yükleme başarısız"),
@@ -381,6 +467,15 @@ function SosyalView() {
                       }}
                     />
                   </label>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm btn-icon text-[var(--pink)]"
+                    aria-label="İstasyon ya da firma etiketle"
+                    title="İstasyon / firma etiketle"
+                    onClick={() => (user ? setTagPicker(true) : requireAuth())}
+                  >
+                    <MapPin size={17} />
+                  </button>
                   <label className="chip relative min-w-0 cursor-pointer pr-8">
                     <Hash size={13} />
                     <span className="truncate">
@@ -494,6 +589,11 @@ function SosyalView() {
                       onComments={(p) => setCommentsFor(p.id)}
                       onDeleted={(id) => setPosts((prev) => prev.filter((p) => p.id !== id))}
                       onTag={applyFilter}
+                      onBlocked={(uid) => {
+                        setPosts((prev) => prev.filter((p) => p.user.id !== uid));
+                        void refreshMeta();
+                      }}
+                      onRequireAuth={requireAuth}
                     />
                   ))
                 )}
@@ -501,7 +601,7 @@ function SosyalView() {
             </>
           ) : null}
 
-          {tab === "discover" ? (
+          {!searching && tab === "discover" ? (
             <div className="mt-5 space-y-4">
               <div className="panel overflow-hidden">
                 <div className="card-head">
@@ -569,7 +669,7 @@ function SosyalView() {
             </div>
           ) : null}
 
-          {tab === "topics" ? (
+          {!searching && tab === "topics" ? (
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {(discover?.topics ?? []).map((topic) => (
                 <button
@@ -662,6 +762,17 @@ function SosyalView() {
           onChanged={() => void refreshMeta()}
         />
       ) : null}
+
+      <TagPicker
+        open={tagPicker}
+        onClose={() => setTagPicker(false)}
+        stations={tagStations}
+        brands={tagBrands}
+        onChange={(n) => {
+          setTagStations(n.stations);
+          setTagBrands(n.brands);
+        }}
+      />
 
       <CommentsSheet
         postId={commentsFor}

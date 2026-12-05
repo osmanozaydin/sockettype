@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { Flag, Send, Trash2 } from "lucide-react";
+import { ReportDialog, type ReportRequest } from "./ReportDialog";
 import { Sheet } from "@/components/ui/Sheet";
 import { Avatar } from "@/components/ui/Avatar";
 import { timeAgo } from "@/lib/time";
@@ -32,6 +33,7 @@ function CommentsPanel({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<ReportRequest | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,11 +163,32 @@ function CommentsPanel({
                 >
                   <Trash2 size={14} />
                 </button>
+              ) : canComment ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReport({
+                      targetType: "comment",
+                      targetId: c.id,
+                      user: { id: c.user.id, username: c.user.username },
+                    })
+                  }
+                  className="btn btn-quiet btn-sm btn-icon shrink-0 text-[var(--faint)] opacity-0 transition group-hover:opacity-100 focus:opacity-100 max-sm:opacity-100"
+                  aria-label="Yorumu şikayet et"
+                  title="Şikayet et"
+                >
+                  <Flag size={13} />
+                </button>
               ) : null}
             </li>
           ))}
         </ul>
       )}
+      <ReportDialog
+        request={report}
+        onClose={() => setReport(null)}
+        onBlocked={(uid) => setComments((prev) => (prev ?? []).filter((c) => c.user.id !== uid))}
+      />
     </Sheet>
   );
 }

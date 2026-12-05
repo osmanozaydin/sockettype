@@ -6,9 +6,12 @@ import {
   hashPassword,
   setSessionCookie,
 } from "@/lib/auth";
+import { isMailConfigured, sendVerificationEmail } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { issueToken } from "@/lib/tokens";
 import { makeUsernameBase } from "@/lib/slug";
 import { ensureUniqueUsername } from "@/lib/social";
+import { bioSchema, usernameSchema } from "@/lib/username";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -16,6 +19,9 @@ const schema = z.object({
   password: z.string().min(6).max(100),
   birthDate: z.string().trim().min(8).max(12),
   acceptedTerms: z.literal(true),
+  /** ST Sosyal kimliği. Eski uygulama sürümleri göndermez; o zaman addan üretilir. */
+  username: usernameSchema.optional(),
+  bio: bioSchema.optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -44,16 +50,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const username = await ensureUniqueUsername(
-      makeUsernameBase(body.name, email),
-    );
+    let username: string;
+    if (body.username) {
+      const taken = await prisma.user.findUnique({
+        where: { username: body.username },
+        select: { id: true },
+      });
+      if (taken) {
+        return NextResponse.json(
+          { error: "Bu kullanıcı adı alınmış", field: "username" },
+          { status: 409 },
+        );
+      }
+      username = body.username;
+    } else {
+      username = await ensureUniqueUsername(makeUsernameBase(body.name, email));
+    }
 
     const user = await prisma.user.create({
       data: {
         name: body.name,
         email,
         username,
+        bio: body.bio || null,
         birthDate,
+        emailVerified: false,
         passwordHash: await hashPassword(body.password),
       },
     });
@@ -67,13 +88,39 @@ export async function POST(request: NextRequest) {
     const token = await createSessionToken(authUser);
     await setSessionCookie(token);
 
-    return NextResponse.json({ user: authUser, token });
+    // Doğrulama e-postası; gönderilemezse kayıt yine tamamlanır, sonra tekrar istenebilir
+    let verificationSent = false;
+    if (isMailConfigured()) {
+      try {
+        await sendVerificationEmail(user.email, user.name, await issueToken(user.id, "verify_email"));
+        verificationSent = true;
+      } catch (e) {
+        console.error("[register] doğrulama e-postası", e);
+      }
+    }
+
+    return NextResponse.json({
+      user: {
+        ...authUser,
+        bio: user.bio,
+        avatarUrl: user.avatarUrl,
+        birthDate: user.birthDate ? user.birthDate.toISOString().slice(0, 10) : null,
+        emailVerified: user.emailVerified,
+      },
+      token,
+      verificationSent,
+    });
   } catch (error) {
     if (error instanceof z.ZodError) {
+      const issue = error.issues[0];
+      const field = issue?.path[0];
       return NextResponse.json(
         {
           error:
-            "Geçersiz kayıt bilgileri. Doğum tarihi ve kullanım koşulları onayı zorunludur.",
+            field === "username" || field === "bio"
+              ? issue.message
+              : "Geçersiz kayıt bilgileri. Doğum tarihi ve kullanım koşulları onayı zorunludur.",
+          field,
         },
         { status: 400 },
       );
