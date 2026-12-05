@@ -269,17 +269,30 @@ export const api = {
       name: file.name ?? `upload.${ext ?? "bin"}`,
     } as unknown as Blob);
     form.append("folder", folder);
-    const res = await fetch(`${apiBaseUrl}/api/upload`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    // SDK 58'de global fetch expo/fetch; React Native'in {uri} dosya parçalarını
+    // desteklemiyor ("Unsupported FormDataPart implementation"). XMLHttpRequest
+    // RN'nin kendi ağ katmanını kullanır ve dosyayı diskten akıtarak yükler.
+    const { status, body } = await new Promise<{ status: number; body: string }>(
+      (resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${apiBaseUrl}/api/upload`);
+        xhr.setRequestHeader("Accept", "application/json");
+        if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+        xhr.timeout = 120_000;
+        xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+        xhr.onerror = () => reject(new Error("Bağlantı hatası, yükleme yapılamadı."));
+        xhr.ontimeout = () => reject(new Error("Yükleme zaman aşımına uğradı."));
+        xhr.send(form);
       },
-      body: form,
-    });
-    const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-    if (!res.ok || !data.url) {
-      throw new Error(data.error ?? `Yükleme başarısız (${res.status})`);
+    );
+    let data: { url?: string; error?: string } = {};
+    try {
+      data = JSON.parse(body) as typeof data;
+    } catch {
+      // gövde JSON değil
+    }
+    if (status < 200 || status >= 300 || !data.url) {
+      throw new Error(data.error ?? `Yükleme başarısız (${status})`);
     }
     return { url: data.url };
   },
