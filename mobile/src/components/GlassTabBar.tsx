@@ -16,6 +16,11 @@ type TabItem = {
   label: string;
 };
 
+/**
+ * Expo Router 58: özel tabBar'a `navigation` verilmiyor; yalnızca state,
+ * descriptors ve navigateToTab(routeKey) geliyor. Alt sekmeler (sosyal,
+ * ayarlar) için expo-router `router` kullanılıyor.
+ */
 type Props = {
   state: {
     index: number;
@@ -23,22 +28,9 @@ type Props = {
   };
   descriptors: Record<string, { options: { title?: string } }>;
   navigateToTab?: (routeKey: string) => void;
-  navigation?: {
-    navigate: (name: string, params?: Record<string, unknown>) => void;
-    emit?: (event: {
-      type: string;
-      target: string;
-      canPreventDefault: boolean;
-    }) => { defaultPrevented?: boolean };
-  };
 };
 
-export function GlassTabBar({
-  state,
-  descriptors,
-  navigateToTab,
-  navigation,
-}: Props) {
+export function GlassTabBar({ state, descriptors, navigateToTab }: Props) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
@@ -47,28 +39,17 @@ export function GlassTabBar({
 
   const goMain = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
-    if (!route) {
-      navigation?.navigate(name);
-      return;
-    }
-    if (navigateToTab) {
+    if (route && navigateToTab) {
       navigateToTab(route.key);
       return;
     }
-    navigation?.navigate(name);
+    router.navigate((name === "index" ? "/(tabs)" : `/(tabs)/${name}`) as never);
   };
 
   const goSocial = (screen: SocialScreen) => {
-    // Parent Tabs → nested Social Tabs: screen param şart
-    try {
-      navigation?.navigate("social", { screen });
-      return;
-    } catch {
-      // fallback below
-    }
-    const href =
-      screen === "index" ? "/(tabs)/social" : `/(tabs)/social/${screen}`;
-    router.navigate(href as never);
+    router.navigate(
+      (screen === "index" ? "/(tabs)/social" : `/(tabs)/social/${screen}`) as never,
+    );
   };
 
   const socialFocus = (part: SocialScreen) => {
@@ -79,8 +60,7 @@ export function GlassTabBar({
         (pathname.includes("/social") &&
           !pathname.includes("/social/discover") &&
           !pathname.includes("/social/create") &&
-          !pathname.includes("/social/profile") &&
-          !pathname.includes("/social/u/"))
+          !pathname.includes("/social/profile"))
       );
     }
     return pathname.includes(`/social/${part}`);
@@ -141,12 +121,9 @@ export function GlassTabBar({
           focused,
           onPress: () => {
             if (focused) {
-              if (route.name === "settings") {
-                navigation?.navigate("settings", { screen: "index" });
-              }
-              if (route.name === "social") {
-                goSocial("index");
-              }
+              // Aynı sekmeye tekrar dokunma: alt ekrandan köke dön
+              if (route.name === "settings") router.navigate("/(tabs)/settings" as never);
+              if (route.name === "social") goSocial("index");
               return;
             }
             if (route.name === "social") {

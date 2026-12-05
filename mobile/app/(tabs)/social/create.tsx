@@ -40,12 +40,17 @@ export default function SocialCreateScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (params.mode === "story") setMode("story");
+      if (params.mode === "story") {
+        // Akıştaki "Hikayen"den gelindi: bir kez hikaye moduna geç, parametreyi temizle
+        setMode("story");
+        setImageUrl(null);
+        router.setParams({ mode: undefined } as never);
+      }
       api
         .getDiscover()
         .then((d) => setTopics(d.topics.map((t) => ({ id: t.id, name: t.name }))))
         .catch(() => setTopics([]));
-    }, [params.mode]),
+    }, [params.mode, router]),
   );
 
   async function pickAndUpload(source: "library" | "camera") {

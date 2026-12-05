@@ -207,7 +207,7 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
         ListHeaderComponent={header}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: glassTabClearance(insets) + 24,
+          paddingBottom: showBack ? insets.bottom + 24 : glassTabClearance(insets) + 24,
           paddingHorizontal: 16,
           gap: 12,
         }}

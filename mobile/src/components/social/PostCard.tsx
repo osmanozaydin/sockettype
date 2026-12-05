@@ -21,7 +21,7 @@ export function PostCard({ post, viewerId, onLike, onComments, onDeleted, onTag 
   const mine = viewerId === post.user.id;
   const openProfile = () =>
     router.push({
-      pathname: "/(tabs)/social/u/[username]",
+      pathname: "/user/[username]",
       params: { username: post.user.username },
     } as never);
 

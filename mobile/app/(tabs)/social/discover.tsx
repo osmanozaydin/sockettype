@@ -152,7 +152,7 @@ export default function SocialDiscoverScreen() {
                   key={p.id}
                   onPress={() =>
                     router.push({
-                      pathname: "/(tabs)/social/u/[username]",
+                      pathname: "/user/[username]",
                       params: { username: p.user.username },
                     } as never)
                   }

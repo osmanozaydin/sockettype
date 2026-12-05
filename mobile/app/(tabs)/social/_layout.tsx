@@ -3,7 +3,9 @@ import { colors } from "@/src/theme";
 
 /**
  * Sosyal "uygulama içinde uygulama" — kendi alt sekmeleri parent GlassTabBar
- * üzerinden yönetilir; burada tab bar gizli.
+ * üzerinden yönetilir; burada tab bar gizli. Başka kullanıcıların profili
+ * kök Stack'te (`/user/[username]`) açılır: Expo Router 58'de gizli
+ * sekmeler (href: null) odaklanınca ilk sekmeye yönlendirilir.
  */
 export default function SocialLayout() {
   return (
@@ -19,10 +21,6 @@ export default function SocialLayout() {
       <Tabs.Screen name="discover" options={{ title: "Keşfet" }} />
       <Tabs.Screen name="create" options={{ title: "Paylaş" }} />
       <Tabs.Screen name="profile" options={{ title: "Profil" }} />
-      <Tabs.Screen
-        name="u/[username]"
-        options={{ href: null, title: "Profil" }}
-      />
     </Tabs>
   );
 }

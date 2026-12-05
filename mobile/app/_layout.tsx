@@ -31,6 +31,7 @@ export default function RootLayout() {
           <Stack.Screen name="news/index" options={{ title: "EV Haberleri" }} />
           <Stack.Screen name="news/[slug]" options={{ title: "Haber" }} />
           <Stack.Screen name="legal/[slug]" options={{ title: "Sözleşme" }} />
+          <Stack.Screen name="user/[username]" options={{ headerShown: false }} />
         </Stack>
       </RouteBridgeProvider>
     </AuthProvider>
