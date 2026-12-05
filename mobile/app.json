@@ -57,8 +57,8 @@
         "expo-image-picker",
         {
           "photosPermission": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
-          "cameraPermission": "ST Sosyal'de fotoğraf çekip paylaşmak için kamerana erişim gerekir.",
-          "microphonePermission": false
+          "cameraPermission": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
+          "microphonePermission": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir."
         }
       ],
       "expo-video",
