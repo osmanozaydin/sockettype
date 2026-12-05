@@ -6,7 +6,8 @@ on:
 jobs:
   build-and-upload:
     name: Build IPA + TestFlight
-    runs-on: macos-15
+    # Expo SDK 58 / ExpoModulesJSI needs Swift 6.2+ (Xcode 26+)
+    runs-on: macos-26
     timeout-minutes: 120
     defaults:
       run:
@@ -31,14 +32,24 @@ jobs:
 
       - name: Select Xcode
         run: |
-          if [ -d /Applications/Xcode_16.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
-          elif [ -d /Applications/Xcode_16.1.app ]; then
-            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
-          else
-            sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-          fi
+          ls /Applications | grep -i Xcode || true
+          # Prefer newest Xcode 26.x (Swift 6.2+/6.3); ExpoModulesJSI Package.swift requires tools 6.2
+          for c in \
+            /Applications/Xcode_26.6.app \
+            /Applications/Xcode_26.5.app \
+            /Applications/Xcode_26.4.app \
+            /Applications/Xcode_26.3.app \
+            /Applications/Xcode_26.2.app \
+            /Applications/Xcode_26.app \
+            /Applications/Xcode.app
+          do
+            if [ -d "$c" ]; then
+              sudo xcode-select -s "$c/Contents/Developer"
+              break
+            fi
+          done
           xcodebuild -version
+          swift --version
 
       - name: Import signing certificate
         uses: apple-actions/import-codesign-certs@v3
