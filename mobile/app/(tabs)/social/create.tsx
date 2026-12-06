@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import { compressImage } from "@/src/lib/media";
 import * as ImagePicker from "expo-image-picker";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -20,7 +20,8 @@ import { api } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
 import { Avatar } from "@/src/components/social/Avatar";
 import { TagChips, TagPicker } from "@/src/components/social/TagPicker";
-import type { PostBrandTag, PostStationTag } from "@/src/api/types";
+import { RouteChip, RoutePicker } from "@/src/components/social/RouteShare";
+import type { PostBrandTag, PostStationTag, SavedRouteSummary } from "@/src/api/types";
 import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
@@ -39,6 +40,25 @@ export default function SocialCreateScreen() {
   const [tagOpen, setTagOpen] = useState(false);
   const [tagStations, setTagStations] = useState<PostStationTag[]>([]);
   const [tagBrands, setTagBrands] = useState<PostBrandTag[]>([]);
+  const [shareRoute, setShareRoute] = useState<SavedRouteSummary | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false);
+  // Rotalar sekmesindeki “Paylaş” ile gelindiyse rotayı ekle
+  const { shareRoute: shareRouteId } = useLocalSearchParams<{ shareRoute?: string }>();
+  useEffect(() => {
+    if (!shareRouteId) return;
+    let cancelled = false;
+    api
+      .getSavedRoutes()
+      .then((d) => {
+        const hit = d.routes.find((r) => r.id === shareRouteId);
+        if (!cancelled && hit) setShareRoute(hit);
+      })
+      .catch(() => undefined);
+    router.setParams({ shareRoute: undefined } as never);
+    return () => {
+      cancelled = true;
+    };
+  }, [shareRouteId, router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -91,14 +111,16 @@ export default function SocialCreateScreen() {
     setBusy("submit");
     setError(null);
     try {
-      if (!text.trim() && !imageUrl) throw new Error("Metin ya da görsel ekle");
+      if (!text.trim() && !imageUrl && !shareRoute) throw new Error("Metin, görsel ya da rota ekle");
       await api.createPost({
         text: text.trim(),
         imageUrl: imageUrl ?? undefined,
         topicIds: topicId ? [topicId] : undefined,
         stations: tagStations.length ? tagStations : undefined,
         brandIds: tagBrands.length ? tagBrands.map((b) => b.id) : undefined,
+        routeId: shareRoute?.id,
       });
+      setShareRoute(null);
       setText("");
       setTagStations([]);
       setTagBrands([]);
@@ -132,7 +154,7 @@ export default function SocialCreateScreen() {
     );
   }
 
-  const canSubmit = Boolean(text.trim() || imageUrl);
+  const canSubmit = Boolean(text.trim() || imageUrl || shareRoute);
   const previewUri = api.absoluteUrl(imageUrl);
 
   return (
@@ -214,6 +236,10 @@ export default function SocialCreateScreen() {
               <Feather name="map-pin" size={17} color={colors.social} />
               <Text style={styles.toolText}>Etiketle</Text>
             </Pressable>
+            <Pressable style={styles.tool} disabled={busy !== null} onPress={() => setRouteOpen(true)}>
+              <Feather name="navigation" size={17} color={colors.social} />
+              <Text style={styles.toolText}>Rota</Text>
+            </Pressable>
             <Text style={styles.counter}>
               {text.length}/2200
             </Text>
@@ -226,6 +252,7 @@ export default function SocialCreateScreen() {
           onRemoveStation={(id) => setTagStations((p) => p.filter((s) => s.id !== id))}
           onRemoveBrand={(id) => setTagBrands((p) => p.filter((b) => b.id !== id))}
         />
+        {shareRoute ? <RouteChip route={shareRoute} onRemove={() => setShareRoute(null)} /> : null}
 
         {topics.length > 0 ? (
           <>
@@ -264,6 +291,7 @@ export default function SocialCreateScreen() {
           )}
         </Pressable>
       </ScrollView>
+      <RoutePicker visible={routeOpen} onClose={() => setRouteOpen(false)} onPick={setShareRoute} />
       <TagPicker
         visible={tagOpen}
         onClose={() => setTagOpen(false)}
@@ -331,6 +359,7 @@ const styles = StyleSheet.create({
   },
   tools: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 10,

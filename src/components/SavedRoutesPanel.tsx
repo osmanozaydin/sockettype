@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bookmark, Clock, Route as RouteIcon, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Bookmark, Clock, Route as RouteIcon, Share2, Trash2, Zap } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { formatDuration } from "@/lib/route-planner";
 import type { RoutePlan, SavedRouteSummary } from "@/lib/types";
@@ -117,6 +118,14 @@ export function SavedRoutesPanel({ open, onClose, onOpenRoute }: Props) {
                   Haritada aç
                   <ArrowRight size={15} />
                 </button>
+                <Link
+                  href={`/sosyal?shareRoute=${r.id}`}
+                  className="btn btn-social btn-sm"
+                  title="ST Sosyal'de paylaş"
+                >
+                  <Share2 size={14} />
+                  Paylaş
+                </Link>
                 <button
                   type="button"
                   onClick={() => void remove(r.id)}

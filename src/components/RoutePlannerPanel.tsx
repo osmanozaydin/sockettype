@@ -89,6 +89,12 @@ export function RoutePlannerPanel({
   onClose,
 }: Props) {
   const [step, setStep] = useState<Step>("form");
+  // Dışarıdan gelen plan (kayıtlı ya da ST Sosyal'de paylaşılan rota) doğrudan sonuç adımında açılır
+  const [seenPlan, setSeenPlan] = useState(plan);
+  if (plan !== seenPlan) {
+    setSeenPlan(plan);
+    if (plan && step !== "result") setStep("result");
+  }
   const [vehicleId, setVehicleId] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [destResults, setDestResults] = useState<GeoPlace[]>([]);

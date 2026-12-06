@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { extractHashtags } from "@/lib/slug";
+import { postRouteSelect, serializePostRoute } from "@/lib/post-route";
 
 export const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -92,6 +93,7 @@ export function postInclude(viewerId?: string | null) {
     },
     stationTags: { select: { stationId: true, name: true, brand: true } },
     brandTags: { include: { brand: { select: { id: true, name: true } } } },
+    route: { select: postRouteSelect },
     saves: { where: { userId: viewerId ?? "__none__" }, select: { userId: true } },
     _count: { select: { likes: true, comments: true } },
   } as const;
@@ -116,6 +118,7 @@ export function serializePost<
     topics?: { topic: { id: string; name: string; slug: string } }[];
     stationTags?: { stationId: number; name: string; brand: string | null }[];
     brandTags?: { brand: { id: string; name: string } }[];
+    route?: Parameters<typeof serializePostRoute>[0];
     saves?: { userId: string }[];
     _count?: { likes: number; comments: number };
   },
@@ -145,5 +148,6 @@ export function serializePost<
       brand: t.brand,
     })),
     brands: (post.brandTags ?? []).map((t) => t.brand),
+    route: serializePostRoute(post.route),
   };
 }

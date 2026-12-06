@@ -12,7 +12,8 @@ export type NotificationType =
   | "dm"
   | "moderation"
   | "report_resolved"
-  | "missed_call";
+  | "missed_call"
+  | "route_save";
 
 /**
  * Bildirim oluşturur. Kendine bildirim gitmez, engellenen kullanıcılar
@@ -31,7 +32,7 @@ export async function notify(n: {
     if (n.actorId && n.actorId === n.userId) return;
     if (n.actorId && (await isBlockedBetween(n.actorId, n.userId))) return;
 
-    if (n.type === "like" || n.type === "follow" || n.type === "dm") {
+    if (n.type === "like" || n.type === "follow" || n.type === "dm" || n.type === "route_save") {
       const dup = await prisma.notification.findFirst({
         where: {
           userId: n.userId,

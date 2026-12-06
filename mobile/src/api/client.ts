@@ -232,7 +232,7 @@ export const api = {
   },
 
   getSocialPosts(params?: {
-    mode?: "feed" | "following" | "saved";
+    mode?: "feed" | "following" | "saved" | "routes";
     hashtag?: string;
     topic?: string;
     userId?: string;
@@ -258,11 +258,22 @@ export const api = {
     topicIds?: string[];
     stations?: PostStationTag[];
     brandIds?: string[];
+    routeId?: string;
   }) {
     return request<{ post: SocialPost }>("/api/social/posts", {
       method: "POST",
       body: JSON.stringify(body),
     });
+  },
+
+  /** Paylaşılan rotanın tam planı (haritada açmak için). */
+  getPostRoutePlan(postId: string) {
+    return request<{ title: string; plan: RoutePlan }>(`/api/social/posts/${postId}/route-plan`);
+  },
+
+  /** Paylaşılan rotayı kendi kayıtlı rotalarına ekler. */
+  savePostRoute(postId: string) {
+    return request<{ routeId: string; saveCount: number }>(`/api/social/posts/${postId}/route-plan`, { method: "POST" });
   },
 
   deletePost(postId: string) {

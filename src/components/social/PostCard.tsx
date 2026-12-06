@@ -19,6 +19,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { sharePostLink, socialApi } from "@/lib/social-client";
 import { timeAgo } from "@/lib/time";
 import { ReportDialog, type ReportRequest } from "./ReportDialog";
+import { SharedRouteCard } from "./RouteShare";
 import type { PostItem } from "./types";
 
 type Props = {
@@ -232,6 +233,15 @@ export function PostCard({
             </button>
           ))}
         </div>
+      ) : null}
+      {post.route ? (
+        <SharedRouteCard
+          postId={post.id}
+          route={post.route}
+          mine={mine}
+          loggedIn={Boolean(viewerId)}
+          onRequireAuth={onRequireAuth}
+        />
       ) : null}
       {post.imageUrl ? (
         <div className="px-4 pt-3">

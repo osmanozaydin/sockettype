@@ -18,6 +18,8 @@ export type PendingMapRoute = {
 type RouteBridgeValue = {
   pending: PendingMapRoute | null;
   openSavedRoute: (route: SavedRouteSummary) => void;
+  /** Herhangi bir planı (ör. ST Sosyal'de paylaşılan rota) haritada aç */
+  openPlan: (plan: RoutePlan, title?: string) => void;
   consumePending: () => PendingMapRoute | null;
 };
 
@@ -28,17 +30,19 @@ export function RouteBridgeProvider({ children }: { children: ReactNode }) {
   const pendingRef = useRef<PendingMapRoute | null>(null);
   const keyRef = useRef(0);
 
-  const openSavedRoute = useCallback((route: SavedRouteSummary) => {
-    if (!route.plan) return;
+  const openPlan = useCallback((plan: RoutePlan, title?: string) => {
     keyRef.current += 1;
-    const next: PendingMapRoute = {
-      key: keyRef.current,
-      plan: route.plan,
-      title: route.title,
-    };
+    const next: PendingMapRoute = { key: keyRef.current, plan, title };
     pendingRef.current = next;
     setPending(next);
   }, []);
+
+  const openSavedRoute = useCallback(
+    (route: SavedRouteSummary) => {
+      if (route.plan) openPlan(route.plan, route.title);
+    },
+    [openPlan],
+  );
 
   const consumePending = useCallback(() => {
     const taken = pendingRef.current;
@@ -48,8 +52,8 @@ export function RouteBridgeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ pending, openSavedRoute, consumePending }),
-    [pending, openSavedRoute, consumePending],
+    () => ({ pending, openSavedRoute, openPlan, consumePending }),
+    [pending, openSavedRoute, openPlan, consumePending],
   );
 
   return (

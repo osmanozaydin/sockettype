@@ -22,6 +22,7 @@ const META: Record<string, { icon: keyof typeof Feather.glyphMap; tone: string }
   moderation: { icon: "shield", tone: colors.danger },
   report_resolved: { icon: "check-circle", tone: colors.teal },
   missed_call: { icon: "phone-missed", tone: colors.danger },
+  route_save: { icon: "navigation", tone: colors.teal },
 };
 
 type Item = AppNotification & { resolved?: "accepted" | "declined"; backRequested?: boolean };
@@ -52,6 +53,8 @@ function describe(n: Item) {
       return "sana yeni bir mesaj gönderdi.";
     case "missed_call":
       return "seni aradı (cevapsız sesli arama).";
+    case "route_save":
+      return `paylaştığın rotayı kaydetti${n.text ? `: ${n.text}` : "."}`;
     default:
       return n.text ?? "";
   }

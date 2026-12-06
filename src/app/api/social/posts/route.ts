@@ -7,6 +7,8 @@ import { moderateSocialContent } from "@/lib/moderation";
 import { notifyMentions } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { gate } from "@/lib/restrictions";
+import { buildPostRoute } from "@/lib/post-route";
+import type { RoutePlan } from "@/lib/types";
 import {
   ensureDefaultTopics,
   postInclude,
@@ -31,6 +33,8 @@ const createSchema = z.object({
     .optional(),
   /** Etiketlenen şarj firmaları (ChargingBrand kimliği) */
   brandIds: z.array(z.string().min(1)).max(3).optional(),
+  /** Paylaşılan kayıtlı rota (yalnızca kendi rotası) */
+  routeId: z.string().min(1).max(64).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -83,6 +87,8 @@ export async function GET(request: NextRequest) {
     where = { ...base, brandTags: { some: { brandId: brand } } };
   } else if (userId) {
     where = hidden.includes(userId) ? { id: "__none__" } : { ...base, userId };
+  } else if (mode === "routes") {
+    where = { ...base, route: { isNot: null } };
   } else if (mode === "following" && session) {
     const follows = await prisma.follow.findMany({
       where: { followerId: session.id },
@@ -118,8 +124,14 @@ export async function POST(request: NextRequest) {
 
     await ensureDefaultTopics();
     const body = createSchema.parse(await request.json());
-    if (!body.text && !body.imageUrl) {
-      return NextResponse.json({ error: "Metin ya da görsel ekleyin" }, { status: 400 });
+    const saved = body.routeId
+      ? await prisma.savedRoute.findFirst({ where: { id: body.routeId, userId: session.id } })
+      : null;
+    if (body.routeId && !saved) {
+      return NextResponse.json({ error: "Rota bulunamadı" }, { status: 404 });
+    }
+    if (!body.text && !body.imageUrl && !saved) {
+      return NextResponse.json({ error: "Metin, görsel ya da rota ekleyin" }, { status: 400 });
     }
     const moderation = await moderateSocialContent({
       text: body.text,
@@ -162,6 +174,16 @@ export async function POST(request: NextRequest) {
           : undefined,
         brandTags: brandIds.length
           ? { create: brandIds.map((brandId) => ({ brandId })) }
+          : undefined,
+        route: saved
+          ? {
+              create: buildPostRoute({
+                title: saved.title,
+                originLabel: saved.originLabel,
+                destinationLabel: saved.destinationLabel,
+                plan: JSON.parse(saved.planJson) as RoutePlan,
+              }),
+            }
           : undefined,
       },
       select: { id: true },

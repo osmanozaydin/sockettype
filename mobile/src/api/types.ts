@@ -199,7 +199,28 @@ export type SocialPost = {
   topics: Array<{ id: string; name: string; slug: string }>;
   stations?: PostStationTag[];
   brands?: PostBrandTag[];
+  route?: SharedRoute | null;
   user: SocialUser;
+};
+
+/** Gönderide paylaşılan rotanın hafif önizlemesi. */
+export type RoutePreview = {
+  line: [number, number][];
+  stops: { lat: number; lng: number; title: string; brand: string }[];
+  origin: { lat: number; lng: number };
+  destination: { lat: number; lng: number };
+};
+
+export type SharedRoute = {
+  title: string;
+  originLabel: string;
+  destinationLabel: string;
+  distanceKm: number;
+  durationSec: number;
+  stopCount: number;
+  saveCount: number;
+  brands: string[];
+  preview: RoutePreview;
 };
 
 export type PostStationTag = { id: number; name: string; brand: string | null };

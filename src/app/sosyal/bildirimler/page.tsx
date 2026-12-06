@@ -9,6 +9,7 @@ import {
   Heart,
   MessageCircle,
   PhoneMissed,
+  Route,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -49,6 +50,7 @@ const ICON: Record<string, { icon: React.ReactNode; tone: string }> = {
   moderation: { icon: <ShieldAlert size={12} />, tone: "#c2410c" },
   report_resolved: { icon: <ShieldCheck size={12} />, tone: "#15803d" },
   missed_call: { icon: <PhoneMissed size={12} />, tone: "#dc2626" },
+  route_save: { icon: <Route size={12} />, tone: "#12925c" },
 };
 
 function describe(n: Notification) {
@@ -77,6 +79,8 @@ function describe(n: Notification) {
       return "sana yeni bir mesaj gönderdi.";
     case "missed_call":
       return "seni aradı (cevapsız sesli arama).";
+    case "route_save":
+      return `paylaştığın rotayı kaydetti${n.text ? `: ${n.text}` : "."}`;
     default:
       return n.text ?? "";
   }

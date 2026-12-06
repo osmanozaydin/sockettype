@@ -18,7 +18,7 @@ import type { SavedRouteSummary } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { useRouteBridge } from "@/src/context/RouteBridgeContext";
 import { formatDuration } from "@/src/lib/navigation";
-import { colors, gradients, eyebrow } from "@/src/theme";
+import { colors, gradients, eyebrow, hexA } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
 export default function RoutesScreen() {
@@ -175,6 +175,15 @@ export default function RoutesScreen() {
                   <Feather name="arrow-right" size={16} color={colors.onAccent} />
                 </Pressable>
                 <Pressable
+                  style={styles.shareBtn}
+                  onPress={() =>
+                    router.navigate({ pathname: "/(tabs)/social/create", params: { shareRoute: r.id } } as never)
+                  }
+                  accessibilityLabel="ST Sosyal'de paylaş"
+                >
+                  <Feather name="share-2" size={17} color={colors.social} />
+                </Pressable>
+                <Pressable
                   style={styles.dangerBtn}
                   onPress={() => void remove(r.id)}
                 >
@@ -290,4 +299,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
   },
   dangerText: { color: colors.danger, fontWeight: "700" },
+  shareBtn: {
+    width: 48,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: hexA(colors.social, 0.22),
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: hexA(colors.social, 0.08),
+  },
 });

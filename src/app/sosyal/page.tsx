@@ -14,6 +14,7 @@ import {
   Loader2,
   Map as MapIcon,
   MapPin,
+  Route as RouteIcon,
   Plus,
   RefreshCw,
   Search,
@@ -30,13 +31,14 @@ import { StoryViewer } from "@/components/social/StoryViewer";
 import { SocialSearch } from "@/components/social/SocialSearch";
 import { SocialNavButtons } from "@/components/social/SocialNavButtons";
 import { TagChips, TagPicker, type BrandTag, type StationTag } from "@/components/social/TagPicker";
+import { RouteChip, RoutePicker, toAttachment, type RouteAttachment } from "@/components/social/RouteShare";
 import { AccountNotices } from "@/components/account/AccountNotices";
 import {
   uploadFile,
   type PostItem,
   type StoryGroup,
 } from "@/components/social/types";
-import type { AuthUser } from "@/lib/types";
+import type { AuthUser, SavedRouteSummary } from "@/lib/types";
 import { ensureDevice } from "@/lib/e2e";
 
 type Discover = {
@@ -93,8 +95,10 @@ export default function SosyalPage() {
 
 function SosyalView() {
   const [tab, setTab] = useState<"feed" | "discover" | "topics">("feed");
-  const [scope, setScope] = useState<"all" | "following">("all");
   const searchParams = useSearchParams();
+  const [scope, setScope] = useState<"all" | "following" | "routes">(() =>
+    searchParams.get("tab") === "routes" ? "routes" : "all",
+  );
   const [filter, setFilter] = useState<Filter>(() => {
     // /sosyal?hashtag=… ya da ?topic=… ile gelindiyse filtreyi uygula
     const tag = searchParams.get("hashtag");
@@ -124,6 +128,8 @@ function SosyalView() {
   const [tagStations, setTagStations] = useState<StationTag[]>([]);
   const [tagBrands, setTagBrands] = useState<BrandTag[]>([]);
   const [tagPicker, setTagPicker] = useState(false);
+  const [shareRoute, setShareRoute] = useState<RouteAttachment | null>(null);
+  const [routePicker, setRoutePicker] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -141,7 +147,7 @@ function SosyalView() {
     setDiscover(m.discover);
   }, []);
 
-  const postQuery = filter?.query ?? `mode=${scope === "following" ? "following" : "feed"}`;
+  const postQuery = filter?.query ?? `mode=${scope === "all" ? "feed" : scope}`;
   const loadingPosts = loadedQuery !== postQuery;
 
   const reloadPosts = useCallback((query: string) => {
@@ -178,8 +184,26 @@ function SosyalView() {
     };
   }, [postQuery]);
 
-  // Başkaları sana şifreli mesaj gönderebilsin diye bu tarayıcıyı cihaz olarak kaydet
   const userId = user?.id;
+
+  // Kayıtlı rotalardan “Paylaş” ile gelindiyse (/sosyal?shareRoute=ID) rotayı oluşturucuya ekle
+  const shareRouteId = searchParams.get("shareRoute");
+  useEffect(() => {
+    if (!userId || !shareRouteId) return;
+    let cancelled = false;
+    void fetch("/api/saved-routes")
+      .then((r) => (r.ok ? r.json() : { routes: [] }))
+      .then((d: { routes?: SavedRouteSummary[] }) => {
+        const found = d.routes?.find((r) => r.id === shareRouteId);
+        if (!cancelled && found) setShareRoute(toAttachment(found));
+        window.history.replaceState(null, "", "/sosyal");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, shareRouteId]);
+
+  // Başkaları sana şifreli mesaj gönderebilsin diye bu tarayıcıyı cihaz olarak kaydet
   useEffect(() => {
     if (userId) void ensureDevice(userId).catch(() => undefined);
   }, [userId]);
@@ -191,7 +215,7 @@ function SosyalView() {
   async function createPost(e: FormEvent) {
     e.preventDefault();
     if (!user) return requireAuth();
-    if (!text.trim() && !imageUrl) return;
+    if (!text.trim() && !imageUrl && !shareRoute) return;
     setMessage(null);
     setBusy("post");
     try {
@@ -204,6 +228,7 @@ function SosyalView() {
           topicIds: topicId ? [topicId] : [],
           stations: tagStations,
           brandIds: tagBrands.map((b) => b.id),
+          routeId: shareRoute?.id,
         }),
       });
       const data = await res.json();
@@ -213,6 +238,7 @@ function SosyalView() {
       setTopicId("");
       setTagStations([]);
       setTagBrands([]);
+      setShareRoute(null);
       setFilter(null);
       setPosts((prev) => [data.post, ...prev.filter((p) => p.id !== data.post.id)]);
       void refreshMeta();
@@ -432,6 +458,7 @@ function SosyalView() {
                   onRemoveStation={(id) => setTagStations((x) => x.filter((s) => s.id !== id))}
                   onRemoveBrand={(id) => setTagBrands((x) => x.filter((b) => b.id !== id))}
                 />
+                {shareRoute ? <RouteChip route={shareRoute} onRemove={() => setShareRoute(null)} /> : null}
                 <div className="mt-3 flex items-center gap-2 border-t border-[var(--line)] pt-3 sm:ml-[50px]">
                   <label
                     className="btn btn-quiet btn-sm btn-icon cursor-pointer text-[var(--pink)]"
@@ -476,6 +503,15 @@ function SosyalView() {
                   >
                     <MapPin size={17} />
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm btn-icon text-[var(--pink)]"
+                    aria-label="Rota paylaş"
+                    title="Kayıtlı rotanı paylaş"
+                    onClick={() => (user ? setRoutePicker(true) : requireAuth())}
+                  >
+                    <RouteIcon size={17} />
+                  </button>
                   <label className="chip relative min-w-0 cursor-pointer pr-8">
                     <Hash size={13} />
                     <span className="truncate">
@@ -498,7 +534,7 @@ function SosyalView() {
                   </label>
                   <button
                     type="submit"
-                    disabled={(!text.trim() && !imageUrl) || busy !== null}
+                    disabled={(!text.trim() && !imageUrl && !shareRoute) || busy !== null}
                     className="btn btn-social btn-sm ml-auto"
                   >
                     {busy === "post" ? (
@@ -524,16 +560,17 @@ function SosyalView() {
                       <X size={12} />
                     </button>
                   </span>
-                ) : user ? (
+                ) : (
                   <Segmented
                     value={scope}
                     onChange={setScope}
                     items={[
                       { id: "all", label: "Herkes" },
-                      { id: "following", label: "Takip ettiklerim" },
+                      ...(user ? [{ id: "following" as const, label: "Takip ettiklerim" }] : []),
+                      { id: "routes", label: "Rotalar" },
                     ]}
                   />
-                ) : null}
+                )}
                 <button
                   type="button"
                   onClick={() => reloadPosts(postQuery)}
@@ -571,6 +608,8 @@ function SosyalView() {
                         ? "Bu filtrede gönderi yok"
                         : scope === "following"
                           ? "Takip ettiklerinden henüz gönderi yok"
+                          : scope === "routes"
+                            ? "Henüz paylaşılan rota yok"
                           : "Akış şimdilik sessiz"}
                     </p>
                     <p className="mt-1 text-sm text-[var(--muted)]">
@@ -763,6 +802,7 @@ function SosyalView() {
         />
       ) : null}
 
+      <RoutePicker open={routePicker} onClose={() => setRoutePicker(false)} onPick={setShareRoute} />
       <TagPicker
         open={tagPicker}
         onClose={() => setTagPicker(false)}

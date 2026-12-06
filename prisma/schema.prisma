@@ -205,9 +205,29 @@ model Post {
   stationTags   PostStationTag[]
   brandTags     PostBrandTag[]
   notifications Notification[]
+  route         PostRoute?
 
   @@index([createdAt])
   @@index([userId])
+}
+
+/// Gönderiye eklenmiş rota anlık görüntüsü (kayıtlı rota silinse de gönderide kalır)
+model PostRoute {
+  postId           String   @id
+  title            String
+  originLabel      String
+  destinationLabel String
+  distanceKm       Float
+  durationSec      Int
+  stopCount        Int
+  /// Önizleme: sadeleştirilmiş çizgi + durak noktaları (JSON)
+  previewJson      String
+  /// Tam rota planı (haritada açma ve kaydetme için)
+  planJson         String
+  /// Bu rotayı kendi rotalarına kaydeden kişi sayısı
+  saveCount        Int      @default(0)
+  createdAt        DateTime @default(now())
+  post             Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 model Story {

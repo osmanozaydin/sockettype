@@ -30,7 +30,7 @@ export default function SocialFeedScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
   const { user } = useAuth();
-  const [scope, setScope] = useState<"feed" | "following">("feed");
+  const [scope, setScope] = useState<"feed" | "following" | "routes">("feed");
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [stories, setStories] = useState<SocialStoryGroup[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export default function SocialFeedScreen() {
         api.getSocialPosts(
           hashtag || topic || stationId || brand
             ? { hashtag, topic, station: stationId, brand }
-            : { mode: user ? scope : "feed" },
+            : { mode: user || scope === "routes" ? scope : "feed" },
         ),
         api.getStories(),
       ]);
@@ -223,12 +223,13 @@ export default function SocialFeedScreen() {
             <Feather name="x" size={13} color={colors.social} />
           </Pressable>
         </View>
-      ) : user ? (
+      ) : (
         <View style={styles.seg}>
           {(
             [
               ["feed", "Herkes"],
-              ["following", "Takip ettiklerim"],
+              ...(user ? ([["following", "Takip ettiklerim"]] as const) : []),
+              ["routes", "Rotalar"],
             ] as const
           ).map(([id, label]) => (
             <Pressable
@@ -240,7 +241,7 @@ export default function SocialFeedScreen() {
             </Pressable>
           ))}
         </View>
-      ) : null}
+      )}
 
       {error ? (
         <Pressable style={styles.errorBox} onPress={() => void load()}>
@@ -287,6 +288,8 @@ export default function SocialFeedScreen() {
                   ? "Bu filtrede gönderi yok"
                   : scope === "following"
                     ? "Takip ettiklerinden gönderi yok"
+                    : scope === "routes"
+                      ? "Henüz paylaşılan rota yok"
                     : "Akış şimdilik sessiz"}
               </Text>
               <Text style={styles.emptyCopy}>

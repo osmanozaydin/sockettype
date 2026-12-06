@@ -9,6 +9,7 @@ import { colors, hexA, radius } from "@/src/theme";
 import { confirmBlock, showOptions } from "@/src/lib/actions";
 import { startReport } from "@/src/lib/report";
 import { Avatar } from "./Avatar";
+import { SharedRouteCard } from "./RouteShare";
 
 type Props = {
   post: SocialPost;
@@ -198,6 +199,7 @@ export function PostCard({
           ))}
         </View>
       ) : null}
+      {post.route ? <SharedRouteCard postId={post.id} route={post.route} mine={viewerId === post.user.id} /> : null}
       {imageUri ? <Image source={{ uri: imageUri }} style={styles.image} alt="" /> : null}
 
       <View style={styles.actions}>

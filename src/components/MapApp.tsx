@@ -287,6 +287,27 @@ export function MapApp() {
     [stations, routePlan, selectStation],
   );
 
+  // /map?sharedRoute=POST_ID: ST Sosyal'de paylaşılan rotayı haritada aç
+  useEffect(() => {
+    const postId = new URLSearchParams(window.location.search).get("sharedRoute");
+    if (!postId) return;
+    let cancelled = false;
+    void fetch(`/api/social/posts/${encodeURIComponent(postId)}/route-plan`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { plan?: RoutePlan } | null) => {
+        if (cancelled) return;
+        window.history.replaceState(null, "", "/map");
+        if (!d?.plan) return;
+        setRoutePlan(d.plan);
+        setRouteOpen(true);
+        setSheetCollapsed(false);
+        setSelected(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // /map?station=ID derin bağlantısı (ST Sosyal etiketleri): liste gelince bir kez seç
   const deepLinkHandled = useRef(false);
   useEffect(() => {

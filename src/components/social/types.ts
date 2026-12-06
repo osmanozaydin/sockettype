@@ -1,4 +1,6 @@
 import { compressImage, compressVideo } from "@/lib/media-compress";
+import type { SharedRoute } from "@/lib/post-route";
+
 export type SocialUser = {
   id: string;
   name: string;
@@ -17,6 +19,7 @@ export type PostItem = {
   savedByMe?: boolean;
   stations?: Array<{ id: number; name: string; brand: string | null }>;
   brands?: Array<{ id: string; name: string }>;
+  route?: SharedRoute | null;
   hashtags: string[];
   topics: Array<{ id: string; name: string; slug: string }>;
   user: SocialUser;
