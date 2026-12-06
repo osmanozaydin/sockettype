@@ -398,6 +398,16 @@ export const StationMapView = forwardRef<StationMapHandle, Props>(
                 tracksViewChanges={false}
               />
             ))}
+            {(routePlan.waypoints ?? []).map((wp, i) => (
+              <Marker
+                key={`wp-${i}-${wp.lat}-${wp.lng}`}
+                coordinate={{ latitude: wp.lat, longitude: wp.lng }}
+                pinColor={colors.amber}
+                title={wp.label}
+                description="Ara durak"
+                tracksViewChanges={false}
+              />
+            ))}
           </>
         ) : null}
 

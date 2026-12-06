@@ -1,6 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { extractHashtags } from "@/lib/slug";
+import { findClub } from "@/lib/clubs";
 import { postRouteSelect, serializePostRoute } from "@/lib/post-route";
+
+function clubView(key: string) {
+  const c = findClub(key);
+  return c ? { key: c.key, name: c.name } : null;
+}
 
 export const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -119,6 +125,7 @@ export function serializePost<
     stationTags?: { stationId: number; name: string; brand: string | null }[];
     brandTags?: { brand: { id: string; name: string } }[];
     route?: Parameters<typeof serializePostRoute>[0];
+    clubKey?: string | null;
     saves?: { userId: string }[];
     _count?: { likes: number; comments: number };
   },
@@ -149,5 +156,6 @@ export function serializePost<
     })),
     brands: (post.brandTags ?? []).map((t) => t.brand),
     route: serializePostRoute(post.route),
+    club: post.clubKey ? clubView(post.clubKey) : null,
   };
 }

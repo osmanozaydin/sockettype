@@ -689,6 +689,8 @@ export default function MapScreen() {
         onFocusStop={selectStationById}
         defaultEndSoc={userSettings?.defaultEndSoc ?? 20}
         defaultChargeTargetSoc={userSettings?.chargeTargetSoc ?? 80}
+        defaultStrategy={userSettings?.routeStrategy ?? "auto"}
+        defaultSocketFilter={userSettings?.socketFilter ?? "any"}
         favoriteBrands={favoriteBrands}
         onSaveRoute={
           user

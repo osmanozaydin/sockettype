@@ -24,13 +24,14 @@ type CacheState = {
 
 let memoryCache: CacheState | null = null;
 
-async function epdkCurl(url: string): Promise<string> {
+async function epdkCurl(url: string, maxTimeSec = 60): Promise<string> {
   const args = [
     "-sS",
+    "--fail",
     "--location",
     "--compressed",
     "--max-time",
-    "60",
+    String(maxTimeSec),
     url,
   ];
   for (const header of EPDK_CURL_HEADERS) {
@@ -77,6 +78,22 @@ async function fetchStationsFromEpdk(): Promise<StationSummary[]> {
   return parsed;
 }
 
+const STALE_MAX_MS = 30 * 60 * 1000;
+let refreshing: Promise<StationSummary[]> | null = null;
+
+function refreshStations() {
+  refreshing ??= fetchStationsFromEpdk()
+    .then((stations) => {
+      memoryCache = { stations, fetchedAt: Date.now() };
+      void writeDiskCache(stations);
+      return stations;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 export async function getStations(force = false): Promise<{
   stations: StationSummary[];
   source: "memory" | "disk" | "live";
@@ -92,11 +109,29 @@ export async function getStations(force = false): Promise<{
     };
   }
 
+  // Önbellek biraz eskiyse beklemeden onu dön, tazelemeyi arka planda yap.
+  // EPDK yavaşladığında (60 sn'ye varan yanıtlar) istekler bloklanmasın.
+  if (!force && memoryCache && now - memoryCache.fetchedAt < STALE_MAX_MS) {
+    void refreshStations().catch(() => undefined);
+    return { stations: memoryCache.stations, source: "memory", fetchedAt: memoryCache.fetchedAt };
+  }
+
+  // Sunucu yeni açıldıysa (bellek boş) yakın tarihli disk önbelleğiyle hemen başla
+  if (!force && !memoryCache) {
+    const stat = await fs.stat(CACHE_FILE).catch(() => null);
+    if (stat && now - stat.mtimeMs < STALE_MAX_MS) {
+      const disk = await readDiskCache();
+      if (disk?.length) {
+        memoryCache = { stations: disk, fetchedAt: stat.mtimeMs };
+        void refreshStations().catch(() => undefined);
+        return { stations: disk, source: "disk", fetchedAt: stat.mtimeMs };
+      }
+    }
+  }
+
   try {
-    const stations = await fetchStationsFromEpdk();
-    memoryCache = { stations, fetchedAt: now };
-    void writeDiskCache(stations);
-    return { stations, source: "live", fetchedAt: now };
+    const stations = await refreshStations();
+    return { stations, source: "live", fetchedAt: memoryCache?.fetchedAt ?? now };
   } catch (error) {
     const disk = await readDiskCache();
     if (disk) {
@@ -112,9 +147,9 @@ function formatDetailTimestamp(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-export async function getStationDetail(id: number): Promise<StationDetail> {
+export async function getStationDetail(id: number, opts: { timeoutSec?: number } = {}): Promise<StationDetail> {
   const stamp = encodeURIComponent(formatDetailTimestamp());
-  const raw = await epdkCurl(`${EPDK_BASE}/stations/id/${id}/${stamp}`);
+  const raw = await epdkCurl(`${EPDK_BASE}/stations/id/${id}/${stamp}`, opts.timeoutSec ?? 60);
   return JSON.parse(raw) as StationDetail;
 }
 

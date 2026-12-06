@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStationDetail } from "@/lib/epdk";
 import { withSocketNow } from "@/lib/socket-status";
+import { rememberSpecs } from "@/lib/station-specs";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,6 +15,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
   try {
     const detail = await getStationDetail(stationId);
+    void rememberSpecs(stationId, detail);
     return NextResponse.json(withSocketNow(detail), {
       headers: { "Cache-Control": "no-store" },
     });

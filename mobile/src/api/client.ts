@@ -33,6 +33,11 @@ import type {
   StationsResponse,
   UserSettings,
   UserVehicle,
+  Club,
+  CorridorStation,
+  RouteStrategy,
+  RouteViaItem,
+  SocketFilter,
 } from "./types";
 
 const TOKEN_KEY = "sockettype_token";
@@ -232,7 +237,8 @@ export const api = {
   },
 
   getSocialPosts(params?: {
-    mode?: "feed" | "following" | "saved" | "routes";
+    mode?: "feed" | "following" | "saved" | "routes" | "clubs";
+    club?: string;
     hashtag?: string;
     topic?: string;
     userId?: string;
@@ -246,6 +252,7 @@ export const api = {
     if (params?.userId) search.set("userId", params.userId);
     if (params?.station) search.set("station", String(params.station));
     if (params?.brand) search.set("brand", params.brand);
+    if (params?.club) search.set("club", params.club);
     const qs = search.toString();
     return request<{ posts: SocialPost[] }>(
       `/api/social/posts${qs ? `?${qs}` : ""}`,
@@ -259,10 +266,24 @@ export const api = {
     stations?: PostStationTag[];
     brandIds?: string[];
     routeId?: string;
+    clubKey?: string;
   }) {
     return request<{ post: SocialPost }>("/api/social/posts", {
       method: "POST",
       body: JSON.stringify(body),
+    });
+  },
+
+  /** Araç kulüpleri: üye olunanlar, garaja göre önerilenler, tümü. */
+  getClubs(q?: string) {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    return request<{ joined: Club[]; suggested: Club[]; clubs: Club[] }>(`/api/social/clubs${qs}`);
+  },
+
+  setClubMembership(clubKey: string, join: boolean) {
+    return request<{ joined: boolean; members: number }>("/api/social/clubs", {
+      method: "POST",
+      body: JSON.stringify({ clubKey, join }),
     });
   },
 
@@ -761,8 +782,29 @@ export const api = {
     preferredBrands?: string[];
     allowOtherBrands?: boolean;
     useLlm?: boolean;
+    strategy?: RouteStrategy;
+    socketFilter?: SocketFilter;
+    via?: RouteViaItem[];
+    fill?: boolean;
+    catalogId?: string;
   }) {
     return request<RoutePlan>("/api/route/plan", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  /** Rota koridorundaki istasyonlar (durak değiştirme / ekleme). */
+  routeStations(body: {
+    coords: [number, number][];
+    aroundKm?: number;
+    windowKm?: number;
+    q?: string;
+    socketFilter?: SocketFilter;
+    exclude?: number[];
+    limit?: number;
+  }) {
+    return request<{ stations: CorridorStation[] }>("/api/route/stations", {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -775,6 +817,8 @@ export const api = {
   updateSettings(body: {
     defaultEndSoc?: number;
     chargeTargetSoc?: number;
+    routeStrategy?: RouteStrategy;
+    socketFilter?: SocketFilter;
   }) {
     return request<{ settings: UserSettings }>("/api/settings", {
       method: "PATCH",

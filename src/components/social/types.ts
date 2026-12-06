@@ -20,6 +20,7 @@ export type PostItem = {
   stations?: Array<{ id: number; name: string; brand: string | null }>;
   brands?: Array<{ id: string; name: string }>;
   route?: SharedRoute | null;
+  club?: { key: string; name: string } | null;
   hashtags: string[];
   topics: Array<{ id: string; name: string; slug: string }>;
   user: SocialUser;

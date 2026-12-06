@@ -36,7 +36,7 @@ const ACCOUNT_LINKS: LinkItem[] = [
   {
     href: "/(tabs)/settings/route-defaults",
     title: "Rota varsayılanları",
-    subtitle: "Varış ve istasyon şarj hedefleri",
+    subtitle: "Rota tercihi, soket tipi ve şarj hedefleri",
     icon: "sliders",
     tint: colors.warn,
   },

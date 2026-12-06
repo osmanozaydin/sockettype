@@ -35,6 +35,8 @@ const createSchema = z.object({
   brandIds: z.array(z.string().min(1)).max(3).optional(),
   /** Paylaşılan kayıtlı rota (yalnızca kendi rotası) */
   routeId: z.string().min(1).max(64).optional(),
+  /** Araç kulübüne paylaşım (üye olmak gerekir) */
+  clubKey: z.string().min(1).max(80).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -46,6 +48,7 @@ export async function GET(request: NextRequest) {
   const userId = sp.get("userId");
   const station = sp.get("station");
   const brand = sp.get("brand");
+  const club = sp.get("club");
   const limit = Math.min(Number(sp.get("limit") ?? "30") || 30, 50);
   const before = sp.get("before");
 
@@ -87,6 +90,13 @@ export async function GET(request: NextRequest) {
     where = { ...base, brandTags: { some: { brandId: brand } } };
   } else if (userId) {
     where = hidden.includes(userId) ? { id: "__none__" } : { ...base, userId };
+  } else if (club) {
+    where = { ...base, clubKey: club };
+  } else if (mode === "clubs") {
+    const mine = session
+      ? await prisma.clubMember.findMany({ where: { userId: session.id }, select: { clubKey: true } })
+      : [];
+    where = { ...base, clubKey: { in: mine.map((m) => m.clubKey) } };
   } else if (mode === "routes") {
     where = { ...base, route: { isNot: null } };
   } else if (mode === "following" && session) {
@@ -127,6 +137,14 @@ export async function POST(request: NextRequest) {
     const saved = body.routeId
       ? await prisma.savedRoute.findFirst({ where: { id: body.routeId, userId: session.id } })
       : null;
+    if (body.clubKey) {
+      const member = await prisma.clubMember.findUnique({
+        where: { userId_clubKey: { userId: session.id, clubKey: body.clubKey } },
+      });
+      if (!member) {
+        return NextResponse.json({ error: "Bu kulübe paylaşmak için önce katıl" }, { status: 403 });
+      }
+    }
     if (body.routeId && !saved) {
       return NextResponse.json({ error: "Rota bulunamadı" }, { status: 404 });
     }
@@ -160,6 +178,7 @@ export async function POST(request: NextRequest) {
         userId: session.id,
         text: body.text,
         imageUrl: body.imageUrl || null,
+        clubKey: body.clubKey ?? null,
         topics: body.topicIds?.length
           ? { create: body.topicIds.map((topicId) => ({ topicId })) }
           : undefined,

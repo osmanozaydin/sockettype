@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   AuthUser,
   BrandItem,
+  RouteStrategy,
+  SocketFilter,
   UserSettings,
   UserVehicle,
 } from "@/lib/types";
 import { Check, Plus, Search } from "lucide-react";
 import { Segmented, Sheet } from "@/components/ui/Sheet";
 import { VehicleList } from "@/components/VehiclesModal";
+import { RoutePrefsPicker } from "@/components/route/RouteEditor";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { BlockedUsers, DeleteAccount, PrivateAccount } from "@/components/account/AccountSafety";
 
@@ -52,6 +55,8 @@ export function SettingsPanel({
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [endSoc, setEndSoc] = useState(20);
   const [chargeTarget, setChargeTarget] = useState(80);
+  const [routeStrategy, setRouteStrategy] = useState<RouteStrategy>("auto");
+  const [socketFilter, setSocketFilter] = useState<SocketFilter>("any");
   const [allBrands, setAllBrands] = useState<BrandItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [brandQuery, setBrandQuery] = useState("");
@@ -105,6 +110,8 @@ export function SettingsPanel({
           setSettings(data.settings);
           setEndSoc(data.settings.defaultEndSoc);
           setChargeTarget(data.settings.chargeTargetSoc);
+          setRouteStrategy(data.settings.routeStrategy ?? "auto");
+          setSocketFilter(data.settings.socketFilter ?? "any");
         }
         if (brandsRes.ok) {
           const data = await brandsRes.json();
@@ -182,6 +189,8 @@ export function SettingsPanel({
         body: JSON.stringify({
           defaultEndSoc: endSoc,
           chargeTargetSoc: chargeTarget,
+          routeStrategy,
+          socketFilter,
         }),
       });
       const data = await res.json();
@@ -402,8 +411,17 @@ export function SettingsPanel({
       {tab === "route" ? (
         <div className="space-y-5">
           <p className="text-sm leading-relaxed text-[var(--muted)]">
-            Rota planlarken kullanılacak varsayılan şarj hedefleri.
+            Rota planlarken kullanılacak varsayılanlar. Planlarken her seferinde değiştirebilirsin;
+            &quot;Otomatik&quot; seçiliyse sistem en dengeli rotayı kendisi kurar.
           </p>
+          <div className="panel-2 p-4">
+            <RoutePrefsPicker
+              strategy={routeStrategy}
+              socketFilter={socketFilter}
+              onStrategy={setRouteStrategy}
+              onSocketFilter={setSocketFilter}
+            />
+          </div>
           {[
             {
               label: "Varışta kalacak şarj",

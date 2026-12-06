@@ -85,10 +85,10 @@ function createRouteStopIcon(order: number, focused = false) {
   });
 }
 
-function createEndpointIcon(kind: "start" | "end") {
+function createEndpointIcon(kind: "start" | "end" | "via") {
   return L.divIcon({
     className: "station-marker-icon",
-    html: `<div class="route-endpoint ${kind}">${kind === "start" ? "A" : "B"}</div>`,
+    html: `<div class="route-endpoint ${kind}">${kind === "start" ? "A" : kind === "end" ? "B" : "●"}</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });
@@ -249,6 +249,15 @@ function RouteLayer({
       );
       marker.on("click", () => onSelectStopRef.current?.(stop.stationId));
       layer.addLayer(marker);
+    }
+
+    for (const wp of routePlan.waypoints ?? []) {
+      layer.addLayer(
+        L.marker([wp.lat, wp.lng], { icon: createEndpointIcon("via"), zIndexOffset: 600 }).bindTooltip(
+          `<strong>Ara durak</strong><br/>${wp.label.replace(/[<>&]/g, "")}`,
+          { direction: "top" },
+        ),
+      );
     }
 
     map.addLayer(layer);

@@ -17,6 +17,9 @@ import type {
   GeoPlace,
   RoutePlan,
   RoutePreset,
+  RouteStrategy,
+  RouteViaItem,
+  SocketFilter,
   StationDetail,
   UserVehicle,
 } from "@/src/api/types";
@@ -29,6 +32,7 @@ import {
 import { buildRouteLegs, formatPriceRange } from "@/src/lib/route-legs";
 import { shareStationOrRoute } from "@/src/lib/share";
 import { colors, eyebrow } from "@/src/theme";
+import { EditableStops, RoutePrefs } from "@/src/components/route/RouteEditor";
 import { glassTabClearance } from "@/src/theme/layout";
 
 type Step = "form" | "soc" | "result";
@@ -59,6 +63,8 @@ type Props = {
   onClose: () => void;
   defaultEndSoc?: number;
   defaultChargeTargetSoc?: number;
+  defaultStrategy?: RouteStrategy;
+  defaultSocketFilter?: SocketFilter;
   favoriteBrands?: BrandItem[];
   onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
 };
@@ -124,6 +130,8 @@ export function RouteSheet({
   onClose,
   defaultEndSoc = 20,
   defaultChargeTargetSoc = 80,
+  defaultStrategy = "auto",
+  defaultSocketFilter = "any",
   favoriteBrands = [],
   onSaveRoute,
 }: Props) {
@@ -141,6 +149,9 @@ export function RouteSheet({
   const [startSoc, setStartSoc] = useState(80);
   const [endSoc, setEndSoc] = useState(defaultEndSoc);
   const [chargeTargetSoc, setChargeTargetSoc] = useState(defaultChargeTargetSoc);
+  const [strategy, setStrategy] = useState<RouteStrategy>(defaultStrategy);
+  const [socketFilter, setSocketFilter] = useState<SocketFilter>(defaultSocketFilter);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +187,9 @@ export function RouteSheet({
     if (!open) return;
     setEndSoc(defaultEndSoc);
     setChargeTargetSoc(defaultChargeTargetSoc);
-  }, [open, defaultEndSoc, defaultChargeTargetSoc]);
+    setStrategy(defaultStrategy);
+    setSocketFilter(defaultSocketFilter);
+  }, [open, defaultEndSoc, defaultChargeTargetSoc, defaultStrategy, defaultSocketFilter]);
 
   useEffect(() => {
     if (!open || !presetDestination) return;
@@ -366,6 +379,9 @@ export function RouteSheet({
         preferredBrands:
           preferredBrands.length > 0 ? preferredBrands : undefined,
         allowOtherBrands,
+        strategy,
+        socketFilter,
+        catalogId: selectedVehicle.catalogId || undefined,
       });
       if (data.code === "NEEDS_OTHER_BRANDS") {
         setBrandFallbackPrompt(
@@ -381,6 +397,43 @@ export function RouteSheet({
       setError(e instanceof Error ? e.message : "Rota servisine ulaşılamadı");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Sonuç ekranındaki durak düzenlemelerini uygular. */
+  async function replan(via: RouteViaItem[], fill: boolean) {
+    if (!plan) return;
+    setEditing(true);
+    setError(null);
+    const preferredBrands = favoriteBrands.map((b) => b.name);
+    const send = (allowOtherBrands: boolean) =>
+      api.planRoute({
+        origin: plan.origin,
+        destination: plan.destination,
+        wltpKm: selectedVehicle?.wltpKm ?? plan.effectiveWltpKm,
+        catalogId: selectedVehicle?.catalogId || undefined,
+        startSoc: plan.startSoc,
+        endSoc: plan.endSoc,
+        chargeTargetSoc: plan.chargeTargetSoc,
+        strategy: plan.strategy ?? strategy,
+        socketFilter: plan.socketFilter ?? socketFilter,
+        preferredBrands: preferredBrands.length ? preferredBrands : undefined,
+        allowOtherBrands,
+        via,
+        fill,
+      });
+    try {
+      let data = await send(plan.brandMode !== "preferred");
+      if (data.code === "NEEDS_OTHER_BRANDS") data = await send(true);
+      if (!data.ok) {
+        setError(data.error ?? "Rota güncellenemedi");
+        return;
+      }
+      onPlanReady(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Rota güncellenemedi");
+    } finally {
+      setEditing(false);
     }
   }
 
@@ -703,6 +756,13 @@ export function RouteSheet({
               onChange={setChargeTargetSoc}
             />
 
+            <RoutePrefs
+              strategy={strategy}
+              socketFilter={socketFilter}
+              onStrategy={setStrategy}
+              onSocketFilter={setSocketFilter}
+            />
+
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             {brandFallbackPrompt ? (
@@ -812,54 +872,15 @@ export function RouteSheet({
               </View>
             </View>
 
-            <Text style={[styles.label, { marginTop: 4 }]}>
-              Rota dilimleri
-            </Text>
-            {plan.stops.length === 0 ? (
-              <Text style={styles.dashedEmpty}>Ara şarj gerekmiyor.</Text>
-            ) : null}
-            {routeLegs.map((leg, idx) => {
-              const stop = leg.to.kind === "stop" ? leg.to.stop : null;
-              const focused =
-                stop != null && focusedStopId === stop.stationId;
-              return (
-                <Pressable
-                  key={`leg-${idx}-${leg.to.label}`}
-                  style={[styles.stopRow, focused && styles.stopRowFocused]}
-                  onPress={() => {
-                    if (stop) onFocusStop?.(stop.stationId);
-                  }}
-                  disabled={!stop}
-                >
-                  <View
-                    style={[
-                      styles.stopBadge,
-                      leg.to.kind === "dest" && styles.badgeRed,
-                      !stop && leg.to.kind !== "dest" && styles.badgeBlue,
-                    ]}
-                  >
-                    <Text style={styles.stopBadgeText}>
-                      {stop?.order ?? (leg.to.kind === "dest" ? "★" : "•")}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.stopTitle} numberOfLines={2}>
-                      {leg.from.label} → {leg.to.label}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {leg.distanceKm} km
-                      {stop
-                        ? ` · ${stop.brand} · %${stop.arriveSoc} → %${stop.departSoc}`
-                        : ""}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-
-            <Text style={[styles.muted, { marginTop: 8 }]}>
-              {plan.origin.label} → {plan.destination.label}
-            </Text>
+            <Text style={[styles.label, { marginTop: 4 }]}>Duraklar</Text>
+            <EditableStops
+              plan={plan}
+              busy={editing}
+              focusedStopId={focusedStopId}
+              onFocusStop={onFocusStop}
+              onApply={(via, fill) => void replan(via, fill)}
+            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
 
             {shareHint ? <Text style={styles.hint}>{shareHint}</Text> : null}
 

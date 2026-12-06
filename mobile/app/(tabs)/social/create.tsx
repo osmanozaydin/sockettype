@@ -21,7 +21,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { Avatar } from "@/src/components/social/Avatar";
 import { TagChips, TagPicker } from "@/src/components/social/TagPicker";
 import { RouteChip, RoutePicker } from "@/src/components/social/RouteShare";
-import type { PostBrandTag, PostStationTag, SavedRouteSummary } from "@/src/api/types";
+import type { Club, PostBrandTag, PostStationTag, SavedRouteSummary } from "@/src/api/types";
 import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
@@ -42,6 +42,15 @@ export default function SocialCreateScreen() {
   const [tagBrands, setTagBrands] = useState<PostBrandTag[]>([]);
   const [shareRoute, setShareRoute] = useState<SavedRouteSummary | null>(null);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [clubKey, setClubKey] = useState<string | null>(null);
+  const [joinedClubs, setJoinedClubs] = useState<Club[]>([]);
+  // Kulüp akışından gelindiyse o kulübü önceden seç
+  const { club: clubParam } = useLocalSearchParams<{ club?: string }>();
+  const [seenClubParam, setSeenClubParam] = useState<string | undefined>(undefined);
+  if (clubParam !== seenClubParam) {
+    setSeenClubParam(clubParam);
+    if (clubParam) setClubKey(clubParam);
+  }
   // Rotalar sekmesindeki “Paylaş” ile gelindiyse rotayı ekle
   const { shareRoute: shareRouteId } = useLocalSearchParams<{ shareRoute?: string }>();
   useEffect(() => {
@@ -66,6 +75,10 @@ export default function SocialCreateScreen() {
         .getDiscover()
         .then((d) => setTopics(d.topics.map((t) => ({ id: t.id, name: t.name }))))
         .catch(() => setTopics([]));
+      api
+        .getClubs()
+        .then((d) => setJoinedClubs(d.joined))
+        .catch(() => setJoinedClubs([]));
     }, []),
   );
 
@@ -119,8 +132,11 @@ export default function SocialCreateScreen() {
         stations: tagStations.length ? tagStations : undefined,
         brandIds: tagBrands.length ? tagBrands.map((b) => b.id) : undefined,
         routeId: shareRoute?.id,
+        clubKey: clubKey && joinedClubs.some((c) => c.key === clubKey) ? clubKey : undefined,
       });
+      const postedClub = clubKey;
       setShareRoute(null);
+      setClubKey(null);
       setText("");
       setTagStations([]);
       setTagBrands([]);
@@ -128,7 +144,9 @@ export default function SocialCreateScreen() {
       setTopicId(null);
       router.navigate({
         pathname: "/(tabs)/social",
-        params: { hashtag: undefined, topic: undefined, label: undefined },
+        params: postedClub
+          ? { hashtag: undefined, topic: undefined, club: postedClub, label: `${joinedClubs.find((c) => c.key === postedClub)?.name ?? "Kulüp"} kulübü` }
+          : { hashtag: undefined, topic: undefined, club: undefined, label: undefined },
       } as never);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Paylaşılamadı");
@@ -253,6 +271,26 @@ export default function SocialCreateScreen() {
           onRemoveBrand={(id) => setTagBrands((p) => p.filter((b) => b.id !== id))}
         />
         {shareRoute ? <RouteChip route={shareRoute} onRemove={() => setShareRoute(null)} /> : null}
+
+        {joinedClubs.length > 0 ? (
+          <>
+            <Text style={[eyebrow, { marginTop: 18, marginBottom: 8 }]}>Kulübe paylaş (isteğe bağlı)</Text>
+            <View style={styles.topics}>
+              {joinedClubs.map((c) => {
+                const on = clubKey === c.key;
+                return (
+                  <Pressable
+                    key={c.key}
+                    onPress={() => setClubKey(on ? null : c.key)}
+                    style={[styles.topic, on && styles.topicOn]}
+                  >
+                    <Text style={[styles.topicText, on && { color: colors.social }]}>{c.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
 
         {topics.length > 0 ? (
           <>

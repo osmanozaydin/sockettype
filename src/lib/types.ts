@@ -92,6 +92,8 @@ export type UserSettings = {
   userId: string;
   defaultEndSoc: number;
   chargeTargetSoc: number;
+  routeStrategy?: RouteStrategy;
+  socketFilter?: SocketFilter;
 };
 
 export type BrandItem = {
@@ -130,7 +132,32 @@ export type RoutePlanStop = {
   arriveSoc: number;
   departSoc: number;
   available: boolean;
+  /** Kullanıcının seçtiği/sabitlediği durak */
+  locked?: boolean;
+  socketType?: "DC" | "AC" | null;
+  powerKw?: number | null;
+  pricePerKwh?: number | null;
+  chargeMin?: number | null;
+  cost?: number | null;
+  warning?: string | null;
 };
+
+export type RouteStrategy = "auto" | "fastest" | "cheapest" | "comfort";
+export type SocketFilter = "any" | "dc" | "ac";
+
+export type RouteWaypoint = {
+  label: string;
+  lat: number;
+  lng: number;
+  alongRouteKm: number;
+  arriveSoc: number;
+  warning?: string | null;
+};
+
+/** Planlayıcıya gönderilen sıralı durak listesi elemanı */
+export type RouteViaItem =
+  | { kind: "charge"; stationId: number }
+  | { kind: "waypoint"; lat: number; lng: number; label: string };
 
 export type RoutePlan = {
   ok: boolean;
@@ -152,6 +179,14 @@ export type RoutePlan = {
   usedBrands?: string[];
   llmNotes?: string;
   llmUsed?: boolean;
+  strategy?: RouteStrategy;
+  socketFilter?: SocketFilter;
+  waypoints?: RouteWaypoint[];
+  warnings?: string[];
+  chargeTimeSec?: number | null;
+  chargeCost?: number | null;
+  /** Kullanıcı durakları elle düzenledi (otomatik durak eklenmedi) */
+  edited?: boolean;
 };
 
 export type SavedRouteSummary = {

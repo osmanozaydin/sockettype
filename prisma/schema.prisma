@@ -39,6 +39,7 @@ model User {
   settings          UserSettings?
   favoriteBrands    UserFavoriteBrand[]
   savedRoutes       SavedRoute[]
+  clubs             ClubMember[]
   llmLogs           LlmLog[]
   newsArticles      NewsArticle[]
   posts             Post[]
@@ -100,6 +101,10 @@ model UserSettings {
   userId          String   @unique
   defaultEndSoc   Int      @default(20)
   chargeTargetSoc Int      @default(80)
+  /// Rota tercihi: auto | fastest | cheapest | comfort
+  routeStrategy   String   @default("auto")
+  /// Soket filtresi: any | dc | ac
+  socketFilter    String   @default("any")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -206,9 +211,23 @@ model Post {
   brandTags     PostBrandTag[]
   notifications Notification[]
   route         PostRoute?
+  /// Araç kulübü gönderisi (ör. "togg-t10x")
+  clubKey       String?
 
   @@index([createdAt])
   @@index([userId])
+  @@index([clubKey, createdAt])
+}
+
+/// Araç kulübü üyeliği (kulüp = araç markası + modeli)
+model ClubMember {
+  userId    String
+  clubKey   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, clubKey])
+  @@index([clubKey])
 }
 
 /// Gönderiye eklenmiş rota anlık görüntüsü (kayıtlı rota silinse de gönderide kalır)

@@ -22,6 +22,7 @@ type Props = {
     topic?: string;
     station?: number;
     brand?: string;
+    club?: string;
     label: string;
   }) => void;
   /** Kayıt durumu değişti */
@@ -144,6 +145,16 @@ export function PostCard({
             @{post.user.username} · {timeAgo(post.createdAt)}
           </Text>
         </Pressable>
+        {post.club ? (
+          <Pressable
+            onPress={() => onTag?.({ club: post.club!.key, label: `${post.club!.name} kulübü` })}
+            style={[styles.badge, { backgroundColor: colors.accentSoft, maxWidth: 130 }]}
+          >
+            <Text style={[styles.badgeText, { color: colors.accent }]} numberOfLines={1}>
+              {post.club.name}
+            </Text>
+          </Pressable>
+        ) : null}
         {post.topics[0] ? (
           <Pressable
             onPress={() => onTag?.({ topic: post.topics[0].slug, label: post.topics[0].name })}

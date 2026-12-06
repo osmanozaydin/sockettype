@@ -146,6 +146,16 @@ export function PostCard({
             @{post.user.username} · {timeAgo(post.createdAt)}
           </Link>
         </div>
+        {post.club ? (
+          <button
+            type="button"
+            onClick={() => onTag?.(`club=${encodeURIComponent(post.club!.key)}`)}
+            className="badge badge-blue max-w-[10rem] truncate"
+            title={`${post.club.name} kulübü`}
+          >
+            {post.club.name}
+          </button>
+        ) : null}
         {post.topics[0] && (
           <button
             type="button"

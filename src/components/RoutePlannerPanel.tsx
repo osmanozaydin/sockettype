@@ -26,7 +26,8 @@ import {
 import { estimateEtaSeconds, type NavFrame } from "@/lib/navigation";
 import { formatDuration } from "@/lib/route-planner";
 import { shareRouteToTesla } from "@/lib/share-route";
-import type { BrandItem, GeoPlace, RoutePlan, UserVehicle } from "@/lib/types";
+import type { BrandItem, GeoPlace, RoutePlan, RouteStrategy, RouteViaItem, SocketFilter, UserVehicle } from "@/lib/types";
+import { EditableStops, RoutePrefsPicker } from "@/components/route/RouteEditor";
 
 export type RoutePreset = {
   key: number;
@@ -56,6 +57,8 @@ type Props = {
   onFocusStop?: (stationId: number) => void;
   defaultEndSoc?: number;
   defaultChargeTargetSoc?: number;
+  defaultStrategy?: RouteStrategy;
+  defaultSocketFilter?: SocketFilter;
   onSaveRoute?: (plan: RoutePlan) => Promise<void> | void;
   onClose?: () => void;
 };
@@ -85,6 +88,8 @@ export function RoutePlannerPanel({
   onFocusStop,
   defaultEndSoc = 20,
   defaultChargeTargetSoc = 80,
+  defaultStrategy = "auto",
+  defaultSocketFilter = "any",
   onSaveRoute,
   onClose,
 }: Props) {
@@ -104,6 +109,9 @@ export function RoutePlannerPanel({
   const [startSoc, setStartSoc] = useState(80);
   const [endSoc, setEndSoc] = useState(defaultEndSoc);
   const [chargeTargetSoc, setChargeTargetSoc] = useState(defaultChargeTargetSoc);
+  const [strategy, setStrategy] = useState<RouteStrategy>(defaultStrategy);
+  const [socketFilter, setSocketFilter] = useState<SocketFilter>(defaultSocketFilter);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +135,9 @@ export function RoutePlannerPanel({
     if (!open) return;
     setEndSoc(defaultEndSoc);
     setChargeTargetSoc(defaultChargeTargetSoc);
-  }, [open, defaultEndSoc, defaultChargeTargetSoc]);
+    setStrategy(defaultStrategy);
+    setSocketFilter(defaultSocketFilter);
+  }, [open, defaultEndSoc, defaultChargeTargetSoc, defaultStrategy, defaultSocketFilter]);
 
   useEffect(() => {
     if (!open || !presetDestination) return;
@@ -271,6 +281,9 @@ export function RoutePlannerPanel({
           preferredBrands:
             preferredBrands.length > 0 ? preferredBrands : undefined,
           allowOtherBrands,
+          strategy,
+          socketFilter,
+          catalogId: selectedVehicle.catalogId || undefined,
         }),
       });
       const data = (await res.json()) as RoutePlan & { error?: string };
@@ -298,6 +311,49 @@ export function RoutePlannerPanel({
       setError("Rota servisine ulaşılamadı");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Sonuç ekranında yapılan durak düzenlemelerini uygular. */
+  async function replan(via: RouteViaItem[], fill: boolean) {
+    if (!plan) return;
+    setEditing(true);
+    setError(null);
+    const preferredBrands = favoriteBrands.map((b) => b.name);
+    const send = async (allowOtherBrands: boolean) => {
+      const res = await fetch("/api/route/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origin: plan.origin,
+          destination: plan.destination,
+          wltpKm: selectedVehicle?.wltpKm ?? plan.effectiveWltpKm,
+          catalogId: selectedVehicle?.catalogId || undefined,
+          startSoc: plan.startSoc,
+          endSoc: plan.endSoc,
+          chargeTargetSoc: plan.chargeTargetSoc,
+          strategy: plan.strategy ?? strategy,
+          socketFilter: plan.socketFilter ?? socketFilter,
+          preferredBrands: preferredBrands.length ? preferredBrands : undefined,
+          allowOtherBrands,
+          via,
+          fill,
+        }),
+      });
+      return { ok: res.ok, data: (await res.json()) as RoutePlan & { error?: string } };
+    };
+    try {
+      let { ok, data } = await send(plan.brandMode !== "preferred");
+      if (ok && data.code === "NEEDS_OTHER_BRANDS") ({ ok, data } = await send(true));
+      if (!ok || !data.ok) {
+        setError(data.error ?? "Rota güncellenemedi");
+        return;
+      }
+      onPlanReady(data);
+    } catch {
+      setError("Rota servisine ulaşılamadı");
+    } finally {
+      setEditing(false);
     }
   }
 
@@ -639,6 +695,13 @@ export function RoutePlannerPanel({
                 ))}
               </div>
 
+              <RoutePrefsPicker
+                strategy={strategy}
+                socketFilter={socketFilter}
+                onStrategy={setStrategy}
+                onSocketFilter={setSocketFilter}
+              />
+
               {error && <p className="notice notice-error">{error}</p>}
 
               {brandFallbackPrompt && (
@@ -764,66 +827,17 @@ export function RoutePlannerPanel({
                 </p>
               ) : null}
 
-              {/* Zaman çizelgesi */}
-              <div className="relative">
-                <span className="absolute bottom-6 left-[15px] top-6 w-[2px] rounded-full bg-[var(--line-strong)]" />
-                <div className="flex items-center gap-3 py-2">
-                  <span className="route-endpoint start relative z-10 shrink-0">A</span>
-                  <p className="min-w-0 truncate text-sm text-[var(--ink-2)]">
-                    {plan.origin.label}
-                  </p>
-                </div>
-                {plan.stops.length === 0 ? (
-                  <p className="py-2 pl-11 text-sm text-[var(--muted)]">
-                    Ara şarj gerekmiyor.
-                  </p>
-                ) : (
-                  plan.stops.map((s) => {
-                    const focused = focusedStopId === s.stationId;
-                    return (
-                      <button
-                        key={s.stationId}
-                        type="button"
-                        onClick={() => onFocusStop?.(s.stationId)}
-                        className={`my-1 -ml-2 flex w-[calc(100%+8px)] items-start gap-3 rounded-[14px] p-2 text-left transition ${
-                          focused ? "bg-black/[0.08]" : "hover:bg-black/[0.04]"
-                        }`}
-                      >
-                        <span
-                          className={`relative z-10 ml-[1px] grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[13px] font-bold text-white ${
-                            focused ? "bg-white" : ""
-                          }`}
-                          style={focused ? undefined : { background: "var(--grad)" }}
-                        >
-                          {s.order}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-semibold">
-                            {s.title}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-[var(--muted)]">
-                            {s.brand} · <span className="num">~{s.alongRouteKm} km</span>
-                          </span>
-                          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <span className="badge badge-amber num">%{s.arriveSoc}</span>
-                            <ArrowRight size={12} className="text-[var(--faint)]" />
-                            <span className="badge badge-teal num">%{s.departSoc}</span>
-                            {!s.available && (
-                              <span className="badge badge-muted">Meşgul olabilir</span>
-                            )}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-                <div className="flex items-center gap-3 py-2">
-                  <span className="route-endpoint end relative z-10 shrink-0">B</span>
-                  <p className="min-w-0 truncate text-sm text-[var(--ink-2)]">
-                    {plan.destination.label}
-                  </p>
-                </div>
-              </div>
+              {plan.ok || plan.stops.length || (plan.waypoints?.length ?? 0) > 0 ? (
+                <EditableStops
+                  plan={plan}
+                  busy={editing}
+                  focusedStopId={focusedStopId}
+                  onFocusStop={onFocusStop}
+                  onApply={(via, fill) => void replan(via, fill)}
+                />
+              ) : null}
+
+              {error && <p className="notice notice-error">{error}</p>}
 
               {shareHint && <p className="notice notice-info text-xs">{shareHint}</p>}
 

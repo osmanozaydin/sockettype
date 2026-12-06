@@ -1122,6 +1122,13 @@ svg.lucide {
   background: var(--accent);
 }
 
+.route-endpoint.via {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  background: var(--amber, #d97706);
+}
+
 .nav-car {
   width: 44px;
   height: 44px;

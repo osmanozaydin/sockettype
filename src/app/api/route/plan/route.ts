@@ -9,6 +9,18 @@ import { fetchOsrmRoute } from "@/lib/osrm";
 import { prisma } from "@/lib/prisma";
 import { planChargingRoute } from "@/lib/route-planner";
 import { smartPlanChargingRoute } from "@/lib/smart-route";
+import { runEngine, SOCKET_FILTERS, STRATEGIES, type RouteStrategy, type SocketFilter, type ViaItem } from "@/lib/route-engine";
+import { findCatalogItem } from "@/lib/vehicle-catalog";
+
+const viaSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("charge"), stationId: z.number().int().positive() }),
+  z.object({
+    kind: z.literal("waypoint"),
+    lat: z.number(),
+    lng: z.number(),
+    label: z.string().trim().min(1).max(160),
+  }),
+]);
 
 const schema = z.object({
   origin: z.object({
@@ -28,6 +40,16 @@ const schema = z.object({
   preferredBrands: z.array(z.string()).optional(),
   allowOtherBrands: z.boolean().optional(),
   useLlm: z.boolean().optional(),
+  /** auto | fastest | cheapest | comfort (yoksa kullanıcının varsayılanı) */
+  strategy: z.enum(STRATEGIES as [RouteStrategy, ...RouteStrategy[]]).optional(),
+  /** any | dc | ac (yoksa kullanıcının varsayılanı) */
+  socketFilter: z.enum(SOCKET_FILTERS as [SocketFilter, ...SocketFilter[]]).optional(),
+  /** Kullanıcının sıraladığı şarj durakları ve ara duraklar */
+  via: z.array(viaSchema).max(12).optional(),
+  /** false: duraklar aynen kullanılır (otomatik durak eklenmez) */
+  fill: z.boolean().optional(),
+  catalogId: z.string().max(80).optional(),
+  batteryKwh: z.number().positive().max(250).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -35,6 +57,16 @@ export async function POST(request: NextRequest) {
     const body = schema.parse(await request.json());
     const sessionUser = await getSessionUser();
     let dbFavoriteBrands: string[] = [];
+    const userSettings = sessionUser
+      ? await prisma.userSettings.findUnique({ where: { userId: sessionUser.id } })
+      : null;
+    const strategy: RouteStrategy =
+      body.strategy ?? (STRATEGIES.includes(userSettings?.routeStrategy as RouteStrategy) ? (userSettings!.routeStrategy as RouteStrategy) : "auto");
+    const socketFilter: SocketFilter =
+      body.socketFilter ?? (SOCKET_FILTERS.includes(userSettings?.socketFilter as SocketFilter) ? (userSettings!.socketFilter as SocketFilter) : "any");
+    const via: ViaItem[] = body.via ?? [];
+    const fill = body.fill !== false;
+    const advanced = strategy !== "auto" || socketFilter !== "any" || via.length > 0 || !fill;
     if (sessionUser) {
       const rows = await prisma.userFavoriteBrand.findMany({
         where: { userId: sessionUser.id },
@@ -60,8 +92,13 @@ export async function POST(request: NextRequest) {
     const routeUsesFavoriteBrands =
       appSettings?.mobile.routeUsesFavoriteBrands !== false;
 
-    const base = await fetchOsrmRoute([body.origin, body.destination]);
     const { stations: allStations } = await getStations();
+    const stationById = new Map(allStations.map((s) => [s.id, s]));
+    const viaPoints = via
+      .map((v) => (v.kind === "waypoint" ? { lat: v.lat, lng: v.lng } : stationById.get(v.stationId)))
+      .filter((p): p is { lat: number; lng: number } => Boolean(p))
+      .map((p) => ({ lat: p.lat, lng: p.lng }));
+    const base = await fetchOsrmRoute([body.origin, ...viaPoints, body.destination]);
 
     const preferredStations = filterStationsByBrands(
       allStations,
@@ -72,7 +109,7 @@ export async function POST(request: NextRequest) {
       preferredBrands.length > 0 &&
       !allowOtherBrands;
 
-    if (restrictToPreferred) {
+    if (restrictToPreferred && fill) {
       const preferredPlan = planChargingRoute({
         coords: base.coords,
         distanceKm: base.distanceKm,
@@ -111,7 +148,48 @@ export async function POST(request: NextRequest) {
       ? preferredStations
       : allStations;
 
-    const plan = useLlm
+    const batteryKwh = body.batteryKwh ?? (body.catalogId ? findCatalogItem(body.catalogId)?.batteryKwh : undefined) ?? null;
+    const engine = advanced
+      ? await runEngine({
+          coords: base.coords,
+          distanceKm: base.distanceKm,
+          durationSec: base.durationSec,
+          wltpKm: body.wltpKm,
+          batteryKwh,
+          startSoc: body.startSoc,
+          endSoc: body.endSoc,
+          chargeTargetSoc,
+          stations: stationPool,
+          allStations,
+          strategy,
+          socketFilter,
+          via,
+          fill,
+        })
+      : null;
+
+    if (engine && !engine.ok && restrictToPreferred && fill) {
+      return NextResponse.json({
+        ...engine,
+        code: "NEEDS_OTHER_BRANDS",
+        error: `${engine.error ?? "Favori firmalarla plan oluşturulamadı."} Diğer firmalarla denemek ister misin?`,
+        preferredBrands,
+        brandMode: "preferred",
+        usedBrands: uniqueStopBrands(engine.stops),
+        origin: body.origin,
+        destination: body.destination,
+        startSoc: body.startSoc,
+        endSoc: body.endSoc,
+        chargeTargetSoc,
+        strategy,
+        socketFilter,
+        llmUsed: false,
+      });
+    }
+
+    const plan = engine
+      ? { ...engine, llmUsed: false as const }
+      : useLlm
       ? await smartPlanChargingRoute({
           coords: base.coords,
           distanceKm: base.distanceKm,
@@ -142,14 +220,19 @@ export async function POST(request: NextRequest) {
     let finalDistance = plan.totalDistanceKm;
     let finalDuration = plan.durationSec;
 
-    if (plan.ok && plan.stops.length > 0) {
+    const waypoints = engine?.waypoints ?? [];
+    const needsReroute = plan.ok && plan.stops.length > 0 && (!engine || plan.stops.some((s) => !("locked" in s) || !s.locked));
+    if (needsReroute) {
       try {
-        const via = [
+        const points = [
+          ...plan.stops.map((s) => ({ lat: s.lat, lng: s.lng, along: s.alongRouteKm })),
+          ...waypoints.map((w) => ({ lat: w.lat, lng: w.lng, along: w.alongRouteKm })),
+        ].sort((a, b) => a.along - b.along);
+        const withStops = await fetchOsrmRoute([
           body.origin,
-          ...plan.stops.map((s) => ({ lat: s.lat, lng: s.lng })),
+          ...points.map((p) => ({ lat: p.lat, lng: p.lng })),
           body.destination,
-        ];
-        const withStops = await fetchOsrmRoute(via);
+        ]);
         finalCoords = withStops.coords;
         finalDistance = withStops.distanceKm;
         finalDuration = withStops.durationSec;
@@ -171,6 +254,13 @@ export async function POST(request: NextRequest) {
       preferredBrands,
       brandMode,
       usedBrands: uniqueStopBrands(plan.stops),
+      strategy,
+      socketFilter,
+      waypoints,
+      warnings: engine?.warnings ?? [],
+      chargeTimeSec: engine?.chargeTimeSec ?? null,
+      chargeCost: engine?.chargeCost ?? null,
+      edited: !fill,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {

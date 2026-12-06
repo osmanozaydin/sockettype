@@ -115,6 +115,56 @@ export type RoutePlanStop = {
   arriveSoc: number;
   departSoc: number;
   available: boolean;
+  locked?: boolean;
+  socketType?: "DC" | "AC" | null;
+  powerKw?: number | null;
+  pricePerKwh?: number | null;
+  chargeMin?: number | null;
+  cost?: number | null;
+  warning?: string | null;
+};
+
+export type RouteStrategy = "auto" | "fastest" | "cheapest" | "comfort";
+export type SocketFilter = "any" | "dc" | "ac";
+
+export type RouteWaypoint = {
+  label: string;
+  lat: number;
+  lng: number;
+  alongRouteKm: number;
+  arriveSoc: number;
+  warning?: string | null;
+};
+
+export type RouteViaItem =
+  | { kind: "charge"; stationId: number }
+  | { kind: "waypoint"; lat: number; lng: number; label: string };
+
+/** Rota koridorundaki istasyon (değiştir / ekle listesi) */
+export type CorridorStation = {
+  id: number;
+  title: string;
+  brand: string;
+  lat: number;
+  lng: number;
+  available: boolean;
+  alongKm: number;
+  offsetKm: number;
+  dcKw: number | null;
+  acKw: number | null;
+  dcPrice: number | null;
+  acPrice: number | null;
+  known: boolean;
+};
+
+export type Club = {
+  key: string;
+  name: string;
+  brand: string;
+  model: string;
+  members: number;
+  joined: boolean;
+  ownsVehicle: boolean;
 };
 
 export type RoutePlan = {
@@ -137,6 +187,13 @@ export type RoutePlan = {
   usedBrands?: string[];
   llmNotes?: string;
   llmUsed?: boolean;
+  strategy?: RouteStrategy;
+  socketFilter?: SocketFilter;
+  waypoints?: RouteWaypoint[];
+  warnings?: string[];
+  chargeTimeSec?: number | null;
+  chargeCost?: number | null;
+  edited?: boolean;
 };
 
 export type RoutePreset = {
@@ -149,6 +206,8 @@ export type UserSettings = {
   userId: string;
   defaultEndSoc: number;
   chargeTargetSoc: number;
+  routeStrategy?: RouteStrategy;
+  socketFilter?: SocketFilter;
 };
 
 export type BrandItem = {
@@ -200,6 +259,7 @@ export type SocialPost = {
   stations?: PostStationTag[];
   brands?: PostBrandTag[];
   route?: SharedRoute | null;
+  club?: { key: string; name: string } | null;
   user: SocialUser;
 };
 

@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 const patchSchema = z.object({
   defaultEndSoc: z.number().int().min(5).max(80).optional(),
   chargeTargetSoc: z.number().int().min(40).max(100).optional(),
+  routeStrategy: z.enum(["auto", "fastest", "cheapest", "comfort"]).optional(),
+  socketFilter: z.enum(["any", "dc", "ac"]).optional(),
 });
 
 async function getOrCreateSettings(userId: string) {
@@ -39,6 +41,8 @@ export async function PATCH(request: NextRequest) {
         userId: user.id,
         defaultEndSoc: body.defaultEndSoc ?? 20,
         chargeTargetSoc: body.chargeTargetSoc ?? 80,
+        routeStrategy: body.routeStrategy ?? "auto",
+        socketFilter: body.socketFilter ?? "any",
       },
       update: {
         ...(body.defaultEndSoc != null
@@ -47,6 +51,8 @@ export async function PATCH(request: NextRequest) {
         ...(body.chargeTargetSoc != null
           ? { chargeTargetSoc: body.chargeTargetSoc }
           : {}),
+        ...(body.routeStrategy ? { routeStrategy: body.routeStrategy } : {}),
+        ...(body.socketFilter ? { socketFilter: body.socketFilter } : {}),
       },
     });
     return NextResponse.json({ settings });

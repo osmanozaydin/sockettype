@@ -14,7 +14,8 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api/client";
-import type { SocialPost, SocialStoryGroup } from "@/src/api/types";
+import type { Club, SocialPost, SocialStoryGroup } from "@/src/api/types";
+import { ClubBar, ClubIntro, ClubsModal } from "@/src/components/social/Clubs";
 import { useAuth } from "@/src/context/AuthContext";
 import { Avatar } from "@/src/components/social/Avatar";
 import { CommentsSheet } from "@/src/components/social/CommentsSheet";
@@ -23,14 +24,17 @@ import { StoryViewer } from "@/src/components/social/StoryViewer";
 import { colors, eyebrow, hexA, radius, shadow } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 
-type Params = { hashtag?: string; topic?: string; station?: string; brand?: string; label?: string };
+type Params = { hashtag?: string; topic?: string; station?: string; brand?: string; club?: string; label?: string };
 
 export default function SocialFeedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
   const { user } = useAuth();
-  const [scope, setScope] = useState<"feed" | "following" | "routes">("feed");
+  const [scope, setScope] = useState<"feed" | "following" | "clubs" | "routes">("feed");
+  const [activeClub, setActiveClub] = useState<string | null>(null);
+  const [clubs, setClubs] = useState<{ joined: Club[]; suggested: Club[] } | null>(null);
+  const [clubsOpen, setClubsOpen] = useState(false);
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [stories, setStories] = useState<SocialStoryGroup[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -46,26 +50,36 @@ export default function SocialFeedScreen() {
       ? Number(params.station)
       : undefined;
   const brand = typeof params.brand === "string" && params.brand ? params.brand : undefined;
+  const clubParam = typeof params.club === "string" && params.club ? params.club : undefined;
   const filterLabel =
     (typeof params.label === "string" && params.label) ||
     (hashtag ? `#${hashtag}` : topic) ||
     null;
   const [unread, setUnread] = useState(0);
 
+  const clubScope = scope === "clubs" ? (activeClub ?? "*") : "";
   const load = useCallback(async () => {
-    const key = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${scope}|${user?.id ?? ""}`;
+    const key = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${clubParam ?? ""}|${scope}|${clubScope}|${user?.id ?? ""}`;
     if (user) {
       api
         .unreadNotifications()
         .then((r) => setUnread(r.unread))
         .catch(() => undefined);
+      api
+        .getClubs()
+        .then((d) => setClubs({ joined: d.joined, suggested: d.suggested }))
+        .catch(() => undefined);
     }
     try {
       const [feed, storyData] = await Promise.all([
         api.getSocialPosts(
-          hashtag || topic || stationId || brand
-            ? { hashtag, topic, station: stationId, brand }
-            : { mode: user || scope === "routes" ? scope : "feed" },
+          hashtag || topic || stationId || brand || clubParam
+            ? { hashtag, topic, station: stationId, brand, club: clubParam }
+            : scope === "clubs"
+              ? activeClub
+                ? { club: activeClub }
+                : { mode: "clubs" }
+              : { mode: user || scope === "routes" ? scope : "feed" },
         ),
         api.getStories(),
       ]);
@@ -78,7 +92,7 @@ export default function SocialFeedScreen() {
       setLoadedKey(key);
       setRefreshing(false);
     }
-  }, [hashtag, topic, stationId, brand, scope, user]);
+  }, [hashtag, topic, stationId, brand, clubParam, scope, activeClub, clubScope, user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +101,8 @@ export default function SocialFeedScreen() {
   );
 
   // Filtre / kapsam değişince eski liste yerine yükleme göstergesi
-  const queryKey = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${scope}|${user?.id ?? ""}`;
+  const queryKey = `${hashtag ?? ""}|${topic ?? ""}|${stationId ?? ""}|${brand ?? ""}|${clubParam ?? ""}|${scope}|${clubScope}|${user?.id ?? ""}`;
+  const showClubIntro = !filterLabel && scope === "clubs" && (!user || Boolean(clubs && !clubs.joined.length));
   const stale = loadedKey !== queryKey;
 
   const requireAuth = () => router.push("/auth");
@@ -111,6 +126,7 @@ export default function SocialFeedScreen() {
     topic?: string;
     station?: number;
     brand?: string;
+    club?: string;
     label: string;
   }) =>
     router.setParams({
@@ -118,6 +134,7 @@ export default function SocialFeedScreen() {
       topic: f.topic,
       station: f.station != null ? String(f.station) : undefined,
       brand: f.brand,
+      club: f.club,
       label: f.label,
     } as never);
 
@@ -127,6 +144,7 @@ export default function SocialFeedScreen() {
       topic: undefined,
       station: undefined,
       brand: undefined,
+      club: undefined,
       label: undefined,
     } as never);
 
@@ -228,7 +246,8 @@ export default function SocialFeedScreen() {
           {(
             [
               ["feed", "Herkes"],
-              ...(user ? ([["following", "Takip ettiklerim"]] as const) : []),
+              ...(user ? ([["following", "Takip"]] as const) : []),
+              ["clubs", "Kulüpler"],
               ["routes", "Rotalar"],
             ] as const
           ).map(([id, label]) => (
@@ -243,6 +262,38 @@ export default function SocialFeedScreen() {
         </View>
       )}
 
+      {!filterLabel && scope === "clubs" && user && clubs?.joined.length ? (
+        <ClubBar
+          joined={clubs.joined}
+          active={activeClub}
+          onSelect={setActiveClub}
+          onManage={() => setClubsOpen(true)}
+        />
+      ) : null}
+
+      {showClubIntro ? (
+        <View style={{ marginBottom: 12 }}>
+          <ClubIntro
+            loggedIn={Boolean(user)}
+            suggested={clubs?.suggested ?? []}
+            onBrowse={() => (user ? setClubsOpen(true) : requireAuth())}
+            onJoin={(c) => {
+              void api
+                .setClubMembership(c.key, true)
+                .then(() => {
+                  setClubs((prev) =>
+                    prev
+                      ? { joined: [...prev.joined, { ...c, joined: true }], suggested: prev.suggested.filter((x) => x.key !== c.key) }
+                      : prev,
+                  );
+                  setActiveClub(c.key);
+                })
+                .catch((e) => setError(e instanceof Error ? e.message : "Katılınamadı"));
+            }}
+          />
+        </View>
+      ) : null}
+
       {error ? (
         <Pressable style={styles.errorBox} onPress={() => void load()}>
           <Feather name="alert-circle" size={15} color={colors.danger} />
@@ -256,7 +307,7 @@ export default function SocialFeedScreen() {
   return (
     <View style={styles.root}>
       <FlatList
-        data={stale ? [] : posts}
+        data={stale || showClubIntro ? [] : posts}
         keyExtractor={(p) => p.id}
         ListHeaderComponent={header}
         contentContainerStyle={{
@@ -276,7 +327,7 @@ export default function SocialFeedScreen() {
           />
         }
         ListEmptyComponent={
-          stale ? (
+          showClubIntro ? undefined : stale ? (
             <ActivityIndicator color={colors.social} style={{ marginTop: 40 }} />
           ) : error ? undefined : (
             <View style={styles.empty}>
@@ -290,6 +341,8 @@ export default function SocialFeedScreen() {
                     ? "Takip ettiklerinden gönderi yok"
                     : scope === "routes"
                       ? "Henüz paylaşılan rota yok"
+                    : scope === "clubs"
+                      ? "Kulüplerinde henüz gönderi yok"
                     : "Akış şimdilik sessiz"}
               </Text>
               <Text style={styles.emptyCopy}>
@@ -300,7 +353,12 @@ export default function SocialFeedScreen() {
               <Pressable
                 style={styles.emptyBtn}
                 onPress={() =>
-                  user ? router.navigate("/(tabs)/social/create" as never) : requireAuth()
+                  user
+                    ? router.navigate({
+                        pathname: "/(tabs)/social/create",
+                        params: scope === "clubs" && activeClub ? { club: activeClub } : {},
+                      } as never)
+                    : requireAuth()
                 }
               >
                 <Feather name="plus" size={15} color="#fff" />
@@ -320,6 +378,22 @@ export default function SocialFeedScreen() {
             onBlocked={(uid) => setPosts((prev) => prev.filter((p) => p.user.id !== uid))}
           />
         )}
+      />
+
+      <ClubsModal
+        visible={clubsOpen}
+        onClose={() => setClubsOpen(false)}
+        onChanged={() =>
+          void api
+            .getClubs()
+            .then((d) => setClubs({ joined: d.joined, suggested: d.suggested }))
+            .catch(() => undefined)
+        }
+        onOpenClub={(key) => {
+          clearFilter();
+          setScope("clubs");
+          setActiveClub(key);
+        }}
       />
 
       <StoryViewer

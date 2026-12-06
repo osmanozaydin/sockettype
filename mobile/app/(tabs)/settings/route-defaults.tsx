@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@/src/api/client";
 import { SettingsScreen } from "@/src/components/SettingsScreen";
+import { RoutePrefs } from "@/src/components/route/RouteEditor";
+import type { RouteStrategy, SocketFilter } from "@/src/api/types";
 import { useAuth } from "@/src/context/AuthContext";
 import { colors } from "@/src/theme";
 
@@ -46,6 +48,8 @@ export default function RouteDefaultsSettings() {
   const { user } = useAuth();
   const [endSoc, setEndSoc] = useState(20);
   const [chargeTarget, setChargeTarget] = useState(80);
+  const [strategy, setStrategy] = useState<RouteStrategy>("auto");
+  const [socketFilter, setSocketFilter] = useState<SocketFilter>("any");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +61,8 @@ export default function RouteDefaultsSettings() {
       .then((data) => {
         setEndSoc(data.settings.defaultEndSoc);
         setChargeTarget(data.settings.chargeTargetSoc);
+        setStrategy(data.settings.routeStrategy ?? "auto");
+        setSocketFilter(data.settings.socketFilter ?? "any");
       })
       .catch(() => undefined);
   }, [user]);
@@ -72,8 +78,17 @@ export default function RouteDefaultsSettings() {
   return (
     <SettingsScreen>
       <Text style={styles.help}>
-        Rota planlarken kullanılacak varsayılan şarj hedefleri.
+        Rota planlarken kullanılacak varsayılanlar. Planlarken her seferinde değiştirebilirsin;
+        “Otomatik” seçiliyse sistem en dengeli rotayı kendisi kurar.
       </Text>
+      <View style={styles.prefs}>
+        <RoutePrefs
+          strategy={strategy}
+          socketFilter={socketFilter}
+          onStrategy={setStrategy}
+          onSocketFilter={setSocketFilter}
+        />
+      </View>
       <Stepper
         label="Varsayılan varış şarjı"
         value={endSoc}
@@ -101,6 +116,8 @@ export default function RouteDefaultsSettings() {
             .updateSettings({
               defaultEndSoc: endSoc,
               chargeTargetSoc: chargeTarget,
+              routeStrategy: strategy,
+              socketFilter,
             })
             .then(() => setMessage("Kaydedildi"))
             .catch((e) =>
@@ -118,6 +135,14 @@ export default function RouteDefaultsSettings() {
 const styles = StyleSheet.create({
   help: { color: colors.muted, marginBottom: 14 },
   muted: { color: colors.muted },
+  prefs: {
+    borderRadius: 26,
+    backgroundColor: colors.elevated,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+    marginBottom: 10,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",

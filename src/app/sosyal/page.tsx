@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthModal } from "@/components/AuthModal";
 import { PlatformHeader } from "@/components/PlatformHeader";
 import {
+  Car,
   ChevronDown,
   Flame,
   Hash,
@@ -32,6 +33,7 @@ import { SocialSearch } from "@/components/social/SocialSearch";
 import { SocialNavButtons } from "@/components/social/SocialNavButtons";
 import { TagChips, TagPicker, type BrandTag, type StationTag } from "@/components/social/TagPicker";
 import { RouteChip, RoutePicker, toAttachment, type RouteAttachment } from "@/components/social/RouteShare";
+import { ClubBar, ClubsSheet, fetchClubs, setClubMembership, type Club } from "@/components/social/Clubs";
 import { AccountNotices } from "@/components/account/AccountNotices";
 import {
   uploadFile,
@@ -96,8 +98,8 @@ export default function SosyalPage() {
 function SosyalView() {
   const [tab, setTab] = useState<"feed" | "discover" | "topics">("feed");
   const searchParams = useSearchParams();
-  const [scope, setScope] = useState<"all" | "following" | "routes">(() =>
-    searchParams.get("tab") === "routes" ? "routes" : "all",
+  const [scope, setScope] = useState<"all" | "following" | "clubs" | "routes">(() =>
+    searchParams.get("tab") === "routes" ? "routes" : searchParams.get("club") || searchParams.get("tab") === "clubs" ? "clubs" : "all",
   );
   const [filter, setFilter] = useState<Filter>(() => {
     // /sosyal?hashtag=… ya da ?topic=… ile gelindiyse filtreyi uygula
@@ -129,6 +131,10 @@ function SosyalView() {
   const [tagBrands, setTagBrands] = useState<BrandTag[]>([]);
   const [tagPicker, setTagPicker] = useState(false);
   const [shareRoute, setShareRoute] = useState<RouteAttachment | null>(null);
+  const [activeClub, setActiveClub] = useState<string | null>(() => searchParams.get("club"));
+  const [clubs, setClubs] = useState<{ joined: Club[]; suggested: Club[] } | null>(null);
+  const [clubsOpen, setClubsOpen] = useState(false);
+  const [postClub, setPostClub] = useState("");
   const [routePicker, setRoutePicker] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -147,7 +153,11 @@ function SosyalView() {
     setDiscover(m.discover);
   }, []);
 
-  const postQuery = filter?.query ?? `mode=${scope === "all" ? "feed" : scope}`;
+  const postQuery =
+    filter?.query ??
+    (scope === "clubs" && activeClub ? `club=${encodeURIComponent(activeClub)}` : `mode=${scope === "all" ? "feed" : scope}`);
+  // Kulüp akışında belirli bir kulüp seçiliyse yeni gönderi varsayılan olarak o kulübe gider
+  const composerClub = postClub === "__none" ? "" : postClub || (scope === "clubs" && activeClub && clubs?.joined.some((c) => c.key === activeClub) ? activeClub : "");
   const loadingPosts = loadedQuery !== postQuery;
 
   const reloadPosts = useCallback((query: string) => {
@@ -185,6 +195,36 @@ function SosyalView() {
   }, [postQuery]);
 
   const userId = user?.id;
+
+  const reloadClubs = useCallback(() => {
+    void fetchClubs()
+      .then((d) => setClubs({ joined: d.joined, suggested: d.suggested }))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void fetchClubs()
+      .then((d) => !cancelled && setClubs({ joined: d.joined, suggested: d.suggested }))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const showClubIntro = !filter && scope === "clubs" && (!user || !clubs || !clubs.joined.length);
+
+  async function quickJoin(club: Club) {
+    try {
+      await setClubMembership(club.key, true);
+      reloadClubs();
+      setActiveClub(club.key);
+      reloadPosts(`club=${encodeURIComponent(club.key)}`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Katılınamadı");
+    }
+  }
 
   // Kayıtlı rotalardan “Paylaş” ile gelindiyse (/sosyal?shareRoute=ID) rotayı oluşturucuya ekle
   const shareRouteId = searchParams.get("shareRoute");
@@ -229,6 +269,7 @@ function SosyalView() {
           stations: tagStations,
           brandIds: tagBrands.map((b) => b.id),
           routeId: shareRoute?.id,
+          clubKey: composerClub || undefined,
         }),
       });
       const data = await res.json();
@@ -239,6 +280,7 @@ function SosyalView() {
       setTagStations([]);
       setTagBrands([]);
       setShareRoute(null);
+      setPostClub("");
       setFilter(null);
       setPosts((prev) => [data.post, ...prev.filter((p) => p.id !== data.post.id)]);
       void refreshMeta();
@@ -270,8 +312,11 @@ function SosyalView() {
     const topic = params.get("topic");
     const station = params.get("station");
     const brand = params.get("brand");
+    const club = params.get("club");
     const all = posts;
-    const label = tag
+    const label = club
+      ? `${all.find((p) => p.club?.key === club)?.club?.name ?? "Kulüp"} kulübü`
+      : tag
       ? `#${tag}`
       : station
         ? (all.flatMap((p) => p.stations ?? []).find((s) => String(s.id) === station)?.name ?? "İstasyon")
@@ -532,6 +577,28 @@ function SosyalView() {
                       ))}
                     </select>
                   </label>
+                  {clubs?.joined.length ? (
+                    <label className="chip relative min-w-0 cursor-pointer pr-8" data-active={Boolean(composerClub)}>
+                      <Car size={13} />
+                      <span className="max-w-[9rem] truncate">
+                        {clubs.joined.find((c) => c.key === composerClub)?.name ?? "Kulüp"}
+                      </span>
+                      <ChevronDown size={13} className="absolute right-3" />
+                      <select
+                        value={composerClub}
+                        onChange={(e) => setPostClub(e.target.value || (scope === "clubs" && activeClub ? "__none" : ""))}
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                        aria-label="Kulübe paylaş"
+                      >
+                        <option value="">Kulübe paylaşma</option>
+                        {clubs.joined.map((c) => (
+                          <option key={c.key} value={c.key}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                   <button
                     type="submit"
                     disabled={(!text.trim() && !imageUrl && !shareRoute) || busy !== null}
@@ -567,6 +634,7 @@ function SosyalView() {
                     items={[
                       { id: "all", label: "Herkes" },
                       ...(user ? [{ id: "following" as const, label: "Takip ettiklerim" }] : []),
+                      { id: "clubs", label: "Kulüpler" },
                       { id: "routes", label: "Rotalar" },
                     ]}
                   />
@@ -581,8 +649,47 @@ function SosyalView() {
                 </button>
               </div>
 
+              {!filter && scope === "clubs" && user && clubs?.joined.length ? (
+                <div className="mt-3">
+                  <ClubBar
+                    joined={clubs.joined}
+                    active={activeClub}
+                    onSelect={setActiveClub}
+                    onManage={() => setClubsOpen(true)}
+                  />
+                </div>
+              ) : null}
+
               <div className="mt-3 space-y-3">
-                {loadingPosts ? (
+                {showClubIntro ? (
+                  <div className="panel px-5 py-8 text-center">
+                    <span className="tile mx-auto" style={{ ["--tone" as string]: "var(--c-blue, var(--accent))" }}>
+                      <Car size={16} />
+                    </span>
+                    <p className="mt-3 font-semibold">Araç kulüplerine katıl</p>
+                    <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--muted)]">
+                      Aynı aracı kullananlarla gerçek menzil, kış performansı ve şarj deneyimlerini paylaş.
+                    </p>
+                    {user && clubs?.suggested.length ? (
+                      <div className="mx-auto mt-4 flex max-w-sm flex-col gap-2">
+                        {clubs.suggested.map((c) => (
+                          <button key={c.key} type="button" onClick={() => void quickJoin(c)} className="btn btn-social btn-sm">
+                            <Car size={14} />
+                            {c.name} kulübüne katıl
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => (user ? setClubsOpen(true) : requireAuth())}
+                      className="btn btn-ghost btn-sm mt-3"
+                    >
+                      Tüm kulüpleri gör
+                    </button>
+                  </div>
+                ) : null}
+                {showClubIntro ? null : loadingPosts ? (
                   <>
                     <div className="skeleton h-40 rounded-[14px]" />
                     <div className="skeleton h-40 rounded-[14px]" />
@@ -610,6 +717,8 @@ function SosyalView() {
                           ? "Takip ettiklerinden henüz gönderi yok"
                           : scope === "routes"
                             ? "Henüz paylaşılan rota yok"
+                          : scope === "clubs"
+                            ? "Kulüplerinde henüz gönderi yok"
                           : "Akış şimdilik sessiz"}
                     </p>
                     <p className="mt-1 text-sm text-[var(--muted)]">
@@ -829,6 +938,16 @@ function SosyalView() {
         }
       />
 
+      <ClubsSheet
+        open={clubsOpen}
+        onClose={() => setClubsOpen(false)}
+        onChanged={reloadClubs}
+        onOpenClub={(key) => {
+          setFilter(null);
+          setScope("clubs");
+          setActiveClub(key);
+        }}
+      />
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
