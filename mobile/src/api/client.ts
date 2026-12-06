@@ -57,6 +57,22 @@ export async function setToken(token: string | null) {
   await SecureStore.setItemAsync(TOKEN_KEY, token);
 }
 
+/** Hata fırlatmadan durum koduyla döner (arama sinyalleri için). */
+async function rawJson<T>(path: string, init: RequestInit = {}) {
+  const token = await getToken();
+  const res = await fetch(`${apiBaseUrl}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.headers ?? {}),
+    },
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; stale?: boolean; busy?: boolean };
+  return { ok: res.ok, status: res.status, data };
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getToken();
   const headers = new Headers(init.headers);
@@ -575,6 +591,44 @@ export const api = {
       stale?: boolean;
     };
     return { ok: res.ok, status: res.status, ...data };
+  },
+
+  // --- Sesli arama (sinyal; medya eşler arası) ---
+  callIce() {
+    return request<{ iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>; relay: boolean }>(
+      "/api/calls/ice",
+    );
+  },
+
+  startCall(body: { calleeId: string; deviceId: string; offers: DmEnvelope[] }) {
+    return rawJson<{ id: string }>("/api/calls", { method: "POST", body: JSON.stringify(body) });
+  },
+
+  callSignal(callId: string, body: Record<string, unknown>) {
+    return rawJson<{ ok?: boolean }>(`/api/calls/${callId}/signal`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  endCall(callId: string, reason: string) {
+    return rawJson<{ ok?: boolean }>(`/api/calls/${callId}/end`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }).catch(() => undefined);
+  },
+
+  pollCalls(deviceId: string, after: number, signal: AbortSignal) {
+    return rawJson<{
+      cursor: number;
+      signals: Array<{
+        id: number;
+        callId: string;
+        kind: string;
+        fromDeviceId: string | null;
+        senderPublicKey: string | null;
+        nonce: string | null;
+        ciphertext: string | null;
+        meta: Record<string, unknown> | null;
+      }>;
+    }>(`/api/calls/poll?deviceId=${encodeURIComponent(deviceId)}&after=${after}`, { signal });
   },
 
   markConversationRead(conversationId: string) {

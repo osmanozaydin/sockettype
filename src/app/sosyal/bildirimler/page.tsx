@@ -8,6 +8,7 @@ import {
   Bell,
   Heart,
   MessageCircle,
+  PhoneMissed,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -38,6 +39,7 @@ const ICON: Record<string, { icon: React.ReactNode; tone: string }> = {
   dm: { icon: <Send size={12} />, tone: "#14161a" },
   moderation: { icon: <ShieldAlert size={12} />, tone: "#c2410c" },
   report_resolved: { icon: <ShieldCheck size={12} />, tone: "#15803d" },
+  missed_call: { icon: <PhoneMissed size={12} />, tone: "#dc2626" },
 };
 
 function describe(n: Notification) {
@@ -54,6 +56,8 @@ function describe(n: Notification) {
       return "hikayesinde senden bahsetti.";
     case "dm":
       return "sana yeni bir mesaj gönderdi.";
+    case "missed_call":
+      return "seni aradı (cevapsız sesli arama).";
     default:
       return n.text ?? "";
   }
@@ -61,6 +65,7 @@ function describe(n: Notification) {
 
 function href(n: Notification) {
   if (n.type === "dm") return "/sosyal/mesajlar";
+  if (n.type === "missed_call" && n.actor) return `/sosyal/mesajlar?to=${n.actor.id}`;
   if (n.post) return `/sosyal/p/${n.post.id}${n.type === "comment" || n.commentId ? "?yorumlar=1" : ""}`;
   if (n.actor) return `/sosyal/u/${n.actor.username}`;
   return null;

@@ -9,7 +9,8 @@ export type NotificationType =
   | "story_mention"
   | "dm"
   | "moderation"
-  | "report_resolved";
+  | "report_resolved"
+  | "missed_call";
 
 /**
  * Bildirim oluşturur. Kendine bildirim gitmez, engellenen kullanıcılar

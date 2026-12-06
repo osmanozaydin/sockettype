@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Flag, Loader2, Lock, MoreVertical, Send, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { ArrowLeft, Flag, Loader2, Lock, MoreVertical, Phone, Send, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { useCall } from "@/components/calls/CallProvider";
 import { Avatar } from "@/components/ui/Avatar";
 import { Sheet } from "@/components/ui/Sheet";
 import { ReportDialog, type ReportRequest } from "@/components/social/ReportDialog";
@@ -36,6 +37,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   const [meId, setMeId] = useState<string | null>(null);
   const [key, setKey] = useState<DeviceKey | null>(null);
   const [other, setOther] = useState<Other | null>(null);
+  const { call: startCall } = useCall();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [otherReadAt, setOtherReadAt] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -206,6 +208,25 @@ export function ChatView({ conversationId }: { conversationId: string }) {
         ) : (
           <span className="flex-1" />
         )}
+        {other ? (
+          <button
+            type="button"
+            onClick={async () => {
+              const err = await startCall({
+                id: other.id,
+                name: other.name,
+                username: other.username,
+                avatarUrl: other.avatarUrl,
+              });
+              if (err) setError(err);
+            }}
+            className="btn btn-quiet btn-icon"
+            aria-label="Sesli ara"
+            title="Sesli ara"
+          >
+            <Phone size={18} />
+          </button>
+        ) : null}
         <div className="relative">
           <button type="button" onClick={() => setHeaderMenu((m) => !m)} className="btn btn-quiet btn-icon" aria-label="Sohbet seçenekleri">
             <MoreVertical size={18} />

@@ -330,6 +330,7 @@ export function MapApp() {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    window.dispatchEvent(new Event("st-auth-changed"));
     setUser(null);
     setFavorites([]);
     setVehicles([]);

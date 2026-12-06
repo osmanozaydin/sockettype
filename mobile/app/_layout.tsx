@@ -1,12 +1,14 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "@/src/context/AuthContext";
+import { CallProvider } from "@/src/context/CallContext";
 import { RouteBridgeProvider } from "@/src/context/RouteBridgeContext";
 import { colors } from "@/src/theme";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
+      <CallProvider>
       <RouteBridgeProvider>
         <StatusBar style="dark" />
         <Stack
@@ -53,6 +55,7 @@ export default function RootLayout() {
           />
         </Stack>
       </RouteBridgeProvider>
+      </CallProvider>
     </AuthProvider>
   );
 }

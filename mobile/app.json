@@ -16,7 +16,10 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
         "NSCameraUsageDescription": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
-        "NSMicrophoneUsageDescription": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir."
+        "NSMicrophoneUsageDescription": "Sesli aramalarda konuşabilmen ve hikaye videolarına ses kaydedebilmen için mikrofonuna erişim gerekir.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {
@@ -29,7 +32,10 @@
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "BLUETOOTH_CONNECT"
       ]
     },
     "web": {
@@ -58,7 +64,7 @@
         {
           "photosPermission": "ST Sosyal'de gönderi, hikaye ve profil fotoğrafı paylaşmak için galerine erişim gerekir.",
           "cameraPermission": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
-          "microphonePermission": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir."
+          "microphonePermission": "Sesli aramalarda konuşabilmen ve hikaye videolarına ses kaydedebilmen için mikrofonuna erişim gerekir."
         }
       ],
       "expo-video",
@@ -66,9 +72,16 @@
         "expo-camera",
         {
           "cameraPermission": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
-          "microphonePermission": "Hikaye videolarına ses kaydetmek için mikrofonuna erişim gerekir.",
+          "microphonePermission": "Sesli aramalarda konuşabilmen ve hikaye videolarına ses kaydedebilmen için mikrofonuna erişim gerekir.",
           "recordAudioAndroid": true,
           "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
+          "microphonePermission": "Sesli aramalarda konuşabilmen ve hikaye videolarına ses kaydedebilmen için mikrofonuna erişim gerekir."
         }
       ]
     ],

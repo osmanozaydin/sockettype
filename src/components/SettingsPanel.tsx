@@ -467,32 +467,48 @@ export function SettingsPanel({
             />
           </div>
           <div className="panel-2 scroll-thin max-h-72 overflow-auto p-1.5">
-            {filteredBrands.map((b) => {
-              const checked = selectedIds.has(b.id);
+            {(() => {
+              const renderBrand = (b: BrandItem) => {
+                const checked = selectedIds.has(b.id);
+                return (
+                  <label
+                    key={b.id}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition ${
+                      checked ? "bg-black/[0.06]" : "hover:bg-black/[0.03]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="check"
+                      checked={checked}
+                      onChange={() => {
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(b.id)) next.delete(b.id);
+                          else next.add(b.id);
+                          return next;
+                        });
+                      }}
+                    />
+                    <span className="text-sm font-medium">{b.name}</span>
+                  </label>
+                );
+              };
+              const picked = filteredBrands.filter((b) => selectedIds.has(b.id));
+              const rest = filteredBrands.filter((b) => !selectedIds.has(b.id));
               return (
-                <label
-                  key={b.id}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition ${
-                    checked ? "bg-black/[0.06]" : "hover:bg-black/[0.03]"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    className="check"
-                    checked={checked}
-                    onChange={() => {
-                      setSelectedIds((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(b.id)) next.delete(b.id);
-                        else next.add(b.id);
-                        return next;
-                      });
-                    }}
-                  />
-                  <span className="text-sm font-medium">{b.name}</span>
-                </label>
+                <>
+                  {picked.length ? (
+                    <p className="eyebrow px-3 pb-1 pt-2">Seçtiklerin · {picked.length}</p>
+                  ) : null}
+                  {picked.map(renderBrand)}
+                  {picked.length && rest.length ? (
+                    <p className="eyebrow px-3 pb-1 pt-3">Diğer firmalar</p>
+                  ) : null}
+                  {rest.map(renderBrand)}
+                </>
               );
-            })}
+            })()}
             {filteredBrands.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-[var(--muted)]">Sonuç yok</p>
             ) : null}

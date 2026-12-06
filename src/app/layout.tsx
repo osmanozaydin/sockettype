@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { CookieConsent } from "@/components/CookieConsent";
+import { CallProvider } from "@/components/calls/CallProvider";
 import "./globals.css";
 
 const geist = Geist({
@@ -50,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geist.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full overscroll-none">
-        {children}
+        <CallProvider>{children}</CallProvider>
         <CookieConsent />
       </body>
     </html>

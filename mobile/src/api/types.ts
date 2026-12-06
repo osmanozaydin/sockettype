@@ -277,6 +277,7 @@ export type AppNotification = {
     | "dm"
     | "moderation"
     | "report_resolved"
+    | "missed_call"
     | string;
   text: string | null;
   read: boolean;

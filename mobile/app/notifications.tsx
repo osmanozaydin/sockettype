@@ -19,6 +19,7 @@ const META: Record<string, { icon: keyof typeof Feather.glyphMap; tone: string }
   dm: { icon: "send", tone: colors.ink },
   moderation: { icon: "shield", tone: colors.danger },
   report_resolved: { icon: "check-circle", tone: colors.teal },
+  missed_call: { icon: "phone-missed", tone: colors.danger },
 };
 
 function describe(n: AppNotification) {
@@ -35,6 +36,8 @@ function describe(n: AppNotification) {
       return "hikayesinde senden bahsetti.";
     case "dm":
       return "sana yeni bir mesaj gönderdi.";
+    case "missed_call":
+      return "seni aradı (cevapsız sesli arama).";
     default:
       return n.text ?? "";
   }
@@ -82,6 +85,7 @@ export default function NotificationsScreen() {
 
   const open = (n: AppNotification) => {
     if (n.type === "dm") return router.push("/messages");
+    if (n.type === "missed_call" && n.actor) return router.push({ pathname: "/messages", params: { to: n.actor.id } } as never);
     if (n.post) {
       return router.push({
         pathname: "/post/[id]",

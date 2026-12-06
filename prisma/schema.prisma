@@ -58,6 +58,8 @@ model User {
   dmDevices         DmDevice[]
   conversations     ConversationMember[]
   dmMessages        DmMessage[]
+  callsMade         Call[]               @relation("CallCaller")
+  callsReceived     Call[]               @relation("CallCallee")
 }
 
 model Favorite {
@@ -498,4 +500,47 @@ model DmEnvelope {
 
   @@id([messageId, deviceId])
   @@index([deviceId])
+}
+
+/// Sesli arama (WebRTC, eşler arası). Medya sunucuya uğramaz; sinyaller
+/// (SDP / ICE) cihaz anahtarlarıyla uçtan uca şifreli taşınır.
+model Call {
+  id             String       @id @default(cuid())
+  callerId       String
+  calleeId       String
+  callerDeviceId String
+  calleeDeviceId String?
+  /// ringing | active | ended | missed | declined | busy | failed
+  status         String       @default("ringing")
+  endReason      String?
+  createdAt      DateTime     @default(now())
+  answeredAt     DateTime?
+  endedAt        DateTime?
+  caller         User         @relation("CallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee         User         @relation("CallCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+  signals        CallSignal[]
+
+  @@index([callerId, createdAt])
+  @@index([calleeId, createdAt])
+  @@index([status])
+}
+
+/// Arama sinyal kutusu: alıcı cihaz long-poll ile çeker, onayladıkça silinir.
+model CallSignal {
+  id           Int      @id @default(autoincrement())
+  callId       String
+  toUserId     String
+  /// null: kullanıcının tüm cihazları
+  toDeviceId   String?
+  fromDeviceId String?
+  /// ring | offer | answer | ice | restart | restart-answer | end | answered-elsewhere
+  kind         String
+  nonce        String?
+  ciphertext   String?
+  meta         String?
+  createdAt    DateTime @default(now())
+  call         Call     @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@index([toUserId, id])
+  @@index([createdAt])
 }

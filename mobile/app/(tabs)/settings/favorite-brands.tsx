@@ -82,7 +82,8 @@ export default function FavoriteBrandsSettings() {
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
       >
-        {filtered.map((b) => {
+        {(() => {
+          const renderBrand = (b: BrandItem) => {
           const checked = selectedIds.has(b.id);
           return (
             <Pressable
@@ -101,7 +102,22 @@ export default function FavoriteBrandsSettings() {
               <Text style={styles.check}>{checked ? "✓" : ""}</Text>
             </Pressable>
           );
-        })}
+          };
+          const picked = filtered.filter((b) => selectedIds.has(b.id));
+          const rest = filtered.filter((b) => !selectedIds.has(b.id));
+          return (
+            <>
+              {picked.length ? (
+                <Text style={styles.section}>Seçtiklerin · {picked.length}</Text>
+              ) : null}
+              {picked.map(renderBrand)}
+              {picked.length && rest.length ? (
+                <Text style={styles.section}>Diğer firmalar</Text>
+              ) : null}
+              {rest.map(renderBrand)}
+            </>
+          );
+        })()}
       </ScrollView>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {message ? <Text style={styles.ok}>{message}</Text> : null}
@@ -144,6 +160,15 @@ export default function FavoriteBrandsSettings() {
 }
 
 const styles = StyleSheet.create({
+  section: {
+    marginTop: 12,
+    marginBottom: 6,
+    fontSize: 11.5,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
   root: {
     flex: 1,
     backgroundColor: colors.bg,

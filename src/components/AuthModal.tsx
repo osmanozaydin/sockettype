@@ -57,6 +57,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
 
   function finish(user: AuthUser) {
     onSuccess(user, "register");
+    window.dispatchEvent(new Event("st-auth-changed"));
     setCreated(null);
     onClose();
   }
@@ -98,6 +99,7 @@ export function AuthModal({ open, onClose, onSuccess }: Props) {
         return;
       }
       onSuccess(data.user, mode);
+      window.dispatchEvent(new Event("st-auth-changed"));
       onClose();
     } catch {
       setError("Bağlantı hatası");

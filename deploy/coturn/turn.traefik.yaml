@@ -1,0 +1,15 @@
+# /data/coolify/proxy/dynamic/turn.yaml — 443 üzerinden TURN-over-TLS
+# (UDP'nin engellendiği kurumsal / mobil ağlar için son çare yolu).
+tcp:
+  routers:
+    turn-tls:
+      entryPoints: [https]
+      rule: "HostSNI(`turn.sockettype.com`)"
+      service: turn
+      tls:
+        certResolver: letsencrypt
+  services:
+    turn:
+      loadBalancer:
+        servers:
+          - address: "10.0.1.1:3478"

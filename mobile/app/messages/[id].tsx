@@ -19,6 +19,7 @@ import { api } from "@/src/api/client";
 import type { DmDevice, DmRawMessage, SocialUser } from "@/src/api/types";
 import { Avatar } from "@/src/components/social/Avatar";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCall } from "@/src/context/CallContext";
 import { confirmBlock, showOptions } from "@/src/lib/actions";
 import { decrypt, ensureDevice, safetyNumber, sendEncrypted, type DeviceKey } from "@/src/lib/e2e";
 import { startReport } from "@/src/lib/report";
@@ -42,6 +43,7 @@ export default function ChatScreen() {
   const { user } = useAuth();
   const [key, setKey] = useState<DeviceKey | null>(null);
   const [other, setOther] = useState<SocialUser | null>(null);
+  const { call: startCall } = useCall();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [otherReadAt, setOtherReadAt] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -229,9 +231,28 @@ export default function ChatScreen() {
               </Pressable>
             ) : null,
           headerRight: () => (
-            <Pressable onPress={headerMenu} hitSlop={8} accessibilityLabel="Sohbet seçenekleri">
-              <Feather name="more-vertical" size={20} color={colors.ink} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              {other ? (
+                <Pressable
+                  hitSlop={8}
+                  accessibilityLabel="Sesli ara"
+                  onPress={async () => {
+                    const err = await startCall({
+                      id: other.id,
+                      name: other.name,
+                      username: other.username,
+                      avatarUrl: other.avatarUrl,
+                    });
+                    if (err) setError(err);
+                  }}
+                >
+                  <Feather name="phone" size={20} color={colors.ink} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={headerMenu} hitSlop={8} accessibilityLabel="Sohbet seçenekleri">
+                <Feather name="more-vertical" size={20} color={colors.ink} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -351,6 +372,7 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 18 },
   headerTitle: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 240 },
   headerName: { fontSize: 15, fontWeight: "700", color: colors.ink },
   headerSub: { fontSize: 11, color: colors.muted },
