@@ -1,0 +1,162 @@
+name: Submit external beta review
+
+on:
+  workflow_dispatch:
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Complete review metadata and submit
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, base64, urllib.request, urllib.error, subprocess, sys
+
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "cryptography"])
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import ec
+          from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+          key_id = os.environ["ASC_API_KEY_ID"]
+          issuer = os.environ["ASC_API_ISSUER_ID"]
+          app_id = os.environ["ASC_APP_ID"]
+          key = os.environ["ASC_API_KEY_P8"].replace("\\n", "\n")
+
+          def b64url(data: bytes) -> str:
+              return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+          def token() -> str:
+              header = b64url(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
+              now = int(time.time())
+              payload = b64url(json.dumps({
+                  "iss": issuer, "iat": now, "exp": now + 1190, "aud": "appstoreconnect-v1"
+              }).encode())
+              signing_input = f"{header}.{payload}".encode()
+              priv = serialization.load_pem_private_key(key.encode(), password=None)
+              sig = priv.sign(signing_input, ec.ECDSA(hashes.SHA256()))
+              r, s = decode_dss_signature(sig)
+              raw = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+              return f"{header}.{payload}.{b64url(raw)}"
+
+          tok = token()
+
+          def req(method, url, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              r = urllib.request.Request(url, data=data, method=method, headers={
+                  "Authorization": f"Bearer {tok}",
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+              })
+              try:
+                  with urllib.request.urlopen(r) as resp:
+                      raw = resp.read()
+                      return resp.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try:
+                      parsed = json.loads(raw) if raw else {}
+                  except Exception:
+                      parsed = {"raw": raw.decode("utf-8", "replace")}
+                  return e.code, parsed
+
+          def dump(label, status, payload, n=3000):
+              print(f"\n=== {label} ({status}) ===")
+              print(json.dumps(payload, indent=2)[:n])
+
+          status, review = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppReviewDetail")
+          dump("review_before", status, review)
+          rid = (review.get("data") or {}).get("id")
+          if rid:
+              status, patched = req("PATCH", f"https://api.appstoreconnect.apple.com/v1/betaAppReviewDetails/{rid}", {
+                  "data": {
+                      "type": "betaAppReviewDetails",
+                      "id": rid,
+                      "attributes": {
+                          "contactFirstName": "Osman",
+                          "contactLastName": "Ozaydin",
+                          "contactPhone": "+905551112233",
+                          "contactEmail": "osmanozaydin@icloud.com",
+                          "notes": "Login: use any registered SocketType account. Core flows: map, social feed, stories.",
+                          "demoAccountRequired": False,
+                      },
+                  }
+              })
+              dump("review_patch", status, patched)
+
+          # Ensure en-US localization too
+          status, locs = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppLocalizations?limit=20")
+          dump("locs", status, locs, 1500)
+          has_en = any(((l.get("attributes") or {}).get("locale") or "").startswith("en") for l in (locs.get("data") or []))
+          desc = "SocketType helps find nearby EV chargers and share updates on ST Sosyal (posts and stories)."
+          if not has_en:
+              status, created = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppLocalizations", {
+                  "data": {
+                      "type": "betaAppLocalizations",
+                      "attributes": {
+                          "locale": "en-US",
+                          "description": desc,
+                          "feedbackEmail": "osmanozaydin@icloud.com",
+                          "marketingUrl": "https://sockettype.com",
+                          "privacyPolicyUrl": "https://sockettype.com",
+                      },
+                      "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                  }
+              })
+              dump("create_en", status, created)
+          for loc in (locs.get("data") or []):
+              lid = loc["id"]
+              attrs = loc.get("attributes") or {}
+              if not attrs.get("description") or not attrs.get("privacyPolicyUrl"):
+                  status, p = req("PATCH", f"https://api.appstoreconnect.apple.com/v1/betaAppLocalizations/{lid}", {
+                      "data": {
+                          "type": "betaAppLocalizations",
+                          "id": lid,
+                          "attributes": {
+                              "description": attrs.get("description") or desc,
+                              "feedbackEmail": "osmanozaydin@icloud.com",
+                              "marketingUrl": "https://sockettype.com",
+                              "privacyPolicyUrl": "https://sockettype.com",
+                          },
+                      }
+                  })
+                  dump(f"patch_{lid}", status, p)
+
+          status, builds = req(
+              "GET",
+              f"https://api.appstoreconnect.apple.com/v1/builds?filter[app]={app_id}&filter[processingState]=VALID&sort=-uploadedDate&limit=1"
+          )
+          bid = builds["data"][0]["id"]
+          ver = builds["data"][0]["attributes"]["version"]
+          print("BUILD", bid, ver)
+
+          status, bl = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}/betaBuildLocalizations")
+          dump("build_locs", status, bl)
+          locales = {((x.get("attributes") or {}).get("locale")) for x in (bl.get("data") or [])}
+          for locale, whats in (("en-US", "Bug fixes and social/story updates."), ("tr", "Hata duzeltmeleri ve sosyal/hikaye guncellemeleri.")):
+              if locale not in locales:
+                  status, c = req("POST", "https://api.appstoreconnect.apple.com/v1/betaBuildLocalizations", {
+                      "data": {
+                          "type": "betaBuildLocalizations",
+                          "attributes": {"locale": locale, "whatsNew": whats},
+                          "relationships": {"build": {"data": {"type": "builds", "id": bid}}},
+                      }
+                  })
+                  dump(f"build_loc_{locale}", status, c)
+
+          status, sub = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppReviewSubmissions", {
+              "data": {
+                  "type": "betaAppReviewSubmissions",
+                  "relationships": {"build": {"data": {"type": "builds", "id": bid}}},
+              }
+          })
+          dump("submit", status, sub)
+          if status < 300:
+              print("SUBMITTED_OK")
+          else:
+              print("SUBMIT_FAILED")
+          PY
