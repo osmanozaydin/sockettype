@@ -16,6 +16,31 @@ import { colors } from "@/src/theme";
 import { glassTabClearance } from "@/src/theme/layout";
 import { StationCommunity } from "./StationCommunity";
 
+function socketState(now?: { status: string; since: string | null }) {
+  switch (now?.status) {
+    case "FREE":
+      return { label: "Müsait", note: null, color: colors.available, bg: colors.availableSoft };
+    case "IN_USE":
+      return {
+        label: "Şarjda",
+        note: now.since ? `${now.since} itibarıyla` : null,
+        color: colors.warn,
+        bg: colors.warnSoft,
+      };
+    case "RESERVED":
+      return { label: "Rezerve", note: null, color: colors.warn, bg: colors.warnSoft };
+    case "FAULT":
+      return {
+        label: "Arızalı",
+        note: now.since ? `${now.since} itibarıyla` : null,
+        color: colors.danger,
+        bg: colors.dangerSoft,
+      };
+    default:
+      return { label: "Bilinmiyor", note: null, color: colors.muted, bg: colors.elevated };
+  }
+}
+
 type Props = {
   station: StationSummary;
   detail: StationDetail | null;
@@ -48,6 +73,9 @@ export function StationSheet({
   const [shareHint, setShareHint] = useState<string | null>(null);
 
   const title = detail?.title ?? station.title;
+  const freeCount = detail ? detail.sockets.filter((s) => s.now?.status === "FREE").length : null;
+  // Detay geldiyse anlık soket durumunu esas al (liste birkaç dakika geride olabiliyor)
+  const isAvailable = detail ? (freeCount ?? 0) > 0 : station.available;
   const lat = detail?.lat ?? station.lat;
   const lng = detail?.lng ?? station.lng;
   const tabClear = glassTabClearance(insets, 12);
@@ -107,10 +135,14 @@ export function StationSheet({
         <Text
           style={[
             styles.chip,
-            station.available ? styles.chipOk : styles.chipWarn,
+            isAvailable ? styles.chipOk : styles.chipWarn,
           ]}
         >
-          {station.available ? "Müsait" : "Dolu"}
+          {isAvailable
+            ? detail
+              ? `${freeCount}/${detail.sockets.length} müsait`
+              : "Müsait"
+            : "Dolu"}
         </Text>
         {station.green === "EVET" ? (
           <Text style={[styles.chip, styles.chipGreen]}>Yeşil enerji</Text>
@@ -205,16 +237,27 @@ export function StationSheet({
           {detail.sockets.length > 0 ? (
             <View style={{ marginTop: 14 }}>
               <Text style={styles.muted}>Soketler</Text>
-              {detail.sockets.slice(0, 6).map((s) => (
-                <View key={s.id} style={styles.socketRow}>
-                  <Text style={styles.body}>
-                    {s.type} {s.subType} · {s.power} kW
-                  </Text>
-                  <Text style={styles.muted}>
-                    {s.price > 0 ? `${s.price.toFixed(2)} ₺` : "—"}
-                  </Text>
-                </View>
-              ))}
+              {detail.sockets.map((s) => {
+                const st = socketState(s.now);
+                return (
+                  <View key={s.id} style={styles.socketRow}>
+                    <View style={[styles.socketDot, { backgroundColor: st.color }]} />
+                    <View style={styles.socketBody}>
+                      <Text style={styles.socketTitle} numberOfLines={1}>
+                        {s.type} · {s.subType.replace(/^(AC|DC)_/, "").replaceAll("_", " ")} · {s.power} kW
+                      </Text>
+                      <Text style={styles.socketSub} numberOfLines={1}>
+                        #{s.socketNumber}
+                        {s.price > 0 ? ` · ${s.price.toFixed(2)} ₺` : ""}
+                        {st.note ? ` · ${st.note}` : ""}
+                      </Text>
+                    </View>
+                    <Text style={[styles.socketBadge, { color: st.color, backgroundColor: st.bg }]}>
+                      {st.label}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           ) : null}
           <StationCommunity
@@ -379,11 +422,23 @@ const styles = StyleSheet.create({
   socketRow: {
     marginTop: 8,
     flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
+    alignItems: "center",
+    gap: 10,
     borderRadius: 12,
     backgroundColor: colors.bg,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  socketDot: { width: 10, height: 10, borderRadius: 5 },
+  socketBody: { flex: 1, minWidth: 0 },
+  socketTitle: { color: colors.ink, fontWeight: "700", fontSize: 14 },
+  socketSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  socketBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    overflow: "hidden",
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

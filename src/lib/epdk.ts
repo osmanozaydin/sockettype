@@ -9,7 +9,7 @@ const execFileAsync = promisify(execFile);
 /** Orijinal mobil istemci isteği — domain/header değiştirilmez. */
 const EPDK_BASE = "https://sarjtr.epdk.gov.tr:443/sarjet/api";
 const CACHE_FILE = path.join(process.cwd(), "data", "stations-cache.json");
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const EPDK_CURL_HEADERS = [
   "User-Agent: Dart/3.1 (dart:io)",

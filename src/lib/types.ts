@@ -31,6 +31,8 @@ export type StationSocket = {
   power: number;
   prices: unknown[];
   availability: SocketAvailability[];
+  /** Sunucunun hesapladığı anlık durum (bkz. socket-status.ts) */
+  now?: { status: string; since: string | null };
 };
 
 export type PaymentType = {

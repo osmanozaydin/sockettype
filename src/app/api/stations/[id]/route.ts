@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStationDetail } from "@/lib/epdk";
+import { withSocketNow } from "@/lib/socket-status";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -13,7 +14,9 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
   try {
     const detail = await getStationDetail(stationId);
-    return NextResponse.json(detail);
+    return NextResponse.json(withSocketNow(detail), {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     console.error(error);
     return NextResponse.json(

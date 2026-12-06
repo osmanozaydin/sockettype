@@ -35,6 +35,7 @@ export type StationDetail = {
     price: number;
     power: number;
     availability: Array<{ status: string }>;
+    now?: { status: string; since: string | null };
   }>;
   paymentTypes: Array<{ name: string }>;
 };

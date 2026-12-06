@@ -33,15 +33,28 @@ type Props = {
   onGo?: (station: StationSummary, detail: StationDetail | null) => void;
 };
 
-function statusLabel(status?: string) {
-  switch (status) {
+type SocketNow = { status: string; since: string | null };
+
+function socketState(now?: SocketNow) {
+  switch (now?.status) {
     case "FREE":
-      return "Müsait";
-    case "BUSY":
-    case "CHARGING":
-      return "Meşgul";
+      return { label: "Müsait", tone: "free" as const, note: null };
+    case "IN_USE":
+      return {
+        label: "Şarjda",
+        tone: "busy" as const,
+        note: now.since ? `${now.since} itibarıyla kullanımda` : "Kullanımda",
+      };
+    case "RESERVED":
+      return { label: "Rezerve", tone: "busy" as const, note: null };
+    case "FAULT":
+      return {
+        label: "Arızalı",
+        tone: "fault" as const,
+        note: now.since ? `${now.since} itibarıyla arızalı` : null,
+      };
     default:
-      return status ?? "Bilinmiyor";
+      return { label: "Bilinmiyor", tone: "muted" as const, note: null };
   }
 }
 
@@ -81,9 +94,11 @@ export function StationDetailPanel({
     }
   }
 
-  const freeCount =
-    detail?.sockets.filter((s) => s.availability?.[0]?.status === "FREE").length ??
-    null;
+  const freeCount = detail
+    ? detail.sockets.filter((s) => s.now?.status === "FREE").length
+    : null;
+  // Detay geldiyse anlık soket durumunu esas al (liste birkaç dakika geride olabiliyor)
+  const isAvailable = detail ? (freeCount ?? 0) > 0 : station.available;
   const maxPower = detail?.sockets.length
     ? Math.max(...detail.sockets.map((s) => s.power || 0))
     : null;
@@ -102,7 +117,7 @@ export function StationDetailPanel({
           >
             <span
               className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white ${
-                station.available ? "bg-[var(--teal)]" : "bg-[var(--amber)]"
+                isAvailable ? "bg-[var(--teal)]" : "bg-[var(--amber)]"
               }`}
             >
               <Zap size={20} strokeWidth={2.4} />
@@ -150,9 +165,13 @@ export function StationDetailPanel({
           </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className={`badge ${station.available ? "badge-teal" : "badge-amber"}`}>
+            <span className={`badge ${isAvailable ? "badge-teal" : "badge-amber"}`}>
               <span className="dot" />
-              {station.available ? "Müsait soket var" : "Şu an dolu"}
+              {isAvailable
+                ? detail
+                  ? `${freeCount}/${detail.sockets.length} soket müsait`
+                  : "Müsait soket var"
+                : "Şu an dolu"}
             </span>
             {station.green === "EVET" && (
               <span className="badge badge-teal">
@@ -258,11 +277,10 @@ export function StationDetailPanel({
                 <h3 className="eyebrow mb-2.5">Soketler</h3>
                 <div className="space-y-2">
                   {detail.sockets.map((socket) => {
-                    const availability = socket.availability?.[0];
-                    const free = availability?.status === "FREE";
-                    const busyS =
-                      availability?.status === "BUSY" ||
-                      availability?.status === "CHARGING";
+                    const st = socketState(socket.now);
+                    const free = st.tone === "free";
+                    const busyS = st.tone === "busy";
+                    const fault = st.tone === "fault";
                     return (
                       <div key={socket.id} className="panel-2 flex items-center gap-3 p-3">
                         <span
@@ -271,7 +289,9 @@ export function StationDetailPanel({
                               ? "bg-[var(--teal-soft)] text-[var(--teal)]"
                               : busyS
                                 ? "bg-[var(--amber-soft)] text-[var(--amber)]"
-                                : "bg-black/[0.06] text-[var(--muted)]"
+                                : fault
+                                  ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                                  : "bg-black/[0.06] text-[var(--muted)]"
                           }`}
                         >
                           <PlugZap size={18} />
@@ -287,11 +307,16 @@ export function StationDetailPanel({
                             #{socket.socketNumber} · {socket.power} kW
                             {socket.price > 0 ? ` · ${socket.price} TL` : ""}
                           </p>
+                          {st.note && (
+                            <p className={`mt-0.5 text-xs font-medium ${fault ? "text-[var(--danger)]" : "text-[var(--amber)]"}`}>
+                              {st.note}
+                            </p>
+                          )}
                         </div>
                         <span
-                          className={`badge ${free ? "badge-teal" : busyS ? "badge-amber" : "badge-muted"}`}
+                          className={`badge ${free ? "badge-teal" : busyS ? "badge-amber" : fault ? "badge-danger" : "badge-muted"}`}
                         >
-                          {statusLabel(availability?.status)}
+                          {st.label}
                         </span>
                       </div>
                     );

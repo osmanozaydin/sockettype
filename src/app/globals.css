@@ -737,6 +737,10 @@ svg.lucide {
     --tone: var(--c-blue);
   }
 
+  .badge-danger {
+    --tone: var(--danger);
+  }
+
   .badge-muted {
     --tone: var(--ink-2);
     background: var(--surface-3);
