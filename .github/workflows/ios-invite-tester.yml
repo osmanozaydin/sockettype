@@ -1,0 +1,167 @@
+name: Invite TestFlight tester
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Tester email
+        required: true
+        type: string
+      first_name:
+        description: First name
+        required: false
+        default: Tester
+        type: string
+      last_name:
+        description: Last name
+        required: false
+        default: Invite
+        type: string
+
+jobs:
+  invite:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invite beta tester
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          TESTER_EMAIL: ${{ inputs.email }}
+          TESTER_FIRST: ${{ inputs.first_name }}
+          TESTER_LAST: ${{ inputs.last_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, base64, urllib.request, urllib.error, subprocess, sys
+
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "cryptography"])
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import ec
+          from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+          key_id = os.environ["ASC_API_KEY_ID"]
+          issuer = os.environ["ASC_API_ISSUER_ID"]
+          app_id = os.environ["ASC_APP_ID"]
+          email = os.environ["TESTER_EMAIL"].strip()
+          first = os.environ.get("TESTER_FIRST") or "Tester"
+          last = os.environ.get("TESTER_LAST") or "Invite"
+          key = os.environ["ASC_API_KEY_P8"].replace("\\n", "\n")
+
+          def b64url(data: bytes) -> str:
+              return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+          def token() -> str:
+              header = b64url(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
+              now = int(time.time())
+              payload = b64url(json.dumps({
+                  "iss": issuer, "iat": now, "exp": now + 1190, "aud": "appstoreconnect-v1"
+              }).encode())
+              signing_input = f"{header}.{payload}".encode()
+              priv = serialization.load_pem_private_key(key.encode(), password=None)
+              sig = priv.sign(signing_input, ec.ECDSA(hashes.SHA256()))
+              r, s = decode_dss_signature(sig)
+              raw = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+              return f"{header}.{payload}.{b64url(raw)}"
+
+          tok = token()
+
+          def req(method, url, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              r = urllib.request.Request(url, data=data, method=method, headers={
+                  "Authorization": f"Bearer {tok}",
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+              })
+              try:
+                  with urllib.request.urlopen(r) as resp:
+                      raw = resp.read()
+                      return resp.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try:
+                      parsed = json.loads(raw) if raw else {}
+                  except Exception:
+                      parsed = {"raw": raw.decode("utf-8", "replace")}
+                  return e.code, parsed
+
+          # Prefer Internal Testing group; else first available beta group for app
+          status, groups = req(
+              "GET",
+              f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups"
+              f"?limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds"
+          )
+          print("groups_status", status)
+          beta_groups = groups.get("data") or []
+          for g in beta_groups:
+              a = g.get("attributes") or {}
+              print("group", g["id"], a.get("name"), "internal=", a.get("isInternalGroup"))
+
+          internal = next((g for g in beta_groups if (g.get("attributes") or {}).get("isInternalGroup")), None)
+          external = next((g for g in beta_groups if not (g.get("attributes") or {}).get("isInternalGroup")), None)
+          # External invites send email; internal requires App Store Connect user.
+          # Prefer external for hotmail invite; fall back to creating/finding one.
+          target = external or internal
+          if not target:
+              raise SystemExit("No beta groups found for app")
+
+          group_id = target["id"]
+          group_name = (target.get("attributes") or {}).get("name")
+          is_internal = (target.get("attributes") or {}).get("isInternalGroup")
+          print("using_group", group_id, group_name, "internal=", is_internal)
+
+          # Find existing tester by email
+          from urllib.parse import quote
+          status, existing = req(
+              "GET",
+              "https://api.appstoreconnect.apple.com/v1/betaTesters"
+              f"?filter[email]={quote(email)}&limit=5"
+          )
+          print("find_tester", status, json.dumps(existing)[:800])
+          tester_id = None
+          if existing.get("data"):
+              tester_id = existing["data"][0]["id"]
+          else:
+              status, created = req("POST", "https://api.appstoreconnect.apple.com/v1/betaTesters", {
+                  "data": {
+                      "type": "betaTesters",
+                      "attributes": {
+                          "email": email,
+                          "firstName": first,
+                          "lastName": last,
+                      },
+                      "relationships": {
+                          "betaGroups": {
+                              "data": [{"type": "betaGroups", "id": group_id}]
+                          },
+                          "apps": {
+                              "data": [{"type": "apps", "id": app_id}]
+                          },
+                      },
+                  }
+              })
+              print("create_tester", status, json.dumps(created)[:1500])
+              if status >= 400:
+                  raise SystemExit(f"create failed: {status}")
+              tester_id = created["data"]["id"]
+              print("INVITED", email, "tester_id=", tester_id, "group=", group_name)
+              raise SystemExit(0)
+
+          # Link existing tester to group + app
+          status, link_g = req(
+              "POST",
+              f"https://api.appstoreconnect.apple.com/v1/betaTesters/{tester_id}/relationships/betaGroups",
+              {"data": [{"type": "betaGroups", "id": group_id}]},
+          )
+          print("link_group", status, json.dumps(link_g)[:800])
+          status, link_a = req(
+              "POST",
+              f"https://api.appstoreconnect.apple.com/v1/betaTesters/{tester_id}/relationships/apps",
+              {"data": [{"type": "apps", "id": app_id}]},
+          )
+          print("link_app", status, json.dumps(link_a)[:800])
+          if status >= 400 and status not in (409,):
+              # 204 empty is success for relationship posts often
+              pass
+          print("UPDATED", email, "tester_id=", tester_id, "group=", group_name)
+          PY
