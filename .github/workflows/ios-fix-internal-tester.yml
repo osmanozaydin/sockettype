@@ -1,0 +1,142 @@
+name: Fix internal TestFlight access
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        default: ezgierdek@hotmail.com
+        type: string
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure internal group has builds + tester
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          TESTER_EMAIL: ${{ inputs.email }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, base64, urllib.request, urllib.error, subprocess, sys
+          from urllib.parse import quote
+
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "cryptography"])
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import ec
+          from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+          key_id = os.environ["ASC_API_KEY_ID"]
+          issuer = os.environ["ASC_API_ISSUER_ID"]
+          app_id = os.environ["ASC_APP_ID"]
+          email = os.environ["TESTER_EMAIL"].strip()
+          key = os.environ["ASC_API_KEY_P8"].replace("\\n", "\n")
+
+          def b64url(data: bytes) -> str:
+              return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+          def token() -> str:
+              header = b64url(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
+              now = int(time.time())
+              payload = b64url(json.dumps({
+                  "iss": issuer, "iat": now, "exp": now + 1190, "aud": "appstoreconnect-v1"
+              }).encode())
+              signing_input = f"{header}.{payload}".encode()
+              priv = serialization.load_pem_private_key(key.encode(), password=None)
+              sig = priv.sign(signing_input, ec.ECDSA(hashes.SHA256()))
+              r, s = decode_dss_signature(sig)
+              raw = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+              return f"{header}.{payload}.{b64url(raw)}"
+
+          tok = token()
+
+          def req(method, url, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              r = urllib.request.Request(url, data=data, method=method, headers={
+                  "Authorization": f"Bearer {tok}",
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+              })
+              try:
+                  with urllib.request.urlopen(r) as resp:
+                      raw = resp.read()
+                      return resp.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try:
+                      parsed = json.loads(raw) if raw else {}
+                  except Exception:
+                      parsed = {"raw": raw.decode("utf-8", "replace")}
+                  return e.code, parsed
+
+          def dump(label, status, payload, n=2500):
+              print(f"\n=== {label} ({status}) ===")
+              print(json.dumps(payload, indent=2)[:n])
+
+          status, groups = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups?limit=50")
+          dump("groups", status, groups, 2500)
+          internal = next((g for g in (groups.get("data") or []) if (g.get("attributes") or {}).get("isInternalGroup")), None)
+          external = next((g for g in (groups.get("data") or []) if not (g.get("attributes") or {}).get("isInternalGroup")), None)
+          if not internal:
+              raise SystemExit("no internal group")
+          iid = internal["id"]
+          print("INTERNAL", iid, (internal.get("attributes") or {}).get("name"))
+
+          status, builds = req(
+              "GET",
+              f"https://api.appstoreconnect.apple.com/v1/builds?filter[app]={app_id}&filter[processingState]=VALID&sort=-uploadedDate&limit=5"
+          )
+          dump("builds", status, builds, 1500)
+          for b in (builds.get("data") or []):
+              bid = b["id"]
+              ver = (b.get("attributes") or {}).get("version")
+              status, link = req(
+                  "POST",
+                  f"https://api.appstoreconnect.apple.com/v1/betaGroups/{iid}/relationships/builds",
+                  {"data": [{"type": "builds", "id": bid}]},
+              )
+              dump(f"link_internal_{ver}", status, link)
+              if external:
+                  status, link2 = req(
+                      "POST",
+                      f"https://api.appstoreconnect.apple.com/v1/betaGroups/{external['id']}/relationships/builds",
+                      {"data": [{"type": "builds", "id": bid}]},
+                  )
+                  dump(f"link_external_{ver}", status, link2)
+
+          # Find user and ensure app visibility
+          status, users = req("GET", f"https://api.appstoreconnect.apple.com/v1/users?filter[username]={quote(email)}&limit=5")
+          dump("user", status, users)
+          user = (users.get("data") or [None])[0]
+          if user:
+              uid = user["id"]
+              status, vis = req(
+                  "POST",
+                  f"https://api.appstoreconnect.apple.com/v1/users/{uid}/relationships/visibleApps",
+                  {"data": [{"type": "apps", "id": app_id}]},
+              )
+              dump("visible_apps", status, vis)
+
+          # Internal testers are ASC users; list internal beta testers
+          status, itesters = req("GET", f"https://api.appstoreconnect.apple.com/v1/betaGroups/{iid}/betaTesters?limit=50")
+          dump("internal_testers", status, itesters)
+
+          # Latest build external state
+          if builds.get("data"):
+              bid = builds["data"][0]["id"]
+              status, bbd = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}/buildBetaDetail")
+              dump("latest_bbd", status, bbd)
+              attrs = ((bbd.get("data") or {}).get("attributes") or {})
+              print("LATEST_external=", attrs.get("externalBuildState"), "internal=", attrs.get("internalBuildState"))
+
+          if external:
+              status, g = req("GET", f"https://api.appstoreconnect.apple.com/v1/betaGroups/{external['id']}")
+              dump("external_group", status, g)
+              print("PUBLIC_LINK=", ((g.get("data") or {}).get("attributes") or {}).get("publicLink"))
+
+          print("DONE")
+          print("NOTE: Public join link rejects new testers until externalBuildState=IN_BETA_TESTING (Apple review).")
+          print("NOTE: Internal Testing requires TestFlight signed in as", email)
+          PY
