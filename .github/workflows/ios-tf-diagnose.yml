@@ -73,68 +73,185 @@ jobs:
                       parsed = {"raw": raw.decode("utf-8", "replace")}
                   return e.code, parsed
 
-          def dump(label, status, payload, n=2500):
+          def dump(label, status, payload, n=3000):
               print(f"\n=== {label} ({status}) ===")
               print(json.dumps(payload, indent=2)[:n])
 
-          # Groups
-          status, groups = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups?limit=50&include=builds")
-          dump("betaGroups", status, groups, 4000)
-          external = next((g for g in (groups.get("data") or []) if not (g.get("attributes") or {}).get("isInternalGroup")), None)
+          # Groups (no include=)
+          status, groups = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups?limit=50")
+          dump("betaGroups", status, groups, 3500)
+          beta_groups = groups.get("data") or []
+          external = next((g for g in beta_groups if not (g.get("attributes") or {}).get("isInternalGroup")), None)
           if not external:
-              raise SystemExit("no external group")
+              status, created_g = req("POST", "https://api.appstoreconnect.apple.com/v1/betaGroups", {
+                  "data": {
+                      "type": "betaGroups",
+                      "attributes": {
+                          "name": "SocketType External",
+                          "isInternalGroup": False,
+                          "feedbackEnabled": True,
+                      },
+                      "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                  }
+              })
+              dump("recreate_external_group", status, created_g)
+              if status >= 400:
+                  raise SystemExit("cannot create external group")
+              external = created_g["data"]
           group_id = external["id"]
+          print("GROUP", group_id, (external.get("attributes") or {}).get("name"))
 
-          # Group builds
           status, gbuilds = req("GET", f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/builds?limit=20")
           dump("group_builds", status, gbuilds)
 
-          # Tester
-          status, testers = req("GET", f"https://api.appstoreconnect.apple.com/v1/betaTesters?filter[email]={quote(email)}&include=betaGroups,builds,apps&limit=5")
+          status, testers = req(
+              "GET",
+              f"https://api.appstoreconnect.apple.com/v1/betaTesters?filter[email]={quote(email)}&limit=5"
+          )
           dump("tester", status, testers)
           tester_id = (testers.get("data") or [{}])[0].get("id")
+          if not tester_id:
+              status, created = req("POST", "https://api.appstoreconnect.apple.com/v1/betaTesters", {
+                  "data": {
+                      "type": "betaTesters",
+                      "attributes": {"email": email, "firstName": "Ezgi", "lastName": "Erdek"},
+                      "relationships": {
+                          "betaGroups": {"data": [{"type": "betaGroups", "id": group_id}]}
+                      },
+                  }
+              })
+              dump("create_tester", status, created)
+              if status >= 400:
+                  raise SystemExit("create tester failed")
+              tester_id = created["data"]["id"]
 
-          # Latest builds + beta details / review
           status, builds = req(
               "GET",
               f"https://api.appstoreconnect.apple.com/v1/builds?filter[app]={app_id}&sort=-uploadedDate&limit=8"
-              f"&fields[builds]=version,processingState,uploadedDate,usesNonExemptEncryption,expirationDate,expired"
+              f"&fields[builds]=version,processingState,uploadedDate,usesNonExemptEncryption,expired"
           )
-          dump("recent_builds", status, builds, 3000)
+          dump("recent_builds", status, builds, 2500)
           latest = (builds.get("data") or [None])[0]
-          latest_id = latest["id"] if latest else None
+          if not latest:
+              raise SystemExit("no builds")
+          latest_id = latest["id"]
+          print("LATEST_BUILD", latest_id, (latest.get("attributes") or {}).get("version"))
 
-          if latest_id:
-              status, bdet = req(
-                  "GET",
-                  f"https://api.appstoreconnect.apple.com/v1/builds/{latest_id}"
-                  f"?include=buildBetaDetail,preReleaseVersion,betaAppReviewSubmission,betaBuildLocalizations"
-              )
-              dump("latest_build_detail", status, bdet, 4000)
-
-              # buildBetaDetail via related
-              status, bbd = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{latest_id}/buildBetaDetail")
-              dump("buildBetaDetail", status, bbd)
-
-              status, bars = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{latest_id}/betaAppReviewSubmission")
-              dump("betaAppReviewSubmission", status, bars)
-
-          # betaAppLocalizations / review detail for app
-          status, review = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppReviewDetail")
-          dump("betaAppReviewDetail", status, review)
-          status, locs = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppLocalizations?limit=10")
-          dump("betaAppLocalizations", status, locs)
-
-          # Ensure latest build linked to external group
-          if latest_id:
+          # Link ALL recent VALID builds to external group
+          for b in (builds.get("data") or [])[:5]:
+              if (b.get("attributes") or {}).get("processingState") != "VALID":
+                  continue
               status, link = req(
                   "POST",
                   f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/builds",
-                  {"data": [{"type": "builds", "id": latest_id}]},
+                  {"data": [{"type": "builds", "id": b["id"]}]},
               )
-              dump("ensure_build_on_group", status, link)
+              dump(f"link_build_{(b.get('attributes') or {}).get('version')}", status, link)
 
-          # Enable public link on external group (often delivers without waiting for email quirks)
+          # Encryption + beta detail for each recent build; submit ready ones
+          for b in (builds.get("data") or [])[:5]:
+              bid = b["id"]
+              ver = (b.get("attributes") or {}).get("version")
+              if (b.get("attributes") or {}).get("usesNonExemptEncryption") is None:
+                  status, enc = req("PATCH", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}", {
+                      "data": {
+                          "type": "builds",
+                          "id": bid,
+                          "attributes": {"usesNonExemptEncryption": False},
+                      }
+                  })
+                  dump(f"set_encryption_{ver}", status, enc)
+
+              status, bbd = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}/buildBetaDetail")
+              dump(f"buildBetaDetail_{ver}", status, bbd)
+              attrs = ((bbd.get("data") or {}).get("attributes") if isinstance(bbd.get("data"), dict) else {}) or {}
+              state = attrs.get("externalBuildState")
+              print(f"BUILD_{ver}_externalBuildState={state} internal={attrs.get('internalBuildState')}")
+
+              if state == "MISSING_EXPORT_COMPLIANCE":
+                  status, enc = req("PATCH", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}", {
+                      "data": {
+                          "type": "builds",
+                          "id": bid,
+                          "attributes": {"usesNonExemptEncryption": False},
+                      }
+                  })
+                  dump(f"set_encryption2_{ver}", status, enc)
+                  status, bbd = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}/buildBetaDetail")
+                  attrs = ((bbd.get("data") or {}).get("attributes") if isinstance(bbd.get("data"), dict) else {}) or {}
+                  state = attrs.get("externalBuildState")
+                  print(f"BUILD_{ver}_STATE_AFTER_ENC={state}")
+
+              if state == "READY_FOR_BETA_SUBMISSION":
+                  # Ensure beta localization exists (required for review)
+                  status, locs = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{bid}/betaBuildLocalizations")
+                  dump(f"betaBuildLocalizations_{ver}", status, locs)
+                  if not (locs.get("data")):
+                      status, loc = req("POST", "https://api.appstoreconnect.apple.com/v1/betaBuildLocalizations", {
+                          "data": {
+                              "type": "betaBuildLocalizations",
+                              "attributes": {
+                                  "locale": "tr",
+                                  "whatsNew": "SocketType TestFlight denemesi. Hikaye, sosyal ve harita guncellemeleri.",
+                              },
+                              "relationships": {
+                                  "build": {"data": {"type": "builds", "id": bid}}
+                              },
+                          }
+                      })
+                      dump(f"create_localization_{ver}", status, loc)
+
+                  status, sub = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppReviewSubmissions", {
+                      "data": {
+                          "type": "betaAppReviewSubmissions",
+                          "relationships": {
+                              "build": {"data": {"type": "builds", "id": bid}}
+                          }
+                      }
+                  })
+                  dump(f"submit_beta_review_{ver}", status, sub)
+
+          # beta app review contact details
+          status, review = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppReviewDetail")
+          dump("betaAppReviewDetail", status, review)
+          if not review.get("data"):
+              status, create_review = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppReviewDetails", {
+                  "data": {
+                      "type": "betaAppReviewDetails",
+                      "attributes": {
+                          "contactFirstName": "Osman",
+                          "contactLastName": "Ozaydin",
+                          "contactPhone": "+905551112233",
+                          "contactEmail": "osmanozaydin@icloud.com",
+                          "notes": "TestFlight external testing for SocketType.",
+                      },
+                      "relationships": {
+                          "app": {"data": {"type": "apps", "id": app_id}}
+                      },
+                  }
+              })
+              dump("create_betaAppReviewDetail", status, create_review)
+
+          status, applocs = req("GET", f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaAppLocalizations?limit=10")
+          dump("betaAppLocalizations", status, applocs)
+          if not (applocs.get("data")):
+              status, al = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppLocalizations", {
+                  "data": {
+                      "type": "betaAppLocalizations",
+                      "attributes": {
+                          "locale": "tr",
+                          "description": "SocketType - sarj istasyonu haritasi ve ST Sosyal.",
+                          "feedbackEmail": "osmanozaydin@icloud.com",
+                          "tvOsPrivacyPolicy": None,
+                      },
+                      "relationships": {
+                          "app": {"data": {"type": "apps", "id": app_id}}
+                      },
+                  }
+              })
+              dump("create_betaAppLocalization", status, al)
+
+          # Enable public link
           status, patch = req(
               "PATCH",
               f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}",
@@ -145,76 +262,28 @@ jobs:
                       "attributes": {
                           "publicLinkEnabled": True,
                           "publicLinkLimitEnabled": True,
-                          "publicLinkLimit": 50,
+                          "publicLinkLimit": 100,
                       },
                   }
               },
           )
           dump("enable_public_link", status, patch)
 
-          # Resend invite: remove + re-add tester to group (ASC has no dedicated resend for EMAIL)
-          if tester_id:
-              status, unlink = req(
-                  "DELETE",
-                  f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/betaTesters",
-                  {"data": [{"type": "betaTesters", "id": tester_id}]},
-              )
-              dump("unlink_tester", status, unlink)
-              time.sleep(2)
-              status, relink = req(
-                  "POST",
-                  f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/betaTesters",
-                  {"data": [{"type": "betaTesters", "id": tester_id}]},
-              )
-              dump("relink_tester", status, relink)
+          # Resend: unlink/relink tester
+          status, unlink = req(
+              "DELETE",
+              f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/betaTesters",
+              {"data": [{"type": "betaTesters", "id": tester_id}]},
+          )
+          dump("unlink_tester", status, unlink)
+          time.sleep(2)
+          status, relink = req(
+              "POST",
+              f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/betaTesters",
+              {"data": [{"type": "betaTesters", "id": tester_id}]},
+          )
+          dump("relink_tester", status, relink)
 
-          # If no beta review submission, submit latest build for Beta App Review (required for external mail)
-          # Only if buildBetaDetail says externalBuildState needs review
-          bbd_attrs = ((bbd.get("data") or {}).get("attributes") if isinstance(bbd.get("data"), dict) else {}) or {}
-          print("externalBuildState=", bbd_attrs.get("externalBuildState"), "internalBuildState=", bbd_attrs.get("internalBuildState"))
-          if latest_id and bbd_attrs.get("externalBuildState") in (
-              None, "MISSING_EXPORT_COMPLIANCE", "READY_FOR_BETA_SUBMISSION", "WAITING_FOR_BETA_REVIEW", "IN_BETA_TESTING"
-          ) or str(bbd_attrs.get("externalBuildState", "")).endswith("SUBMISSION") or bbd_attrs.get("externalBuildState") == "READY_FOR_BETA_SUBMISSION":
-              pass
-
-          state = bbd_attrs.get("externalBuildState")
-          print("STATE", state)
-          if latest_id and state == "READY_FOR_BETA_SUBMISSION":
-              status, sub = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppReviewSubmissions", {
-                  "data": {
-                      "type": "betaAppReviewSubmissions",
-                      "relationships": {
-                          "build": {"data": {"type": "builds", "id": latest_id}}
-                      }
-                  }
-              })
-              dump("submit_beta_review", status, sub)
-          elif latest_id and state == "MISSING_EXPORT_COMPLIANCE":
-              # usesNonExemptEncryption false already in app; patch build
-              status, enc = req("PATCH", f"https://api.appstoreconnect.apple.com/v1/builds/{latest_id}", {
-                  "data": {
-                      "type": "builds",
-                      "id": latest_id,
-                      "attributes": {"usesNonExemptEncryption": False},
-                  }
-              })
-              dump("set_encryption", status, enc)
-              status, bbd2 = req("GET", f"https://api.appstoreconnect.apple.com/v1/builds/{latest_id}/buildBetaDetail")
-              dump("buildBetaDetail_after_enc", status, bbd2)
-              state2 = ((bbd2.get("data") or {}).get("attributes") or {}).get("externalBuildState")
-              print("STATE_AFTER_ENC", state2)
-              if state2 == "READY_FOR_BETA_SUBMISSION":
-                  status, sub = req("POST", "https://api.appstoreconnect.apple.com/v1/betaAppReviewSubmissions", {
-                      "data": {
-                          "type": "betaAppReviewSubmissions",
-                          "relationships": {
-                              "build": {"data": {"type": "builds", "id": latest_id}}
-                          }
-                      }
-                  })
-                  dump("submit_beta_review", status, sub)
-
-          # Refresh group for public link URL
           status, g2 = req("GET", f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}")
           dump("group_final", status, g2)
           attrs = (g2.get("data") or {}).get("attributes") or {}
