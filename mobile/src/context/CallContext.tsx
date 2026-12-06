@@ -1,9 +1,10 @@
 import { Feather } from "@expo/vector-icons";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   AppState,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +14,7 @@ import {
 import InCallManager from "react-native-incall-manager";
 import { mediaDevices, RTCPeerConnection } from "react-native-webrtc";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { VoipCall, type VoipEvent } from "@/modules/voip-call";
 import { api } from "@/src/api/client";
 import { Avatar } from "@/src/components/social/Avatar";
 import { CallEngine, type CallPeer, type CallState, type RtcPeer, type RtcStream } from "@/src/lib/call-engine";
@@ -62,18 +64,35 @@ function getEngine() {
   return shared;
 }
 
+/** iOS: PushKit + CallKit (uygulama kapalıyken bile sistem arama ekranı). Eski build'lerde null. */
+const voip = Platform.OS === "ios" ? VoipCall : null;
+
+function endReason(text: string | null) {
+  if (!text) return "remote";
+  if (text === "Cevap verilmedi") return "unanswered";
+  if (/Başka bir cihazda/.test(text)) return "elsewhere";
+  if (/Bağlantı/.test(text)) return "failed";
+  return "remote";
+}
+
 export function CallProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [engine] = useState(getEngine);
   const [state, setState] = useState<CallState | null>(null);
   const userId = user?.id ?? null;
+  /** CallKit'teki çağrının anahtarı (gelen: callId, giden: yerel anahtar) */
+  const nativeKey = useRef<string | null>(null);
+  /** Sistem ekranından cevaplanan ama teklifi henüz gelmemiş aramalar */
+  const pendingAnswer = useRef(new Set<string>());
+  const beginRef = useRef<() => void>(() => undefined);
 
   useEffect(() => engine.subscribe(setState), [engine]);
 
-  // Uygulama ön plandayken (ya da görüşme sürerken) gelen aramaları dinle
+  // Dinlemeye başla: ön plandayken, ya da CallKit'te çalan/sürmekte olan bir arama varken
   useEffect(() => {
     if (!userId) {
       engine.stop();
+      beginRef.current = () => undefined;
       return;
     }
     let cancelled = false;
@@ -84,7 +103,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
         })
         .catch(() => undefined);
     };
+    beginRef.current = begin;
     if (AppState.currentState === "active") begin();
+    else
+      void voip
+        ?.activeCalls()
+        .then((c) => c.length && begin())
+        .catch(() => undefined);
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
         begin();
@@ -100,11 +125,101 @@ export function CallProvider({ children }: { children: ReactNode }) {
     };
   }, [engine, userId]);
 
+  // VoIP push belirtecini sunucuya kaydet
+  useEffect(() => {
+    if (!voip || !userId) return;
+    let last: string | null = null;
+    const send = (token: string | null) => {
+      if (!token || token === last) return;
+      last = token;
+      ensureDevice(userId)
+        .then((me) => api.registerVoipToken(token, me.deviceId))
+        .catch(() => api.registerVoipToken(token, null))
+        .catch(() => {
+          last = null;
+        });
+    };
+    const sub = voip.addListener("onVoipEvent", (e) => e.type === "token" && send(e.token));
+    voip.register().then(send).catch(() => undefined);
+    return () => sub.remove();
+  }, [userId]);
+
+  // Motor durumu → CallKit (sistem ekranı ile uygulama içi ekran aynı kalsın)
+  useEffect(() => {
+    if (!voip) return;
+    let prev: CallState | null = null;
+    return engine.subscribe((s) => {
+      const was = prev?.phase ?? "idle";
+      prev = s;
+      const name = s.peer?.name ?? "SocketType";
+      const handle = s.peer?.username ? `@${s.peer.username}` : name;
+      if (s.phase === "incoming" && s.callId) {
+        if (nativeKey.current !== s.callId) {
+          nativeKey.current = s.callId;
+          void voip.reportIncoming(s.callId, name, handle).catch(() => undefined);
+        }
+        if (pendingAnswer.current.delete(s.callId)) setTimeout(() => void engine.accept(), 0);
+      } else if (s.phase === "outgoing" && was !== "outgoing") {
+        nativeKey.current = `out-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        void voip.startOutgoing(nativeKey.current, name, handle).catch(() => undefined);
+      } else if (s.phase === "connecting" && was === "incoming" && nativeKey.current) {
+        void voip.answer(nativeKey.current).catch(() => undefined);
+      } else if (s.phase === "active" && was !== "active" && s.direction === "out" && nativeKey.current) {
+        void voip.connected(nativeKey.current).catch(() => undefined);
+      } else if ((s.phase === "ended" || s.phase === "idle") && nativeKey.current) {
+        void voip.end(nativeKey.current, endReason(s.endText)).catch(() => undefined);
+        nativeKey.current = null;
+      }
+    });
+  }, [engine]);
+
+  // CallKit → motor (kilit ekranından cevapla / reddet / sessiz)
+  useEffect(() => {
+    if (!voip) return;
+    const handle = (e: VoipEvent) => {
+      const s = engine.snapshot;
+      switch (e.type) {
+        case "incoming":
+          beginRef.current();
+          break;
+        case "answer":
+          if (s.phase === "incoming" && s.callId === e.key) void engine.accept();
+          else {
+            pendingAnswer.current.add(e.key);
+            beginRef.current();
+          }
+          break;
+        case "end":
+          pendingAnswer.current.delete(e.key);
+          if (nativeKey.current === e.key && engine.busy) {
+            nativeKey.current = null;
+            if (s.phase === "incoming") engine.decline();
+            else engine.hangup();
+          } else if (!e.remote && !e.key.startsWith("out-")) {
+            // Teklif henüz gelmeden sistem ekranından reddedildi/kapatıldı
+            void api.endCall(e.key, e.answered ? "hangup" : "decline");
+          }
+          break;
+        case "mute":
+          if (nativeKey.current === e.key) engine.setMuted(e.muted);
+          break;
+      }
+    };
+    const sub = voip.addListener("onVoipEvent", handle);
+    voip
+      .drainEvents()
+      .then((list) => list.forEach(handle))
+      .catch(() => undefined);
+    return () => sub.remove();
+  }, [engine]);
+
   const phase = state?.phase ?? "idle";
 
   // Ses oturumu: zil, çağrı sesi, ahize/hoparlör, yakınlık sensörü
   useEffect(() => {
     if (phase === "incoming") {
+      // iOS'ta CallKit kendi zilini çalar
+      if (voip) return;
       InCallManager.startRingtone("_DEFAULT_", [0, 800, 1200], "playback", 45);
       Vibration.vibrate([0, 800, 1200], true);
       return () => {

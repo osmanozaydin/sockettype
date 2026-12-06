@@ -83,7 +83,9 @@ export function ensureDevice(userId: string): Promise<DeviceKey> {
       try {
         const r = await api.registerDmDevice(existing.publicKey, deviceLabel());
         if (r.device.id !== existing.deviceId) {
-          await SecureStore.setItemAsync(keyName(userId), JSON.stringify({ ...existing, deviceId: r.device.id }));
+          await SecureStore.setItemAsync(keyName(userId), JSON.stringify({ ...existing, deviceId: r.device.id }), {
+            keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+          });
         }
         return { deviceId: r.device.id, publicKey: existing.publicKey, secretKey: fromB64(existing.secretKey) };
       } catch (e) {

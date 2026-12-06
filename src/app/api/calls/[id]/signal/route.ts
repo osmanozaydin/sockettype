@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { activeDevices, MAX_CIPHERTEXT, NONCE_RE, ownDevice } from "@/lib/dm";
-import { pushSignal } from "@/lib/calls";
+import { cancelRinging, pushSignal } from "@/lib/calls";
 import { prisma } from "@/lib/prisma";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -63,6 +63,7 @@ export async function POST(request: NextRequest, context: Ctx) {
           pushSignal({ callId: id, toUserId: session.id, toDeviceId: d.id, kind: "answered-elsewhere" }),
         ),
     );
+    cancelRinging(id, session.id, b.deviceId);
     return NextResponse.json({ ok: true });
   }
 

@@ -56,6 +56,7 @@ model User {
   stationReports    StationReport[]
   stationComments   StationComment[]
   dmDevices         DmDevice[]
+  pushTokens        PushToken[]
   conversations     ConversationMember[]
   dmMessages        DmMessage[]
   callsMade         Call[]               @relation("CallCaller")
@@ -438,6 +439,23 @@ model StationComment {
 
 /// Uçtan uca şifreli mesajlaşma: her cihazın kendi X25519 anahtar çifti vardır.
 /// Sunucu yalnızca açık anahtarı ve şifreli zarfları görür.
+/// iOS PushKit (VoIP) belirteçleri — uygulama kapalıyken gelen aramayı çaldırmak için
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  /// İlgili şifreli DM cihazı (aynı telefon)
+  deviceId  String?
+  token     String   @unique
+  kind      String   @default("voip")
+  /// production | development (APNs ortamı)
+  env       String   @default("production")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model DmDevice {
   id         String       @id @default(cuid())
   userId     String

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { callBus, sweepCalls } from "@/lib/calls";
+import { callBus, markPolling, sweepCalls } from "@/lib/calls";
 import { ownDevice } from "@/lib/dm";
 import { prisma } from "@/lib/prisma";
 
@@ -58,8 +58,10 @@ export async function GET(request: NextRequest) {
 
   let rows = await fetchSignals(session.id, deviceId, after);
   if (!rows.length) {
+    markPolling(deviceId, 1);
     await new Promise<void>((resolve) => {
       const done = () => {
+        markPolling(deviceId, -1);
         clearTimeout(timer);
         callBus.off(`u:${session.id}`, done);
         request.signal.removeEventListener("abort", done);

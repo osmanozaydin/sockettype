@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { VoipCall } from "@/modules/voip-call";
 import { api, setToken } from "@/src/api/client";
 import type { AuthUser } from "@/src/api/types";
 import { ensureDevice } from "@/src/lib/e2e";
@@ -113,6 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // Bu telefon artık bu hesaba gelen aramalarla çalmasın
+    const voipToken = await VoipCall?.register().catch(() => null);
+    if (voipToken) await api.unregisterVoipToken(voipToken).catch(() => undefined);
     try {
       await api.logout();
     } catch {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { isBlockedBetween } from "@/lib/blocks";
+import { sendVoipPush } from "@/lib/apns";
 import { inCall, pushSignal, sweepCalls } from "@/lib/calls";
 import { activeDevices, MAX_CIPHERTEXT, NONCE_RE, ownDevice } from "@/lib/dm";
 import { prisma } from "@/lib/prisma";
@@ -102,5 +103,13 @@ export async function POST(request: NextRequest) {
       }),
     ),
   );
+  // Uygulaması kapalı iPhone'ları PushKit ile uyandır (CallKit ekranı)
+  void sendVoipPush(callee.id, {
+    kind: "incoming",
+    callId: call.id,
+    callerId: session.id,
+    callerName: me?.name ?? "SocketType",
+    callerUsername: me?.username ?? undefined,
+  }).catch(() => undefined);
   return NextResponse.json({ id: call.id, createdAt: call.createdAt }, { status: 201 });
 }

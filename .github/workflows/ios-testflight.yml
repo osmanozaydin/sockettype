@@ -73,6 +73,17 @@ jobs:
           p12-file-base64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           p12-password: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
 
+      - name: Ensure push capability + App Store profile
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          # VoIP aramaları (PushKit) için App ID'de Push Notifications açık olmalı ve
+          # profil aps-environment yetkisini içermeli. Profil API ile üretilir.
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography requests 2>/dev/null             || python3 -m pip install --quiet pyjwt cryptography requests
+          python3 ../.github/scripts/asc_profile.py /tmp/profile.mobileprovision
+
       - name: Install provisioning profile
         env:
           PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
@@ -80,7 +91,11 @@ jobs:
           # Xcode 16+ looks here; keep legacy path too
           mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          echo "$PROFILE_BASE64" | base64 --decode > /tmp/profile.mobileprovision
+          if [ ! -s /tmp/profile.mobileprovision ]; then
+            echo "API profili yok; secret profil kullanılıyor"
+            echo "$PROFILE_BASE64" | base64 --decode > /tmp/profile.mobileprovision
+          fi
+          security cms -D -i /tmp/profile.mobileprovision | grep -A1 aps-environment || echo "UYARI: profilde aps-environment yok"
           UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin <<< "$(security cms -D -i /tmp/profile.mobileprovision)")
           NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' /dev/stdin <<< "$(security cms -D -i /tmp/profile.mobileprovision)")
           echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"

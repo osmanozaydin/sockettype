@@ -41,9 +41,19 @@ const apiBaseUrl =
 
 type ApiError = { error?: string };
 
+/** Kilit ekranında (VoIP push ile uyanınca) da okunabilsin */
+const TOKEN_OPTS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+let tokenMigrated = false;
+
 async function getToken() {
   try {
-    return await SecureStore.getItemAsync(TOKEN_KEY);
+    const token = await SecureStore.getItemAsync(TOKEN_KEY, TOKEN_OPTS);
+    if (token && !tokenMigrated) {
+      // Eski kayıtlar "yalnızca kilit açıkken" erişimliydi; bir kez yeniden yaz
+      tokenMigrated = true;
+      await SecureStore.setItemAsync(TOKEN_KEY, token, TOKEN_OPTS).catch(() => undefined);
+    }
+    return token;
   } catch {
     return null;
   }
@@ -54,7 +64,8 @@ export async function setToken(token: string | null) {
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     return;
   }
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await SecureStore.setItemAsync(TOKEN_KEY, token, TOKEN_OPTS);
+  tokenMigrated = true;
 }
 
 /** Hata fırlatmadan durum koduyla döner (arama sinyalleri için). */
@@ -606,6 +617,17 @@ export const api = {
 
   callSignal(callId: string, body: Record<string, unknown>) {
     return rawJson<{ ok?: boolean }>(`/api/calls/${callId}/signal`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  registerVoipToken(token: string, deviceId: string | null) {
+    return rawJson<{ ok?: boolean }>("/api/push/voip", {
+      method: "POST",
+      body: JSON.stringify({ token, ...(deviceId ? { deviceId } : {}), env: "production" }),
+    });
+  },
+
+  unregisterVoipToken(token: string) {
+    return rawJson<{ ok?: boolean }>("/api/push/voip", { method: "DELETE", body: JSON.stringify({ token }) });
   },
 
   endCall(callId: string, reason: string) {

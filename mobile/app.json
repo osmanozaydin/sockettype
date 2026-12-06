@@ -18,8 +18,12 @@
         "NSCameraUsageDescription": "ST Sosyal'de fotoğraf ve video çekip hikaye paylaşmak için kamerana erişim gerekir.",
         "NSMicrophoneUsageDescription": "Sesli aramalarda konuşabilmen ve hikaye videolarına ses kaydedebilmen için mikrofonuna erişim gerekir.",
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "voip"
         ]
+      },
+      "entitlements": {
+        "aps-environment": "production"
       }
     },
     "android": {

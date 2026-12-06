@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { sendVoipPush } from "@/lib/apns";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 
@@ -27,6 +28,32 @@ export const callBus: Bus = g.__callBus ?? (g.__callBus = new EventEmitter().set
 
 export function wake(userId: string) {
   callBus.emit(`u:${userId}`);
+}
+
+/** Şu an long-poll ile dinleyen cihazlar (uygulaması açık olanlar) */
+const pg = globalThis as unknown as { __callPollers?: Map<string, number> };
+const pollers: Map<string, number> = pg.__callPollers ?? (pg.__callPollers = new Map());
+
+export function markPolling(deviceId: string, delta: 1 | -1) {
+  const n = (pollers.get(deviceId) ?? 0) + delta;
+  if (n > 0) pollers.set(deviceId, n);
+  else pollers.delete(deviceId);
+}
+
+export function isPolling(deviceId: string | null) {
+  return Boolean(deviceId && pollers.get(deviceId));
+}
+
+/**
+ * Kapalı uygulamalarda çalan CallKit ekranını kapatır. Uygulaması açık (dinleyen)
+ * cihazlar "end" sinyalini zaten alır; onlara push gönderilmez.
+ */
+export function cancelRinging(callId: string, calleeId: string, exceptDeviceId?: string | null) {
+  void sendVoipPush(
+    calleeId,
+    { kind: "cancel", callId },
+    { skipDevice: (d) => (exceptDeviceId != null && d === exceptDeviceId) || isPolling(d) },
+  ).catch(() => undefined);
 }
 
 export async function pushSignal(s: {
@@ -75,6 +102,7 @@ export async function finishCall(
   await Promise.all(
     [call.callerId, call.calleeId].map((u) => pushSignal({ callId, toUserId: u, kind: "end", meta })),
   );
+  if (call.status === "ringing" && status !== "declined") cancelRinging(callId, call.calleeId);
   if (status === "missed") {
     await notify({ userId: call.calleeId, actorId: call.callerId, type: "missed_call", text: "Cevapsız sesli arama" });
   }

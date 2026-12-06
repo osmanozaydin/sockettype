@@ -266,14 +266,33 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
           </View>
           {profile.isMe ? (
             <View style={styles.links}>
-              <Pressable style={styles.linkBtn} onPress={() => router.push("/saved" as never)}>
-                <Feather name="bookmark" size={14} color={colors.ink} />
-                <Text style={styles.ghostText}>Kaydedilenler</Text>
-              </Pressable>
-              <Pressable style={styles.linkBtn} onPress={() => router.push("/messages" as never)}>
-                <Feather name="send" size={14} color={colors.ink} />
-                <Text style={styles.ghostText}>Mesajlar</Text>
-              </Pressable>
+              {(
+                [
+                  ["bookmark", "Kaydedilenler", "Sakladığın gönderiler", "/saved", colors.social, colors.socialSoft],
+                  ["send", "Mesajlar", "Sohbet ve aramalar", "/messages", colors.accent, colors.accentSoft],
+                ] as const
+              ).map(([icon, title, sub, href, tone, soft]) => (
+                <Pressable
+                  key={href}
+                  accessibilityRole="button"
+                  accessibilityLabel={title}
+                  onPress={() => router.push(href as never)}
+                  style={({ pressed }) => [styles.linkTile, pressed && styles.linkPressed]}
+                >
+                  <View style={[styles.linkIcon, { backgroundColor: soft }]}>
+                    <Feather name={icon} size={16} color={tone} />
+                  </View>
+                  <View style={styles.linkBody}>
+                    <Text style={styles.linkTitle} numberOfLines={1}>
+                      {title}
+                    </Text>
+                    <Text style={styles.linkSub} numberOfLines={1}>
+                      {sub}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={16} color={colors.faint} />
+                </Pressable>
+              ))}
             </View>
           ) : null}
           {profile.blockedByMe ? (
@@ -413,19 +432,35 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
   },
-  links: { marginTop: 12, flexDirection: "row", gap: 8 },
-  linkBtn: {
+  links: {
+    marginHorizontal: -16,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    flexDirection: "row",
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.surface2,
+  },
+  linkTile: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 36,
-    borderRadius: radius.sm + 2,
+    gap: 10,
+    paddingVertical: 10,
+    paddingLeft: 10,
+    paddingRight: 8,
+    borderRadius: radius.md + 2,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
+    borderColor: colors.line,
     backgroundColor: colors.surface,
+    ...shadow.sm,
   },
+  linkPressed: { backgroundColor: colors.surface3, transform: [{ scale: 0.98 }] },
+  linkIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  linkBody: { flex: 1, minWidth: 0 },
+  linkTitle: { fontSize: 14.5, fontWeight: "600", letterSpacing: -0.2, color: colors.ink },
+  linkSub: { marginTop: 1, fontSize: 11.5, color: colors.faint },
   blockedNote: { marginTop: 12, fontSize: 13, color: colors.muted },
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
