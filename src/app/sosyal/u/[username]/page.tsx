@@ -6,8 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
+  Clock,
   Flag,
   Grid3x3,
+  Lock,
   MoreHorizontal,
   Pencil,
   Send,
@@ -40,7 +42,12 @@ type Profile = {
   followingCount: number;
   isMe: boolean;
   following: boolean;
+  /** Gizli hesaba gönderilmiş, onay bekleyen takip isteği */
+  requested?: boolean;
   blockedByMe?: boolean;
+  isPrivate?: boolean;
+  /** Gizli hesap ve takipçisi değilim: içerik kapalı */
+  locked?: boolean;
 };
 
 async function fetchProfile(username: string) {
@@ -154,6 +161,13 @@ export default function SocialProfilePage() {
       setAuthOpen(true);
       return;
     }
+    if (
+      profile.following &&
+      profile.isPrivate &&
+      !window.confirm("Takipten çıkarsan gönderilerini görmek için yeniden istek göndermen gerekir. Devam edilsin mi?")
+    ) {
+      return;
+    }
     setFollowBusy(true);
     const res = await fetch("/api/social/follow", {
       method: "POST",
@@ -168,7 +182,10 @@ export default function SocialProfilePage() {
           ? {
               ...p,
               following: d.following,
-              followersCount: p.followersCount + (d.following ? 1 : -1),
+              requested: Boolean(d.requested),
+              followersCount: p.followersCount + (d.following === p.following ? 0 : d.following ? 1 : -1),
+              // Takipten çıkınca gizli profil yeniden kilitlenir
+              ...(p.isPrivate && !d.following ? { locked: true } : {}),
             }
           : p,
       );
@@ -249,10 +266,17 @@ export default function SocialProfilePage() {
                             type="button"
                             disabled={followBusy}
                             onClick={() => void toggleFollow()}
-                            className={`btn btn-sm ${profile.following ? "btn-ghost" : "btn-social"}`}
+                            className={`btn btn-sm ${profile.following || profile.requested ? "btn-ghost" : "btn-social"}`}
+                            title={profile.requested ? "İsteği geri çek" : undefined}
                           >
-                            {profile.following ? <UserCheck size={15} /> : <UserPlus size={15} />}
-                            {profile.following ? "Takiptesin" : "Takip et"}
+                            {profile.following ? (
+                              <UserCheck size={15} />
+                            ) : profile.requested ? (
+                              <Clock size={15} />
+                            ) : (
+                              <UserPlus size={15} />
+                            )}
+                            {profile.following ? "Takiptesin" : profile.requested ? "İstek gönderildi" : "Takip et"}
                           </button>
                           <Link
                             href={viewerId ? `/sosyal/mesajlar?to=${profile.id}` : "#"}
@@ -310,7 +334,12 @@ export default function SocialProfilePage() {
                     </div>
                   )}
                 </div>
-                <h1 className="font-display mt-4 text-[26px] leading-tight">{profile.name}</h1>
+                <h1 className="font-display mt-4 flex items-center gap-2 text-[26px] leading-tight">
+                  {profile.name}
+                  {profile.isPrivate ? (
+                    <Lock size={17} className="text-[var(--muted)]" aria-label="Gizli hesap" />
+                  ) : null}
+                </h1>
                 <p className="text-sm text-[var(--muted)]">@{profile.username}</p>
                 {profile.bio ? (
                   <p className="mt-3 max-w-lg whitespace-pre-wrap text-[14.5px] leading-relaxed text-[var(--ink-2)]">
@@ -339,7 +368,7 @@ export default function SocialProfilePage() {
                     <button
                       key={k}
                       type="button"
-                      disabled={!list || profile.blockedByMe}
+                      disabled={!list || profile.blockedByMe || profile.locked}
                       onClick={() => list && setFollowList(list)}
                       className="border-r border-[var(--line)] py-3 text-center transition last:border-r-0 enabled:hover:bg-[var(--surface-hover)]"
                     >
@@ -357,6 +386,18 @@ export default function SocialProfilePage() {
               <p className="panel mt-5 px-6 py-10 text-center text-sm text-[var(--muted)]">
                 Bu hesabı engelledin. Gönderilerini görmek için engeli kaldır.
               </p>
+            ) : profile.locked ? (
+              <div className="panel mt-5 flex flex-col items-center px-6 py-10 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-full border border-[var(--line-2)] text-[var(--ink-2)]">
+                  <Lock size={20} />
+                </span>
+                <p className="mt-3 font-semibold">Bu hesap gizli</p>
+                <p className="mt-1 max-w-xs text-sm text-[var(--muted)]">
+                  {profile.requested
+                    ? "Takip isteğin onay bekliyor. Onaylanınca gönderilerini görebilirsin."
+                    : "Gönderilerini görmek için takip isteği gönder."}
+                </p>
+              </div>
             ) : null}
 
             {profile.isMe ? (
@@ -411,7 +452,7 @@ export default function SocialProfilePage() {
             ) : null}
 
             <div className={`mt-5 space-y-3 ${profile.isMe && view === "saved" ? "hidden" : ""}`}>
-              {posts.length === 0 && !profile.blockedByMe && (
+              {posts.length === 0 && !profile.blockedByMe && !profile.locked && (
                 <p className="panel px-6 py-12 text-center text-sm text-[var(--muted)]">
                   {profile.isMe ? "Henüz paylaşım yapmadın." : "Henüz gönderi yok."}
                 </p>

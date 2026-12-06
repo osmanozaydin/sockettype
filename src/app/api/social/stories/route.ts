@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { hiddenUserIds } from "@/lib/blocks";
+import { authorVisibleTo } from "@/lib/privacy";
 import { moderateSocialContent } from "@/lib/moderation";
 import { notify } from "@/lib/notify";
 import { gate } from "@/lib/restrictions";
@@ -38,7 +39,7 @@ export async function GET() {
   const stories = await prisma.story.findMany({
     where: {
       expiresAt: { gt: now },
-      user: { bannedAt: null },
+      user: { bannedAt: null, ...authorVisibleTo(session?.id) },
       ...(hidden.length ? { userId: { notIn: hidden } } : {}),
     },
     // Kullanıcının hikayeleri eskiden yeniye oynar; gruplar en yeni hikayeye göre sıralanır

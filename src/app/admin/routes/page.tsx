@@ -23,25 +23,25 @@ export default function AdminRoutesPage() {
 
   return (
     <AdminGate>
-      <h2 className="text-xl font-bold">Kayıtlı rotalar</h2>
+      <h2 className="font-display text-[22px] font-semibold tracking-tight">Kayıtlı rotalar</h2>
       <div className="mt-4 space-y-2">
         {routes.map((r) => (
           <div
             key={r.id}
-            className="rounded-2xl border border-[#D5DEE8] bg-white px-4 py-3"
+            className="panel px-4 py-3"
           >
             <p className="font-semibold">{r.title}</p>
-            <p className="text-sm text-[#5B6B7C]">
+            <p className="text-sm text-[var(--muted)]">
               {r.originLabel} → {r.destinationLabel}
             </p>
-            <p className="mt-1 text-xs text-[#5B6B7C]">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               {r.user.name} · {r.user.email} ·{" "}
               {new Date(r.createdAt).toLocaleString("tr-TR")}
             </p>
           </div>
         ))}
         {routes.length === 0 ? (
-          <p className="text-sm text-[#5B6B7C]">Henüz kayıtlı rota yok.</p>
+          <p className="text-sm text-[var(--muted)]">Henüz kayıtlı rota yok.</p>
         ) : null}
       </div>
     </AdminGate>

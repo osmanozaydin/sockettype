@@ -22,6 +22,7 @@ export async function GET() {
       birthDate: true,
       role: true,
       emailVerified: true,
+      isPrivate: true,
       bannedAt: true,
       bannedUntil: true,
       postBanUntil: true,
@@ -48,6 +49,7 @@ export async function GET() {
       avatarUrl: user.avatarUrl,
       role: user.role,
       emailVerified: user.emailVerified,
+      isPrivate: user.isPrivate,
       /** Doğrulama zorunlu mu (SMTP yapılandırılmışsa) */
       verificationRequired: !user.emailVerified && isMailConfigured(),
       restrictions: activeRestrictions(user),

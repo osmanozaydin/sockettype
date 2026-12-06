@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { hiddenUserIds } from "@/lib/blocks";
+import { authorVisibleTo } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { postInclude, serializePost } from "@/lib/social";
 
@@ -44,7 +45,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
     prisma.post.findMany({
       where: {
         stationTags: { some: { stationId } },
-        user: { bannedAt: null },
+        user: { bannedAt: null, ...authorVisibleTo(session?.id) },
         ...notHidden,
       },
       orderBy: { createdAt: "desc" },

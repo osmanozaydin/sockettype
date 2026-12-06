@@ -6,6 +6,7 @@ import { moderateSocialContent } from "@/lib/moderation";
 import { notify, notifyMentions } from "@/lib/notify";
 import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
+import { canSeeUser } from "@/lib/privacy";
 import { publicUserSelect } from "@/lib/social";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -55,6 +56,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
   if (!post) {
     return NextResponse.json({ error: "Gönderi yok" }, { status: 404 });
   }
+  if (!(await canSeeUser(session?.id, post.userId))) return NextResponse.json({ error: "Bu hesap gizli", locked: true }, { status: 403 });
 
   const hidden = await hiddenUserIds(session?.id);
   const comments = await prisma.comment.findMany({
@@ -94,6 +96,7 @@ export async function POST(request: NextRequest, context: Ctx) {
     if (await isBlockedBetween(session.id, post.userId)) {
       return NextResponse.json({ error: "Bu gönderiye yorum yapamazsın" }, { status: 403 });
     }
+    if (!(await canSeeUser(session.id, post.userId))) return NextResponse.json({ error: "Bu hesap gizli", locked: true }, { status: 403 });
 
     const body = schema.parse(await request.json());
     const moderation = await moderateSocialContent({

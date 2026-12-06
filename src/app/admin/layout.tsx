@@ -1,20 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { requireAdmin } from "@/lib/admin";
-
-const NAV = [
-  { href: "/admin", label: "Özet" },
-  { href: "/admin/news", label: "Haberler" },
-  { href: "/admin/reports", label: "Şikayetler" },
-  { href: "/admin/social", label: "ST Sosyal" },
-  { href: "/admin/users", label: "Kullanıcılar" },
-  { href: "/admin/routes", label: "Rotalar" },
-  { href: "/admin/brands", label: "Firmalar" },
-  { href: "/admin/favorites", label: "Favoriler" },
-  { href: "/admin/llm-logs", label: "LLM Logları" },
-  { href: "/admin/settings", label: "Ayarlar" },
-];
 
 export default async function AdminLayout({
   children,
@@ -27,36 +17,34 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6FB] text-[#1A2332]" style={{ colorScheme: "light" }}>
-      <header className="border-b border-[#D5DEE8] bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#0A6EFF]">
-              SocketType
-            </p>
-            <h1 className="text-lg font-bold">Admin Panel</h1>
-            <p className="text-xs text-[#5B6B7C]">{admin.email}</p>
-          </div>
-          <Link
-            href="/"
-            className="rounded-xl border border-[#D5DEE8] px-3 py-2 text-sm font-semibold hover:bg-[#F3F6FB]"
-          >
-            Haritaya dön
-          </Link>
-        </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-3">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold text-[#5B6B7C] hover:bg-[#E5F0FF] hover:text-[#0654C7]"
-            >
-              {item.label}
+    <div className="admin-shell min-h-dvh bg-[var(--bg)] text-[var(--ink)]">
+      <header className="sticky top-0 z-40 top-safe border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" className="shrink-0" aria-label="SocketType ana sayfa">
+              <BrandMark size="sm" />
             </Link>
-          ))}
-        </nav>
+            <span className="badge badge-danger shrink-0">
+              <ShieldCheck size={12} />
+              Admin
+            </span>
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="mono hidden truncate text-xs text-[var(--faint)] sm:block">{admin.email}</span>
+            <Link href="/map" className="btn btn-ghost btn-sm">
+              Haritaya dön
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
+        </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-6 md:px-6 md:py-8">
+        <AdminNav variant="side" />
+        <main className="min-w-0 flex-1">
+          <AdminNav variant="strip" />
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

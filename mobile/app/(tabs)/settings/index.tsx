@@ -72,11 +72,28 @@ const SOCIAL_LINKS: LinkItem[] = [
     tint: colors.accent,
   },
   {
+    href: "/privacy",
+    title: "Gizlilik",
+    subtitle: "Gizli hesap ve takip istekleri",
+    icon: "eye-off",
+    tint: colors.violet,
+  },
+  {
     href: "/blocked",
     title: "Engellenenler",
     subtitle: "Engellediğin hesaplar",
     icon: "slash",
     tint: colors.faint,
+  },
+];
+
+const ADMIN_LINKS: LinkItem[] = [
+  {
+    href: "/admin",
+    title: "Admin paneli",
+    subtitle: "Şikayetler, kullanıcılar, haberler ve ayarlar",
+    icon: "shield",
+    tint: colors.danger,
   },
 ];
 
@@ -231,6 +248,12 @@ export default function SettingsHub() {
           <Group items={ACCOUNT_LINKS} onPress={go} />
           <Text style={styles.section}>Sosyal ve güvenlik</Text>
           <Group items={SOCIAL_LINKS} onPress={go} />
+          {user.role === "ADMIN" ? (
+            <>
+              <Text style={styles.section}>Yönetim</Text>
+              <Group items={ADMIN_LINKS} onPress={go} />
+            </>
+          ) : null}
         </>
       ) : null}
 

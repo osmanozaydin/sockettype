@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -82,6 +83,22 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
       router.push("/auth");
       return;
     }
+    if (profile.following && profile.isPrivate) {
+      Alert.alert(
+        "Takipten çık",
+        "Bu hesap gizli. Takipten çıkarsan gönderilerini görmek için yeniden istek göndermen gerekir.",
+        [
+          { text: "Vazgeç", style: "cancel" },
+          { text: "Takipten çık", style: "destructive", onPress: () => doToggleFollow() },
+        ],
+      );
+      return;
+    }
+    doToggleFollow();
+  };
+
+  const doToggleFollow = () => {
+    if (!profile) return;
     setFollowBusy(true);
     api
       .toggleFollow(profile.id)
@@ -91,7 +108,9 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
             ? {
                 ...p,
                 following: r.following,
-                followersCount: p.followersCount + (r.following ? 1 : -1),
+                requested: Boolean(r.requested),
+                followersCount: p.followersCount + (r.following === p.following ? 0 : r.following ? 1 : -1),
+                ...(p.isPrivate && !r.following ? { locked: true } : {}),
               }
             : p,
         ),
@@ -213,16 +232,17 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
               </Pressable>
               <Pressable
                 disabled={followBusy}
-                style={profile.following ? styles.ghost : styles.follow}
+                style={profile.following || profile.requested ? styles.ghost : styles.follow}
                 onPress={toggleFollow}
+                accessibilityHint={profile.requested ? "İsteği geri çeker" : undefined}
               >
                 <Feather
-                  name={profile.following ? "user-check" : "user-plus"}
+                  name={profile.following ? "user-check" : profile.requested ? "clock" : "user-plus"}
                   size={14}
-                  color={profile.following ? colors.ink : "#fff"}
+                  color={profile.following || profile.requested ? colors.ink : "#fff"}
                 />
-                <Text style={profile.following ? styles.ghostText : styles.followText}>
-                  {profile.following ? "Takiptesin" : "Takip et"}
+                <Text style={profile.following || profile.requested ? styles.ghostText : styles.followText}>
+                  {profile.following ? "Takiptesin" : profile.requested ? "İstek gönderildi" : "Takip et"}
                 </Text>
               </Pressable>
               <Pressable
@@ -235,7 +255,12 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
               </View>
             )}
           </View>
-          <Text style={styles.name}>{profile.name}</Text>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { marginTop: 0 }]}>{profile.name}</Text>
+            {profile.isPrivate ? (
+              <Feather name="lock" size={15} color={colors.muted} accessibilityLabel="Gizli hesap" />
+            ) : null}
+          </View>
           <Text style={styles.handle}>@{profile.username}</Text>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
           <Text style={[eyebrow, { marginTop: 10 }]}>
@@ -255,7 +280,7 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
             ).map(([label, value, type], i) => (
               <Pressable
                 key={label}
-                disabled={!type}
+                disabled={!type || profile.locked}
                 onPress={() => type && openFollows(type)}
                 style={[styles.stat, i > 0 && styles.statDivider]}
               >
@@ -300,6 +325,19 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
               Bu kullanıcıyı engelledin. Gönderilerini görmez, seninle etkileşemez.
             </Text>
           ) : null}
+          {profile.locked && !profile.blockedByMe ? (
+            <View style={styles.locked}>
+              <View style={styles.lockedIcon}>
+                <Feather name="lock" size={20} color={colors.ink} />
+              </View>
+              <Text style={styles.lockedTitle}>Bu hesap gizli</Text>
+              <Text style={styles.lockedText}>
+                {profile.requested
+                  ? "Takip isteğin onay bekliyor. Onaylanınca gönderilerini görebilirsin."
+                  : "Gönderilerini görmek için takip isteği gönder."}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -330,7 +368,7 @@ export function ProfileView({ username, showBack }: { username?: string; showBac
           />
         }
         ListEmptyComponent={
-          profile ? (
+          profile && !profile.locked ? (
             <View style={styles.empty}>
               <Text style={styles.emptyText}>
                 {profile.isMe ? "Henüz paylaşım yapmadın." : "Henüz gönderi yok."}
@@ -462,6 +500,26 @@ const styles = StyleSheet.create({
   linkTitle: { fontSize: 14.5, fontWeight: "600", letterSpacing: -0.2, color: colors.ink },
   linkSub: { marginTop: 1, fontSize: 11.5, color: colors.faint },
   blockedNote: { marginTop: 12, fontSize: 13, color: colors.muted },
+  nameRow: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 6 },
+  locked: {
+    marginTop: 14,
+    alignItems: "center",
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  lockedIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lockedTitle: { marginTop: 10, fontSize: 15, fontWeight: "700", color: colors.ink },
+  lockedText: { marginTop: 4, fontSize: 13, color: colors.muted, textAlign: "center" },
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   back: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 10, alignSelf: "flex-start" },

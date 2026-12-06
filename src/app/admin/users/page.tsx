@@ -47,13 +47,13 @@ export default function AdminUsersPage() {
 
   return (
     <AdminGate>
-      <h2 className="text-xl font-bold">Kullanıcılar</h2>
+      <h2 className="font-display text-[22px] font-semibold tracking-tight">Kullanıcılar</h2>
       {message ? (
-        <p className="mt-2 text-sm text-[#0654C7]">{message}</p>
+        <p className="mt-2 text-sm text-[var(--accent)]">{message}</p>
       ) : null}
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-[#D5DEE8] bg-white">
+      <div className="mt-4 overflow-x-auto panel">
         <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-[#D5DEE8] bg-[#F3F6FB] text-xs uppercase text-[#5B6B7C]">
+          <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--faint)]">
             <tr>
               <th className="px-3 py-2">Ad</th>
               <th className="px-3 py-2">E-posta</th>
@@ -64,18 +64,18 @@ export default function AdminUsersPage() {
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.id} className="border-b border-[#D5DEE8]">
-                <td className="px-3 py-2 font-semibold">{u.name}</td>
-                <td className="px-3 py-2">{u.email}</td>
-                <td className="px-3 py-2">{u.role}</td>
-                <td className="px-3 py-2 text-[#5B6B7C]">
+              <tr key={u.id} className="border-b border-[var(--line)]">
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{u.name}</td>
+                <td className="whitespace-nowrap px-3 py-2">{u.email}</td>
+                <td className="whitespace-nowrap px-3 py-2">{u.role}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-[var(--muted)]">
                   {u._count.savedRoutes} rota · {u._count.favoriteBrands} firma ·{" "}
                   {u._count.vehicles} araç
                 </td>
-                <td className="px-3 py-2">
+                <td className="whitespace-nowrap px-3 py-2">
                   <button
                     type="button"
-                    className="rounded-lg border border-[#D5DEE8] px-2 py-1 text-xs font-semibold"
+                    className="btn btn-ghost btn-sm"
                     onClick={() =>
                       void setRole(u.id, u.role === "ADMIN" ? "USER" : "ADMIN")
                     }

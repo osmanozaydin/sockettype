@@ -11,7 +11,7 @@ import { Check, Plus, Search } from "lucide-react";
 import { Segmented, Sheet } from "@/components/ui/Sheet";
 import { VehicleList } from "@/components/VehiclesModal";
 import { ProfileForm } from "@/components/account/ProfileForm";
-import { BlockedUsers, DeleteAccount } from "@/components/account/AccountSafety";
+import { BlockedUsers, DeleteAccount, PrivateAccount } from "@/components/account/AccountSafety";
 
 export type SettingsTab = "profile" | "vehicles" | "route" | "brands";
 type Tab = SettingsTab;
@@ -265,6 +265,7 @@ export function SettingsPanel({
       {tab === "profile" ? (
         <div className="space-y-4">
           <ProfileForm key={user.id} user={user} onSaved={onUserUpdated} />
+          <PrivateAccount user={user} onUpdated={onUserUpdated} />
           <BlockedUsers />
           <DeleteAccount />
         </div>

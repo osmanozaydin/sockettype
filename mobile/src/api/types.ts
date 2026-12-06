@@ -50,6 +50,7 @@ export type AuthUser = {
   birthDate?: string | null;
   role?: string;
   emailVerified?: boolean;
+  isPrivate?: boolean;
   /** SMTP yapılandırılmışsa ve e-posta doğrulanmamışsa true */
   verificationRequired?: boolean;
   restrictions?: Restrictions;
@@ -181,6 +182,7 @@ export type SocialSearchUser = SocialUser & {
   followersCount: number;
   postsCount: number;
   following: boolean;
+  requested?: boolean;
   isMe: boolean;
 };
 
@@ -258,12 +260,24 @@ export type SocialProfile = {
   followingCount: number;
   isMe: boolean;
   following: boolean;
+  /** Gizli hesaba gönderilmiş, onay bekleyen takip isteği */
+  requested?: boolean;
   blockedByMe?: boolean;
+  isPrivate?: boolean;
+  /** Gizli hesap ve takipçisi değilim: içerik kapalı */
+  locked?: boolean;
+};
+
+export type FollowRequestItem = {
+  id: string;
+  createdAt: string;
+  user: SocialUser;
 };
 
 export type FollowListUser = SocialUser & {
   bio: string | null;
   following: boolean;
+  requested?: boolean;
   isMe: boolean;
 };
 
@@ -287,6 +301,8 @@ export type AppNotification = {
   post: { id: string; text: string; imageUrl: string | null } | null;
   commentId: string | null;
   followingBack: boolean;
+  /** follow_request: istek hâlâ onay bekliyor mu */
+  requestPending?: boolean;
 };
 
 export type ReportTarget = "post" | "comment" | "story" | "user" | "station_comment" | "message";

@@ -79,7 +79,8 @@ export function SearchResults({
                     ? {
                         ...x,
                         following: r.following,
-                        followersCount: x.followersCount + (r.following ? 1 : -1),
+                        requested: Boolean(r.requested),
+                        followersCount: x.followersCount + (r.following === x.following ? 0 : r.following ? 1 : -1),
                       }
                     : x,
                 ),
@@ -176,11 +177,11 @@ export function SearchResults({
                   ) : (
                     <Pressable
                       onPress={() => toggleFollow(u)}
-                      style={u.following ? styles.ghostBtn : styles.followBtn}
+                      style={u.following || u.requested ? styles.ghostBtn : styles.followBtn}
                       hitSlop={6}
                     >
-                      <Text style={u.following ? styles.ghostText : styles.followText}>
-                        {u.following ? "Takiptesin" : "Takip et"}
+                      <Text style={u.following || u.requested ? styles.ghostText : styles.followText}>
+                        {u.following ? "Takiptesin" : u.requested ? "İstek gönderildi" : "Takip et"}
                       </Text>
                     </Pressable>
                   )}

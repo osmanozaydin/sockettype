@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { hiddenUserIds } from "@/lib/blocks";
 import { prisma } from "@/lib/prisma";
+import { canSeeUser } from "@/lib/privacy";
 
 type Ctx = { params: Promise<{ username: string }> };
 
@@ -21,6 +22,9 @@ export async function GET(request: NextRequest, context: Ctx) {
   const hidden = await hiddenUserIds(session?.id);
   if (hidden.includes(user.id)) {
     return NextResponse.json({ error: "Profil bulunamadı" }, { status: 404 });
+  }
+  if (!(await canSeeUser(session?.id, user.id))) {
+    return NextResponse.json({ error: "Bu hesap gizli", locked: true }, { status: 403 });
   }
 
   const rows = await prisma.follow.findMany({
@@ -48,12 +52,24 @@ export async function GET(request: NextRequest, context: Ctx) {
       )
     : new Set<string>();
 
+  const pending = session
+    ? new Set(
+        (
+          await prisma.followRequest.findMany({
+            where: { requesterId: session.id, targetId: { in: people.map((p) => p.id) } },
+            select: { targetId: true },
+          })
+        ).map((r) => r.targetId),
+      )
+    : new Set<string>();
+
   return NextResponse.json({
     type,
     users: people.map((p) => ({
       ...p,
       username: p.username ?? p.name,
       following: mine.has(p.id),
+      requested: pending.has(p.id),
       isMe: session?.id === p.id,
     })),
   });

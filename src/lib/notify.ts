@@ -5,6 +5,8 @@ export type NotificationType =
   | "like"
   | "comment"
   | "follow"
+  | "follow_request"
+  | "follow_accept"
   | "mention"
   | "story_mention"
   | "dm"

@@ -42,7 +42,7 @@ export default function FollowsScreen() {
       .then((r) =>
         setLists((x) => ({
           ...x,
-          [type]: (x[type] ?? []).map((u) => (u.id === p.id ? { ...u, following: r.following } : u)),
+          [type]: (x[type] ?? []).map((u) => (u.id === p.id ? { ...u, following: r.following, requested: Boolean(r.requested) } : u)),
         })),
       )
       .catch(() => undefined);
@@ -100,9 +100,9 @@ export default function FollowsScreen() {
                 </View>
               </Pressable>
               {!item.isMe ? (
-                <Pressable onPress={() => toggle(item)} style={[styles.btn, item.following && styles.btnGhost]}>
-                  <Text style={[styles.btnText, item.following && { color: colors.ink }]}>
-                    {item.following ? "Takiptesin" : "Takip et"}
+                <Pressable onPress={() => toggle(item)} style={[styles.btn, (item.following || item.requested) && styles.btnGhost]}>
+                  <Text style={[styles.btnText, (item.following || item.requested) && { color: colors.ink }]}>
+                    {item.following ? "Takiptesin" : item.requested ? "İstek gönderildi" : "Takip et"}
                   </Text>
                 </Pressable>
               ) : null}

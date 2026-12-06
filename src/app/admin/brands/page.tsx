@@ -46,20 +46,20 @@ export default function AdminBrandsPage() {
   return (
     <AdminGate>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Firmalar</h2>
+        <h2 className="font-display text-[22px] font-semibold tracking-tight">Firmalar</h2>
         <button
           type="button"
           disabled={busy}
           onClick={() => void sync()}
-          className="rounded-xl bg-[#0A6EFF] px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="btn btn-primary"
         >
           {busy ? "Senkron…" : "İstasyonlardan senkronla"}
         </button>
       </div>
-      {message ? <p className="mt-2 text-sm text-[#0654C7]">{message}</p> : null}
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-[#D5DEE8] bg-white">
+      {message ? <p className="mt-2 text-sm text-[var(--accent)]">{message}</p> : null}
+      <div className="mt-4 overflow-x-auto panel">
         <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-[#D5DEE8] bg-[#F3F6FB] text-xs uppercase text-[#5B6B7C]">
+          <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--faint)]">
             <tr>
               <th className="px-3 py-2">Firma</th>
               <th className="px-3 py-2">Favori sayısı</th>
@@ -67,7 +67,7 @@ export default function AdminBrandsPage() {
           </thead>
           <tbody>
             {brands.map((b) => (
-              <tr key={b.id} className="border-b border-[#D5DEE8]">
+              <tr key={b.id} className="border-b border-[var(--line)]">
                 <td className="px-3 py-2 font-semibold">{b.name}</td>
                 <td className="px-3 py-2">{b.favoriteCount}</td>
               </tr>

@@ -21,11 +21,32 @@ import { Avatar } from "@/src/components/social/Avatar";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCall } from "@/src/context/CallContext";
 import { confirmBlock, showOptions } from "@/src/lib/actions";
+import { describeCall, type CallLog } from "@/src/lib/call-format";
 import { decrypt, ensureDevice, safetyNumber, sendEncrypted, type DeviceKey } from "@/src/lib/e2e";
 import { startReport } from "@/src/lib/report";
 import { colors, radius } from "@/src/theme";
 
-type Message = { id: string; senderId: string; createdAt: string; text: string | null; pending?: boolean };
+type Message = {
+  id: string;
+  senderId: string;
+  createdAt: string;
+  text: string | null;
+  pending?: boolean;
+  /** Sohbet akışına karışan sesli arama kaydı */
+  call?: CallLog;
+};
+
+function callItems(calls: CallLog[] | undefined): Message[] {
+  return (calls ?? []).map((c) => ({ id: `call:${c.id}`, senderId: c.callerId, createdAt: c.createdAt, text: null, call: c }));
+}
+
+/** Mesaj + arama listelerini id'ye göre birleştirip zamana göre sıralar (aynı id'li kayıt güncellenir). */
+function mergeItems(prev: Message[], extra: Message[]) {
+  if (!extra.length) return prev;
+  const map = new Map(prev.map((m) => [m.id, m]));
+  for (const m of extra) map.set(m.id, m);
+  return [...map.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 
 function dayLabel(iso: string) {
   const d = new Date(iso);
@@ -73,7 +94,7 @@ export default function ChatScreen() {
         setOther(d.other);
         setOtherReadAt(d.otherLastReadAt);
         const list = decode(d.messages, k);
-        setMessages(list);
+        setMessages(mergeItems(list, callItems(d.calls)));
         setHasOlder(d.messages.length >= 60);
         lastAt.current = list.at(-1)?.createdAt ?? null;
         void api.markConversationRead(conversationId).catch(() => undefined);
@@ -101,11 +122,12 @@ export default function ChatScreen() {
       if (stop || !d) return;
       setOtherReadAt(d.otherLastReadAt);
       const fresh = decode(d.messages, key);
-      if (!fresh.length) return;
-      lastAt.current = fresh.at(-1)!.createdAt;
+      const calls = callItems(d.calls);
+      if (!fresh.length && !calls.length) return;
+      if (fresh.length) lastAt.current = fresh.at(-1)!.createdAt;
       setMessages((prev) => {
         const ids = new Set((prev ?? []).map((m) => m.id));
-        return [...(prev ?? []), ...fresh.filter((m) => !ids.has(m.id))];
+        return mergeItems(prev ?? [], [...fresh.filter((m) => !ids.has(m.id)), ...calls]);
       });
       if (fresh.some((m) => m.senderId !== user.id)) void api.markConversationRead(conversationId).catch(() => undefined);
     };
@@ -117,12 +139,13 @@ export default function ChatScreen() {
   }, [key, user, conversationId, decode]);
 
   const loadOlder = async () => {
-    if (!key || !messages?.length) return;
-    const d = await api.getDmMessages(conversationId, key.deviceId, { before: messages[0].createdAt }).catch(() => null);
+    const first = (messages ?? []).find((m) => !m.call);
+    if (!key || !first) return;
+    const d = await api.getDmMessages(conversationId, key.deviceId, { before: first.createdAt }).catch(() => null);
     if (!d) return;
     const older = decode(d.messages, key);
     setHasOlder(older.length >= 60);
-    setMessages((prev) => [...older, ...(prev ?? [])]);
+    setMessages((prev) => mergeItems(prev ?? [], [...older, ...callItems(d.calls)]));
   };
 
   const send = async () => {
@@ -174,8 +197,14 @@ export default function ChatScreen() {
     ]);
   };
 
+  const callAgain = async () => {
+    if (!other) return;
+    const err = await startCall({ id: other.id, name: other.name, username: other.username, avatarUrl: other.avatarUrl });
+    if (err) setError(err);
+  };
+
   const messageMenu = (m: Message) => {
-    if (m.pending || !user) return;
+    if (m.pending || !user || m.call) return;
     if (m.senderId === user.id) {
       showOptions("Mesaj", [
         {
@@ -205,7 +234,7 @@ export default function ChatScreen() {
     }
   };
 
-  const lastMine = [...(messages ?? [])].reverse().find((m) => m.senderId === user?.id && !m.pending);
+  const lastMine = [...(messages ?? [])].reverse().find((m) => m.senderId === user?.id && !m.pending && !m.call);
   const seen = Boolean(lastMine && otherReadAt && new Date(otherReadAt) >= new Date(lastMine.createdAt));
 
   return (
@@ -284,6 +313,9 @@ export default function ChatScreen() {
             return (
               <View>
                 {showDay ? <Text style={styles.day}>{dayLabel(m.createdAt)}</Text> : null}
+                {m.call ? (
+                  <CallRow call={m.call} meId={user?.id ?? null} onPress={() => void callAgain()} />
+                ) : (
                 <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
                   <Pressable
                     onLongPress={() => messageMenu(m)}
@@ -299,6 +331,7 @@ export default function ChatScreen() {
                   </Pressable>
                   {lastMine?.id === m.id && seen ? <Text style={styles.seen}>Görüldü</Text> : null}
                 </View>
+                )}
               </View>
             );
           }}
@@ -371,7 +404,53 @@ export default function ChatScreen() {
   );
 }
 
+function CallRow({ call, meId, onPress }: { call: CallLog; meId: string | null; onPress: () => void }) {
+  const d = describeCall(call, meId);
+  const icon = d.missed ? "phone-missed" : d.outgoing ? "phone-outgoing" : "phone-incoming";
+  return (
+    <View style={{ alignItems: d.outgoing ? "flex-end" : "flex-start" }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityLabel={`${d.title}, ${d.detail}. Tekrar ara`}
+        style={({ pressed }) => [
+          styles.callBubble,
+          d.outgoing ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 },
+          pressed && { opacity: 0.7 },
+        ]}
+      >
+        <View style={[styles.callIcon, { backgroundColor: d.missed ? colors.dangerSoft : colors.tealSoft }]}>
+          <Feather name={icon} size={16} color={d.missed ? colors.danger : colors.teal} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.callTitle}>{d.title}</Text>
+          <Text style={[styles.callDetail, d.missed && { color: colors.danger }]}>{d.detail}</Text>
+        </View>
+        <Text style={styles.callTime}>
+          {new Date(call.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  callBubble: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minWidth: 220,
+    maxWidth: "80%",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  callIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  callTitle: { fontSize: 14.5, fontWeight: "700", color: colors.ink },
+  callDetail: { fontSize: 12.5, color: colors.muted, marginTop: 1 },
+  callTime: { alignSelf: "flex-end", fontSize: 10.5, color: colors.faint },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 18 },
   headerTitle: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 240 },
   headerName: { fontSize: 15, fontWeight: "700", color: colors.ink },

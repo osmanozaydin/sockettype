@@ -57,6 +57,10 @@ export async function GET(request: NextRequest, context: Ctx) {
   });
   if (!after) rows.reverse();
 
+  // Sesli arama kayıtları (WhatsApp'taki gibi sohbet akışında gösterilir). Şifreli değildir;
+  // zaten sunucuda tutulan üst veridir. Sayfanın kapsadığı zaman aralığıyla sınırlanır.
+  const calls = otherId ? await callsBetween(session.id, otherId, rows, after, before) : [];
+
   const senderDeviceIds = [...new Set(rows.map((r) => r.senderDeviceId))];
   const senderKeys = new Map(
     (
@@ -83,7 +87,54 @@ export async function GET(request: NextRequest, context: Ctx) {
         ciphertext: env?.ciphertext ?? null,
       };
     }),
+    calls,
   });
+}
+
+const FINISHED = ["ended", "missed", "declined", "busy", "failed"];
+
+async function callsBetween(
+  me: string,
+  other: string,
+  rows: { createdAt: Date }[],
+  after: string | null,
+  before: string | null,
+) {
+  const pair = {
+    OR: [
+      { callerId: me, calleeId: other },
+      { callerId: other, calleeId: me },
+    ],
+    status: { in: FINISHED },
+  };
+  // Sayfa doluysa (60) daha eski mesajlar var: aramaları en eski mesajdan itibaren sınırla
+  const floor = !after && rows.length >= 60 ? rows[0].createdAt : null;
+  const where = after
+    ? // Son mesajdan sonra biten aramalar (mesaj gelmese de akışa düşsün)
+      { ...pair, endedAt: { gt: new Date(after) } }
+    : {
+        ...pair,
+        createdAt: {
+          ...(floor ? { gte: floor } : {}),
+          ...(before ? { lt: new Date(before) } : {}),
+        },
+      };
+  const list = await prisma.call.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, callerId: true, status: true, createdAt: true, answeredAt: true, endedAt: true },
+  });
+  return list.reverse().map((c) => ({
+    id: c.id,
+    callerId: c.callerId,
+    status: c.status,
+    createdAt: c.createdAt.toISOString(),
+    durationSec:
+      c.answeredAt && c.endedAt
+        ? Math.max(0, Math.round((c.endedAt.getTime() - c.answeredAt.getTime()) / 1000))
+        : 0,
+  }));
 }
 
 const sendSchema = z.object({

@@ -40,11 +40,12 @@ export default function AdminHomePage() {
 
   return (
     <AdminGate>
-      <h2 className="text-xl font-bold">Özet</h2>
-      <p className="mt-1 text-sm text-[#5B6B7C]">
+      <p className="eyebrow">Yönetim</p>
+      <h2 className="font-display mt-1 text-[26px] font-semibold tracking-tight">Özet</h2>
+      <p className="mt-1 text-sm text-[var(--muted)]">
         Web + mobil ortak API yönetimi. LLM logları ve ayarlar buradan izlenir.
       </p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="kpis mt-5 grid-cols-2 lg:grid-cols-3">
         {[
           ["Kullanıcılar", stats?.users],
           ["Kayıtlı rotalar", stats?.routes],
@@ -53,16 +54,9 @@ export default function AdminHomePage() {
           ["LLM OK (son 100)", stats?.llmOk],
           ["LLM hata (son 100)", stats?.llmError],
         ].map(([label, value]) => (
-          <div
-            key={String(label)}
-            className="rounded-2xl border border-[#D5DEE8] bg-white p-4"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6B7C]">
-              {label}
-            </p>
-            <p className="mt-2 text-2xl font-bold">
-              {value == null ? "…" : value}
-            </p>
+          <div key={String(label)} className="kpi">
+            <p className="eyebrow">{label}</p>
+            <p className="kpi-value mt-2">{value == null ? "…" : value}</p>
           </div>
         ))}
       </div>

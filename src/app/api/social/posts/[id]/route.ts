@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin";
 import { getSessionUser } from "@/lib/auth";
 import { isBlockedBetween } from "@/lib/blocks";
 import { prisma } from "@/lib/prisma";
+import { canSeeUser } from "@/lib/privacy";
 import { postInclude, serializePost } from "@/lib/social";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,6 +22,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
   if (session && (await isBlockedBetween(session.id, post.userId))) {
     return NextResponse.json({ error: "Gönderi bulunamadı" }, { status: 404 });
   }
+  if (!(await canSeeUser(session?.id, post.userId))) return NextResponse.json({ error: "Bu hesap gizli", locked: true }, { status: 403 });
   const user = { id: post.user.id, name: post.user.name, username: post.user.username, bio: post.user.bio, avatarUrl: post.user.avatarUrl };
   return NextResponse.json({ post: serializePost({ ...post, user }, session?.id) });
 }

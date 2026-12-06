@@ -12,6 +12,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  UserCheck,
   UserPlus,
 } from "lucide-react";
 import { PlatformHeader } from "@/components/PlatformHeader";
@@ -28,12 +29,20 @@ type Notification = {
   post: { id: string; text: string; imageUrl: string | null } | null;
   commentId: string | null;
   followingBack: boolean;
+  /** follow_request: istek hâlâ onay bekliyor mu */
+  requestPending?: boolean;
+  /** Geri takip gizli hesaba istek olarak gitti */
+  backRequested?: boolean;
+  /** Bu oturumda onaylanan/reddedilen istek */
+  resolved?: "accepted" | "declined";
 };
 
 const ICON: Record<string, { icon: React.ReactNode; tone: string }> = {
   like: { icon: <Heart size={12} fill="currentColor" />, tone: "#e0457b" },
   comment: { icon: <MessageCircle size={12} />, tone: "#2f6fed" },
   follow: { icon: <UserPlus size={12} />, tone: "#7a5af8" },
+  follow_request: { icon: <UserPlus size={12} />, tone: "#7a5af8" },
+  follow_accept: { icon: <UserCheck size={12} />, tone: "#15803d" },
   mention: { icon: <AtSign size={12} />, tone: "#0ea5a4" },
   story_mention: { icon: <AtSign size={12} />, tone: "#f59e0b" },
   dm: { icon: <Send size={12} />, tone: "#14161a" },
@@ -50,6 +59,16 @@ function describe(n: Notification) {
       return `yorum yaptı: ${n.text ?? ""}`;
     case "follow":
       return "seni takip etmeye başladı.";
+    case "follow_request":
+      return n.resolved === "accepted"
+        ? "artık seni takip ediyor."
+        : n.resolved === "declined"
+          ? "takip isteğini reddettin."
+          : n.requestPending
+            ? "seni takip etmek istiyor."
+            : "takip isteği gönderdi.";
+    case "follow_accept":
+      return "takip isteğini onayladı.";
     case "mention":
       return `senden bahsetti: ${n.text ?? ""}`;
     case "story_mention":
@@ -107,6 +126,25 @@ export default function NotificationsPage() {
     setMore(next.length >= 40);
   }
 
+  async function answerRequest(n: Notification, action: "accept" | "decline") {
+    if (!n.actor) return;
+    setBusy(n.id);
+    const res = await fetch("/api/social/follow-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: n.actor.id, action }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (res.ok) {
+      setItems((prev) =>
+        (prev ?? []).map((x) =>
+          x.id === n.id ? { ...x, requestPending: false, resolved: action === "accept" ? "accepted" : "declined" } : x,
+        ),
+      );
+    } else window.alert(d.error ?? "İşlem başarısız");
+  }
+
   async function followBack(n: Notification) {
     if (!n.actor) return;
     setBusy(n.id);
@@ -119,7 +157,7 @@ export default function NotificationsPage() {
     setBusy(null);
     if (res.ok) {
       setItems((prev) =>
-        (prev ?? []).map((x) => (x.actor?.id === n.actor?.id ? { ...x, followingBack: d.following } : x)),
+        (prev ?? []).map((x) => (x.actor?.id === n.actor?.id ? { ...x, followingBack: d.following, backRequested: Boolean(d.requested) } : x)),
       );
     } else window.alert(d.error ?? "İşlem başarısız");
   }
@@ -194,14 +232,34 @@ export default function NotificationsPage() {
                     ) : (
                       <div className="flex min-w-0 flex-1 items-center gap-3">{body}</div>
                     )}
-                    {n.type === "follow" && n.actor ? (
+                    {n.type === "follow_request" && n.actor && n.requestPending ? (
+                      <span className="flex shrink-0 gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy === n.id}
+                          onClick={() => void answerRequest(n, "accept")}
+                          className="btn btn-sm btn-social"
+                        >
+                          Onayla
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy === n.id}
+                          onClick={() => void answerRequest(n, "decline")}
+                          className="btn btn-sm btn-ghost"
+                        >
+                          Reddet
+                        </button>
+                      </span>
+                    ) : null}
+                    {(n.type === "follow" || n.type === "follow_accept" || n.resolved === "accepted") && n.actor ? (
                       <button
                         type="button"
                         disabled={busy === n.id}
                         onClick={() => void followBack(n)}
-                        className={`btn btn-sm shrink-0 ${n.followingBack ? "btn-ghost" : "btn-social"}`}
+                        className={`btn btn-sm shrink-0 ${n.followingBack || n.backRequested ? "btn-ghost" : "btn-social"}`}
                       >
-                        {n.followingBack ? "Takiptesin" : "Geri takip et"}
+                        {n.followingBack ? "Takiptesin" : n.backRequested ? "İstek gönderildi" : "Geri takip et"}
                       </button>
                     ) : null}
                   </li>

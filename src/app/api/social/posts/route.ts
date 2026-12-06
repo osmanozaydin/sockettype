@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { hiddenUserIds } from "@/lib/blocks";
+import { authorVisibleTo } from "@/lib/privacy";
 import { moderateSocialContent } from "@/lib/moderation";
 import { notifyMentions } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   const hidden = await hiddenUserIds(session?.id);
   const base: Record<string, unknown> = {
-    user: { bannedAt: null },
+    user: { bannedAt: null, ...authorVisibleTo(session?.id) },
     ...(hidden.length ? { userId: { notIn: hidden } } : {}),
     ...(before ? { createdAt: { lt: new Date(before) } } : {}),
   };

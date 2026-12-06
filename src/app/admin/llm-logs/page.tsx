@@ -36,7 +36,7 @@ export default function AdminLlmLogsPage() {
   return (
     <AdminGate>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">LLM logları</h2>
+        <h2 className="font-display text-[22px] font-semibold tracking-tight">LLM logları</h2>
         <div className="flex gap-2">
           {[
             ["", "Tümü"],
@@ -50,10 +50,9 @@ export default function AdminLlmLogsPage() {
                 setKind(value);
                 void load(value);
               }}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+              className={`chip ${
                 kind === value
-                  ? "bg-[#0A6EFF] text-white"
-                  : "border border-[#D5DEE8] bg-white"
+                  ? "!border-[var(--ink)] !bg-[var(--ink)] !text-[var(--bg)]" : ""
               }`}
             >
               {label}
@@ -68,7 +67,7 @@ export default function AdminLlmLogsPage() {
             key={l.id}
             type="button"
             onClick={() => setSelected(l)}
-            className="block w-full rounded-2xl border border-[#D5DEE8] bg-white px-4 py-3 text-left hover:bg-[#F3F6FB]"
+            className="block w-full panel px-4 py-3 text-left hover:bg-[var(--surface-hover)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-semibold">
@@ -76,13 +75,13 @@ export default function AdminLlmLogsPage() {
               </p>
               <p
                 className={`text-xs font-bold ${
-                  l.status === "ok" ? "text-[#00B89C]" : "text-[#C2410C]"
+                  l.status === "ok" ? "text-[var(--teal)]" : "text-[var(--danger)]"
                 }`}
               >
                 {l.status} · {l.durationMs}ms
               </p>
             </div>
-            <p className="mt-1 text-xs text-[#5B6B7C]">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               {new Date(l.createdAt).toLocaleString("tr-TR")}
               {l.user ? ` · ${l.user.email}` : ""}
               {l.error ? ` · ${l.error}` : ""}
@@ -90,31 +89,31 @@ export default function AdminLlmLogsPage() {
           </button>
         ))}
         {logs.length === 0 ? (
-          <p className="text-sm text-[#5B6B7C]">Henüz log yok.</p>
+          <p className="text-sm text-[var(--muted)]">Henüz log yok.</p>
         ) : null}
       </div>
 
       {selected ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-4 shadow-xl">
+          <div className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-[var(--radius-lg)] bg-[var(--surface)] p-4 shadow-xl">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-bold">
                 {selected.kind} / {selected.model}
               </h3>
               <button
                 type="button"
-                className="rounded-lg border px-3 py-1 text-sm font-semibold"
+                className="btn btn-ghost btn-sm"
                 onClick={() => setSelected(null)}
               >
                 Kapat
               </button>
             </div>
-            <p className="mt-2 text-xs text-[#5B6B7C]">İstek</p>
-            <pre className="mt-1 overflow-x-auto rounded-xl bg-[#F3F6FB] p-3 text-xs">
+            <p className="mt-2 text-xs text-[var(--muted)]">İstek</p>
+            <pre className="mt-1 overflow-x-auto rounded-[var(--radius-md)] bg-[var(--surface-2)] p-3 text-xs">
               {JSON.stringify(JSON.parse(selected.requestJson || "{}"), null, 2)}
             </pre>
-            <p className="mt-3 text-xs text-[#5B6B7C]">Yanıt</p>
-            <pre className="mt-1 overflow-x-auto rounded-xl bg-[#F3F6FB] p-3 text-xs">
+            <p className="mt-3 text-xs text-[var(--muted)]">Yanıt</p>
+            <pre className="mt-1 overflow-x-auto rounded-[var(--radius-md)] bg-[var(--surface-2)] p-3 text-xs">
               {selected.responseJson
                 ? JSON.stringify(JSON.parse(selected.responseJson), null, 2)
                 : selected.error || "—"}

@@ -116,14 +116,14 @@ export default function AdminReportsPage() {
     }
   }
 
-  const btn = "rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50";
+  const btn = "btn btn-sm disabled:opacity-50";
 
   return (
     <AdminGate>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Şikayetler</h2>
-          <p className="mt-1 text-sm text-[#5B6B7C]">
+          <h2 className="font-display text-[22px] font-semibold tracking-tight">Şikayetler</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Kullanıcıların bildirdiği içerikler. Aynı içerik için gelen şikayetler birlikte gösterilir.
           </p>
         </div>
@@ -144,8 +144,8 @@ export default function AdminReportsPage() {
                 setLoading(true);
                 setStatus(id);
               }}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
-                status === id ? "bg-[#1A2332] text-white" : "border border-[#D5DEE8] bg-white"
+              className={`chip ${
+                status === id ? "!border-[var(--ink)] !bg-[var(--ink)] !text-[var(--bg)]" : ""
               }`}
             >
               {label}
@@ -154,12 +154,12 @@ export default function AdminReportsPage() {
           ))}
         </div>
       </div>
-      {message ? <p className="mt-3 text-sm text-[#0654C7]">{message}</p> : null}
+      {message ? <p className="mt-3 text-sm text-[var(--accent)]">{message}</p> : null}
 
       <div className="mt-4 space-y-4">
-        {loading ? <p className="text-sm text-[#5B6B7C]">Yükleniyor…</p> : null}
+        {loading ? <p className="text-sm text-[var(--muted)]">Yükleniyor…</p> : null}
         {!loading && !groups.length ? (
-          <p className="rounded-2xl border border-dashed border-[#D5DEE8] bg-white p-6 text-center text-sm text-[#5B6B7C]">
+          <p className="rounded-[var(--radius-lg)] border border-dashed border-[var(--line)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted)]">
             Bu durumda şikayet yok.
           </p>
         ) : null}
@@ -172,45 +172,45 @@ export default function AdminReportsPage() {
             ) ?? null;
           const snapImg = typeof g.snapshot?.imageUrl === "string" ? g.snapshot.imageUrl : null;
           return (
-            <article key={g.key} className="rounded-2xl border border-[#D5DEE8] bg-white p-4">
+            <article key={g.key} className="panel p-4">
               <header className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-full bg-[#1A2332] px-2 py-0.5 font-semibold text-white">
+                <span className="badge badge-blue">
                   {TYPE_LABEL[g.targetType] ?? g.targetType}
                 </span>
-                <span className="rounded-full bg-[#FFF1EB] px-2 py-0.5 font-semibold text-[#C2410C]">
+                <span className="badge badge-danger">
                   {g.reports.length} şikayet
                 </span>
                 {g.reasons.map((r) => (
-                  <span key={r} className="rounded-full border border-[#D5DEE8] px-2 py-0.5 text-[#5B6B7C]">
+                  <span key={r} className="badge badge-muted">
                     {REASON_LABEL[r] ?? r}
                   </span>
                 ))}
                 {!g.contentExists ? (
-                  <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[#5B6B7C]">İçerik artık yok</span>
+                  <span className="badge badge-muted">İçerik artık yok</span>
                 ) : null}
-                <span className="ml-auto text-[#5B6B7C]">{new Date(g.lastAt).toLocaleString("tr-TR")}</span>
+                <span className="ml-auto text-[var(--muted)]">{new Date(g.lastAt).toLocaleString("tr-TR")}</span>
               </header>
 
               <div className="mt-3 grid gap-4 md:grid-cols-[1fr_minmax(260px,360px)]">
                 <div className="min-w-0 space-y-3">
-                  <div className="rounded-xl bg-[#F3F6FB] p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6B7C]">
+                  <div className="rounded-[var(--radius-md)] bg-[var(--surface-2)] p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                       Şikayet anındaki içerik
                     </p>
                     {snapImg ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={snapImg} alt="" className="mt-2 max-h-56 rounded-lg object-contain" />
+                      <img src={snapImg} alt="" className="mt-2 max-h-56 rounded-[var(--radius-sm)] object-contain" />
                     ) : null}
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm">
                       {snapText || (g.targetType === "user" ? "Profil şikayeti" : "Metin yok")}
                     </p>
                     {g.targetType === "post" && g.contentExists ? (
-                      <Link href={`/sosyal/p/${g.targetId}`} target="_blank" className="mt-2 inline-block text-xs font-semibold text-[#0654C7]">
+                      <Link href={`/sosyal/p/${g.targetId}`} target="_blank" className="mt-2 inline-block text-xs font-semibold text-[var(--accent)]">
                         Gönderiyi aç ↗
                       </Link>
                     ) : null}
                     {g.targetType === "message" ? (
-                      <p className="mt-2 text-[11px] text-[#5B6B7C]">
+                      <p className="mt-2 text-[11px] text-[var(--muted)]">
                         Mesajlar uçtan uca şifrelidir; metin şikayet edenin cihazından iletilmiştir.
                       </p>
                     ) : null}
@@ -220,36 +220,36 @@ export default function AdminReportsPage() {
                     {g.reports.map((r) => (
                       <li key={r.id} className="text-xs">
                         <span className="font-semibold">@{r.reporter.username}</span>{" "}
-                        <span className="text-[#5B6B7C]">
+                        <span className="text-[var(--muted)]">
                           · {REASON_LABEL[r.reason] ?? r.reason} · {new Date(r.createdAt).toLocaleString("tr-TR")}
                         </span>
-                        {r.details ? <p className="mt-0.5 text-[#1A2332]">“{r.details}”</p> : null}
+                        {r.details ? <p className="mt-0.5 text-[var(--ink)]">“{r.details}”</p> : null}
                       </li>
                     ))}
                   </ul>
 
                   {g.status !== "open" ? (
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-[#15803D]">{g.resolution ?? g.status}</span>
-                      <button type="button" disabled={busy} className={`${btn} border-[#D5DEE8]`}
+                      <span className="font-semibold text-[var(--teal)]">{g.resolution ?? g.status}</span>
+                      <button type="button" disabled={busy} className={`${btn} btn-ghost`}
                         onClick={() => void resolve(g, { action: "reopen" })}>
                         Yeniden aç
                       </button>
                     </div>
                   ) : (
-                    <div className="space-y-2 rounded-xl border border-[#D5DEE8] p-3">
+                    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--line)] p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           value={notes[g.key] ?? ""}
                           onChange={(e) => setNotes((n) => ({ ...n, [g.key]: e.target.value }))}
                           placeholder="Not / gerekçe (isteğe bağlı)"
                           maxLength={300}
-                          className="min-w-40 flex-1 rounded-lg border border-[#D5DEE8] px-2 py-1.5 text-xs"
+                          className="field h-8 min-w-40 flex-1 text-xs"
                         />
                         <select
                           value={d}
                           onChange={(e) => setDays((x) => ({ ...x, [g.key]: Number(e.target.value) }))}
-                          className="rounded-lg border border-[#D5DEE8] bg-white px-2 py-1.5 text-xs"
+                          className="field h-8 w-auto text-xs"
                         >
                           {[1, 3, 7, 14, 30, 90].map((n) => (
                             <option key={n} value={n}>{n} gün</option>
@@ -257,51 +257,51 @@ export default function AdminReportsPage() {
                         </select>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <button type="button" disabled={busy} className={`${btn} border-[#D5DEE8]`}
+                        <button type="button" disabled={busy} className={`${btn} btn-ghost`}
                           onClick={() => void resolve(g, { action: "dismiss" })}>
                           İhlal yok (reddet)
                         </button>
                         {g.targetType !== "user" && g.contentExists ? (
-                          <button type="button" disabled={busy} className={`${btn} border-[#FECACA] text-[#C2410C]`}
+                          <button type="button" disabled={busy} className={`${btn} btn-danger`}
                             onClick={() => void resolve(g, { action: "delete_content" })}>
                             İçeriği sil
                           </button>
                         ) : null}
                         {g.targetUser && g.targetUser.role !== "ADMIN" ? (
                           <>
-                            <button type="button" disabled={busy} className={`${btn} border-[#D5DEE8]`}
+                            <button type="button" disabled={busy} className={`${btn} btn-ghost`}
                               onClick={() => void resolve(g, { action: "warn", alsoDeleteContent: g.contentExists && g.targetType !== "user" })}>
                               {g.contentExists && g.targetType !== "user" ? "Sil + uyar" : "Uyar"}
                             </button>
                             {(["post", "comment", "follow", "dm"] as const).map((kind) => (
-                              <button key={kind} type="button" disabled={busy} className={`${btn} border-[#D5DEE8]`}
+                              <button key={kind} type="button" disabled={busy} className={`${btn} btn-ghost`}
                                 onClick={() => void resolve(g, { action: "restrict", kind, days: d, alsoDeleteContent: g.contentExists && g.targetType !== "user" })}>
                                 {{ post: "Paylaşım", comment: "Yorum", follow: "Takip", dm: "Mesaj" }[kind]} yasağı ({d}g)
                               </button>
                             ))}
-                            <button type="button" disabled={busy} className={`${btn} border-[#FECACA] text-[#C2410C]`}
+                            <button type="button" disabled={busy} className={`${btn} btn-danger`}
                               onClick={() => void resolve(g, { action: "ban", days: d, alsoDeleteContent: g.contentExists && g.targetType !== "user" })}>
                               {d} gün ban
                             </button>
-                            <button type="button" disabled={busy} className={`${btn} border-[#FECACA] text-[#C2410C]`}
+                            <button type="button" disabled={busy} className={`${btn} btn-danger`}
                               onClick={() => void resolve(g, { action: "ban", days: null, alsoDeleteContent: g.contentExists && g.targetType !== "user" }, "Hesap kalıcı olarak banlanacak.")}>
                               Kalıcı ban
                             </button>
-                            <button type="button" disabled={busy} className={`${btn} border-[#C2410C] bg-[#C2410C] text-white`}
+                            <button type="button" disabled={busy} className={`${btn} border-[var(--danger)] bg-[var(--danger)] text-white`}
                               onClick={() => void resolve(g, { action: "delete_user" }, "Kullanıcı ve tüm verileri KALICI olarak silinecek. Geri alınamaz.")}>
                               Kullanıcıyı sil
                             </button>
                           </>
                         ) : null}
                       </div>
-                      <p className="text-[11px] text-[#5B6B7C]">
+                      <p className="text-[11px] text-[var(--muted)]">
                         Yaptırımlar içerik hâlâ duruyorsa içeriği de kaldırır. Hedef kullanıcıya ve şikayet edenlere bildirim gider.
                       </p>
                     </div>
                   )}
                 </div>
 
-                <aside className="rounded-xl border border-[#D5DEE8] p-3">
+                <aside className="rounded-[var(--radius-md)] border border-[var(--line)] p-3">
                   {g.targetUser ? (
                     <>
                       <div className="flex items-center gap-2">
@@ -309,7 +309,7 @@ export default function AdminReportsPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={g.targetUser.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
                         ) : (
-                          <div className="grid h-9 w-9 place-items-center rounded-full bg-[#E5F0FF] text-sm font-bold text-[#0654C7]">
+                          <div className="grid h-9 w-9 place-items-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--accent)]">
                             {g.targetUser.name.slice(0, 1).toUpperCase()}
                           </div>
                         )}
@@ -317,10 +317,10 @@ export default function AdminReportsPage() {
                           <Link href={`/sosyal/u/${g.targetUser.username}`} target="_blank" className="block truncate text-sm font-semibold">
                             {g.targetUser.name} @{g.targetUser.username}
                           </Link>
-                          <p className="truncate text-xs text-[#5B6B7C]">{g.targetUser.email}</p>
+                          <p className="truncate text-xs text-[var(--muted)]">{g.targetUser.email}</p>
                         </div>
                       </div>
-                      <p className="mt-2 text-xs text-[#5B6B7C]">
+                      <p className="mt-2 text-xs text-[var(--muted)]">
                         Toplam {g.targetUser.reportCount} şikayet · {g.targetUser.postCount} gönderi
                       </p>
                       <div className="mt-3">
@@ -336,7 +336,7 @@ export default function AdminReportsPage() {
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-[#5B6B7C]">Hedef kullanıcı silinmiş.</p>
+                    <p className="text-xs text-[var(--muted)]">Hedef kullanıcı silinmiş.</p>
                   )}
                 </aside>
               </div>

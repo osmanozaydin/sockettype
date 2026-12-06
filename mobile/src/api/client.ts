@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
+import type { CallLog } from "@/src/lib/call-format";
 import type {
   AppNotification,
   AuthUser,
@@ -9,6 +10,7 @@ import type {
   DmEnvelope,
   DmRawMessage,
   FollowListUser,
+  FollowRequestItem,
   PostBrandTag,
   PostStationTag,
   ReportReason,
@@ -106,6 +108,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return data;
 }
+
+/** Admin ekranları gibi ayrı modüllerin aynı kimlik doğrulamalı istemciyi kullanması için. */
+export { request as apiRequest };
 
 export const api = {
   baseUrl: apiBaseUrl,
@@ -323,7 +328,7 @@ export const api = {
   /** Cihazdaki dosyayı (foto/video) multipart olarak yükler; base64'e çevirmez. */
   async uploadFile(
     file: { uri: string; mimeType: string; name?: string },
-    folder: "social" | "avatars" | "stories" = "stories",
+    folder: "social" | "avatars" | "stories" | "news" = "stories",
   ) {
     const token = await getToken();
     const form = new FormData();
@@ -390,7 +395,7 @@ export const api = {
   },
 
   toggleFollow(userId: string) {
-    return request<{ following: boolean }>("/api/social/follow", {
+    return request<{ following: boolean; requested?: boolean }>("/api/social/follow", {
       method: "POST",
       body: JSON.stringify({ userId }),
     });
@@ -407,6 +412,7 @@ export const api = {
     avatarUrl?: string | null;
     currentPassword?: string;
     newPassword?: string;
+    isPrivate?: boolean;
   }) {
     const d = await request<{ user: AuthUser; token?: string }>("/api/auth/profile", {
       method: "PATCH",
@@ -459,6 +465,17 @@ export const api = {
 
   toggleSave(postId: string) {
     return request<{ saved: boolean }>(`/api/social/posts/${postId}/save`, { method: "POST" });
+  },
+
+  getFollowRequests() {
+    return request<{ requests: FollowRequestItem[] }>("/api/social/follow-requests");
+  },
+
+  answerFollowRequest(userId: string, action: "accept" | "decline") {
+    return request<{ ok: true }>("/api/social/follow-requests", {
+      method: "POST",
+      body: JSON.stringify({ userId, action }),
+    });
   },
 
   getFollows(username: string, type: "followers" | "following") {
@@ -580,6 +597,7 @@ export const api = {
       other: SocialUser | null;
       otherLastReadAt: string | null;
       messages: DmRawMessage[];
+      calls?: CallLog[];
     }>(`/api/dm/conversations/${conversationId}/messages?${qs.toString()}`);
   },
 

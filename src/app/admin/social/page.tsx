@@ -91,12 +91,12 @@ export default function AdminSocialPage() {
 
   return (
     <AdminGate>
-      <h2 className="text-xl font-bold">ST Sosyal yönetimi</h2>
-      <p className="mt-1 text-sm text-[#5B6B7C]">
+      <h2 className="font-display text-[22px] font-semibold tracking-tight">ST Sosyal yönetimi</h2>
+      <p className="mt-1 text-sm text-[var(--muted)]">
         Gönderi/hikaye silme, kullanıcı banlama ve içerik temizliği.
       </p>
       {message ? (
-        <p className="mt-2 text-sm text-[#0654C7]">{message}</p>
+        <p className="mt-2 text-sm text-[var(--accent)]">{message}</p>
       ) : null}
 
       <div className="mt-4 flex gap-2">
@@ -112,10 +112,9 @@ export default function AdminSocialPage() {
             type="button"
             disabled={busy}
             onClick={() => setTab(id)}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+            className={`chip ${
               tab === id
-                ? "bg-[#1A2332] text-white"
-                : "border border-[#D5DEE8] bg-white"
+                ? "!border-[var(--ink)] !bg-[var(--ink)] !text-[var(--bg)]" : ""
             }`}
           >
             {label}
@@ -128,18 +127,18 @@ export default function AdminSocialPage() {
           {posts.map((post) => (
             <div
               key={post.id}
-              className="rounded-2xl border border-[#D5DEE8] bg-white p-4"
+              className="panel p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold">
                     @{post.user.username}{" "}
-                    <span className="text-xs font-normal text-[#5B6B7C]">
+                    <span className="text-xs font-normal text-[var(--muted)]">
                       {post.user.email}
                     </span>
                   </p>
                   <p className="mt-2 whitespace-pre-wrap text-sm">{post.text}</p>
-                  <p className="mt-2 text-xs text-[#5B6B7C]">
+                  <p className="mt-2 text-xs text-[var(--muted)]">
                     ♥ {post.likeCount} ·{" "}
                     {new Date(post.createdAt).toLocaleString("tr-TR")}
                     {post.user.bannedAt ? " · BANNED" : ""}
@@ -149,7 +148,7 @@ export default function AdminSocialPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    className="rounded-lg border border-[#FECACA] px-2 py-1 text-xs font-semibold text-[#C2410C]"
+                    className="btn btn-danger btn-sm"
                     onClick={() =>
                       void act({ action: "delete_post", postId: post.id })
                     }
@@ -159,7 +158,7 @@ export default function AdminSocialPage() {
                   <button
                     type="button"
                     disabled={busy || Boolean(post.user.bannedAt)}
-                    className="rounded-lg border border-[#D5DEE8] px-2 py-1 text-xs font-semibold"
+                    className="btn btn-ghost btn-sm"
                     onClick={() =>
                       void act({
                         action: "ban_user",
@@ -175,7 +174,7 @@ export default function AdminSocialPage() {
             </div>
           ))}
           {!posts.length ? (
-            <p className="text-sm text-[#5B6B7C]">Gönderi yok.</p>
+            <p className="text-sm text-[var(--muted)]">Gönderi yok.</p>
           ) : null}
         </div>
       ) : null}
@@ -185,18 +184,18 @@ export default function AdminSocialPage() {
           {stories.map((story) => (
             <div
               key={story.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5DEE8] bg-white p-4"
+              className="flex flex-wrap items-center justify-between gap-3 panel p-4"
             >
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={story.imageUrl}
                   alt=""
-                  className="h-16 w-16 rounded-xl object-cover"
+                  className="h-16 w-16 rounded-[var(--radius-md)] object-cover"
                 />
                 <div>
                   <p className="font-semibold">@{story.user.username}</p>
-                  <p className="text-sm text-[#5B6B7C]">
+                  <p className="text-sm text-[var(--muted)]">
                     {story.text || "Metinsiz hikaye"}
                   </p>
                 </div>
@@ -204,7 +203,7 @@ export default function AdminSocialPage() {
               <button
                 type="button"
                 disabled={busy}
-                className="rounded-lg border border-[#FECACA] px-2 py-1 text-xs font-semibold text-[#C2410C]"
+                className="btn btn-danger btn-sm"
                 onClick={() =>
                   void act({ action: "delete_story", storyId: story.id })
                 }
@@ -217,9 +216,9 @@ export default function AdminSocialPage() {
       ) : null}
 
       {tab === "users" ? (
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-[#D5DEE8] bg-white">
+        <div className="mt-4 overflow-x-auto panel">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-[#D5DEE8] bg-[#F3F6FB] text-xs uppercase text-[#5B6B7C]">
+            <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--faint)]">
               <tr>
                 <th className="px-3 py-2">Kullanıcı</th>
                 <th className="px-3 py-2">Sosyal</th>
@@ -229,25 +228,25 @@ export default function AdminSocialPage() {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-b border-[#D5DEE8]">
+                <tr key={u.id} className="border-b border-[var(--line)]">
                   <td className="px-3 py-2">
                     <p className="font-semibold">
                       {u.name} @{u.username ?? "—"}
                     </p>
-                    <p className="text-xs text-[#5B6B7C]">{u.email}</p>
+                    <p className="text-xs text-[var(--muted)]">{u.email}</p>
                   </td>
-                  <td className="px-3 py-2 text-[#5B6B7C]">
+                  <td className="px-3 py-2 text-[var(--muted)]">
                     {u._count.posts} gönderi · {u._count.stories} hikaye ·{" "}
                     {u._count.followers} takipçi
                   </td>
                   <td className="px-3 py-2">
                     {u.bannedAt ? (
-                      <span className="font-semibold text-[#C2410C]">
+                      <span className="font-semibold text-[var(--danger)]">
                         Banlı
                         {u.banReason ? ` — ${u.banReason}` : ""}
                       </span>
                     ) : (
-                      <span className="text-[#0654C7]">{u.role}</span>
+                      <span className="text-[var(--accent)]">{u.role}</span>
                     )}
                   </td>
                   <td className="min-w-[320px] px-3 py-2">

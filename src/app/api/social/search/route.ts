@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { hiddenUserIds } from "@/lib/blocks";
+import { authorVisibleTo } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { postInclude, publicUserSelect, serializePost } from "@/lib/social";
 
@@ -48,13 +49,16 @@ export async function GET(request: NextRequest) {
             followers: session
               ? { where: { followerId: session.id }, select: { followerId: true } }
               : false,
+            followRequestsIn: session
+              ? { where: { requesterId: session.id }, select: { requesterId: true } }
+              : false,
           },
         })
       : [],
     wantPosts
       ? prisma.post.findMany({
           where: {
-            user: { bannedAt: null },
+            user: { bannedAt: null, ...authorVisibleTo(session?.id) },
             ...(hidden.length ? { userId: { notIn: hidden } } : {}),
             OR: [
               { text: { contains: q } },
@@ -94,6 +98,7 @@ export async function GET(request: NextRequest) {
       followersCount: u._count.followers,
       postsCount: u._count.posts,
       following: Array.isArray(u.followers) ? u.followers.length > 0 : false,
+      requested: Array.isArray(u.followRequestsIn) ? u.followRequestsIn.length > 0 : false,
       isMe: session?.id === u.id,
     })),
     posts: posts.map((p) => serializePost(p, session?.id)),

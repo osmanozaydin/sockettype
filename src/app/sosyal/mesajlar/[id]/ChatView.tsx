@@ -3,7 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Flag, Loader2, Lock, MoreVertical, Phone, Send, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Flag,
+  Loader2,
+  Lock,
+  MoreVertical,
+  Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
+  Send,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+} from "lucide-react";
+import { describeCall, type CallLog } from "@/lib/call-format";
 import { useCall } from "@/components/calls/CallProvider";
 import { Avatar } from "@/components/ui/Avatar";
 import { Sheet } from "@/components/ui/Sheet";
@@ -21,7 +36,29 @@ type RawMessage = {
   nonce: string | null;
   ciphertext: string | null;
 };
-type Message = { id: string; senderId: string; createdAt: string; text: string | null; pending?: boolean };
+type Message = {
+  id: string;
+  senderId: string;
+  createdAt: string;
+  text: string | null;
+  pending?: boolean;
+  /** Sohbet akışına karışan sesli arama kaydı */
+  call?: CallLog;
+};
+
+function callItems(calls: CallLog[] | undefined): Message[] {
+  return (calls ?? []).map((c) => ({ id: `call:${c.id}`, senderId: c.callerId, createdAt: c.createdAt, text: null, call: c }));
+}
+
+/** Mesaj + arama listelerini id'ye göre birleştirip zamana göre sıralar (aynı id'li kayıt güncellenir). */
+function mergeItems(prev: Message[], extra: Message[]) {
+  if (!extra.length) return prev;
+  const map = new Map(prev.map((m) => [m.id, m]));
+  for (const m of extra) map.set(m.id, m);
+  return [...map.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+const realMessages = (list: Message[]) => list.filter((m) => !m.call);
 
 function dayLabel(iso: string) {
   const d = new Date(iso);
@@ -76,7 +113,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
         setOther(d.other);
         setOtherReadAt(d.otherLastReadAt);
         const list = decode(d.messages ?? [], k);
-        setMessages(list);
+        setMessages(mergeItems(list, callItems(d.calls)));
         setHasOlder((d.messages ?? []).length >= 60);
         lastAt.current = list.at(-1)?.createdAt ?? null;
         void fetch(`/api/dm/conversations/${conversationId}/read`, { method: "POST" });
@@ -105,11 +142,13 @@ export function ChatView({ conversationId }: { conversationId: string }) {
       if (stop || !d?.messages) return;
       setOtherReadAt(d.otherLastReadAt);
       const fresh = decode(d.messages, key);
-      if (!fresh.length) return;
-      lastAt.current = fresh.at(-1)!.createdAt;
+      const calls = callItems(d.calls);
+      if (!fresh.length && !calls.length) return;
+      if (fresh.length) lastAt.current = fresh.at(-1)!.createdAt;
       setMessages((prev) => {
         const ids = new Set((prev ?? []).map((m) => m.id));
-        return [...(prev ?? []), ...fresh.filter((m) => !ids.has(m.id))];
+        // Gönderdiğimiz (zaten listede olan) mesajları ezme; aramalar güncellenebilir
+        return mergeItems(prev ?? [], [...fresh.filter((m) => !ids.has(m.id)), ...calls]);
       });
       if (fresh.some((m) => m.senderId !== meId)) {
         void fetch(`/api/dm/conversations/${conversationId}/read`, { method: "POST" });
@@ -123,18 +162,25 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   }, [key, conversationId, decode, meId]);
 
   const count = messages?.length ?? 0;
+
+  async function callAgain() {
+    if (!other) return;
+    const err = await startCall({ id: other.id, name: other.name, username: other.username, avatarUrl: other.avatarUrl });
+    if (err) setError(err);
+  }
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [count]);
 
   async function loadOlder() {
-    if (!key || !messages?.length) return;
+    const first = realMessages(messages ?? [])[0];
+    if (!key || !first) return;
     const d = await fetch(
-      `/api/dm/conversations/${conversationId}/messages?deviceId=${key.deviceId}&before=${encodeURIComponent(messages[0].createdAt)}`,
+      `/api/dm/conversations/${conversationId}/messages?deviceId=${key.deviceId}&before=${encodeURIComponent(first.createdAt)}`,
     ).then((r) => r.json());
     const older = decode(d.messages ?? [], key);
     setHasOlder(older.length >= 60);
-    setMessages((prev) => [...older, ...(prev ?? [])]);
+    setMessages((prev) => mergeItems(prev ?? [], [...older, ...callItems(d.calls)]));
   }
 
   async function send(e: FormEvent) {
@@ -186,7 +232,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
     router.push("/sosyal/mesajlar");
   }
 
-  const lastMine = [...(messages ?? [])].reverse().find((m) => m.senderId === meId && !m.pending);
+  const lastMine = [...(messages ?? [])].reverse().find((m) => m.senderId === meId && !m.pending && !m.call);
   const seen = lastMine && otherReadAt && new Date(otherReadAt) >= new Date(lastMine.createdAt);
 
   return (
@@ -282,6 +328,9 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                       {dayLabel(m.createdAt)}
                     </p>
                   ) : null}
+                  {m.call ? (
+                    <CallBubble call={m.call} meId={meId} onCall={() => void callAgain()} />
+                  ) : (
                   <div className={`group relative flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div
                       onClick={(e) => {
@@ -329,6 +378,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                       </div>
                     ) : null}
                   </div>
+                  )}
                   {lastMine?.id === m.id && seen ? (
                     <p className="mt-0.5 text-right text-[11px] text-[var(--faint)]">Görüldü</p>
                   ) : null}
@@ -391,6 +441,38 @@ export function ChatView({ conversationId }: { conversationId: string }) {
       ) : null}
 
       <ReportDialog request={report} onClose={() => setReport(null)} onBlocked={() => router.push("/sosyal/mesajlar")} />
+    </div>
+  );
+}
+
+function CallBubble({ call, meId, onCall }: { call: CallLog; meId: string | null; onCall: () => void }) {
+  const d = describeCall(call, meId);
+  const Icon = d.answered ? (d.outgoing ? PhoneOutgoing : PhoneIncoming) : d.missed ? PhoneMissed : PhoneOutgoing;
+  return (
+    <div className={`flex ${d.outgoing ? "justify-end" : "justify-start"}`}>
+      <button
+        type="button"
+        onClick={onCall}
+        title="Tekrar ara"
+        className={`flex min-w-[220px] max-w-[78%] items-center gap-3 rounded-[18px] border border-[var(--line)] px-3 py-2.5 text-left transition hover:bg-[var(--surface-hover)] ${
+          d.outgoing ? "rounded-br-[6px] bg-[var(--surface)]" : "rounded-bl-[6px] bg-[var(--surface-2)]"
+        }`}
+      >
+        <span
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+            d.missed ? "bg-[var(--danger-soft)] text-[var(--danger)]" : "bg-[var(--teal-soft)] text-[var(--teal)]"
+          }`}
+        >
+          <Icon size={17} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold">{d.title}</span>
+          <span className={`block text-xs ${d.missed ? "text-[var(--danger)]" : "text-[var(--muted)]"}`}>{d.detail}</span>
+        </span>
+        <span className="self-end text-[10px] text-[var(--faint)]">
+          {new Date(call.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+        </span>
+      </button>
     </div>
   );
 }

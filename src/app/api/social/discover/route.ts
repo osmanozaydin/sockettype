@@ -22,7 +22,7 @@ export async function GET() {
       include: { _count: { select: { posts: true } } },
     }),
     prisma.post.findMany({
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: since }, user: { isPrivate: false, bannedAt: null } },
       orderBy: [{ likes: { _count: "desc" } }, { createdAt: "desc" }],
       take: 12,
       include: {

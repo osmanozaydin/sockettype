@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   });
 
   // Takip bildirimlerinde "geri takip et" düğmesi için
-  const actorIds = [...new Set(rows.filter((r) => r.type === "follow" && r.actorId).map((r) => r.actorId!))];
+  const actorIds = [...new Set(rows.filter((r) => (r.type === "follow" || r.type === "follow_accept") && r.actorId).map((r) => r.actorId!))];
   const followingBack = new Set(
     actorIds.length
       ? (
@@ -35,6 +35,19 @@ export async function GET(request: NextRequest) {
             select: { followingId: true },
           })
         ).map((f) => f.followingId)
+      : [],
+  );
+
+  // Takip isteği bildirimlerinde onayla/reddet düğmeleri için
+  const requesterIds = [...new Set(rows.filter((r) => r.type === "follow_request" && r.actorId).map((r) => r.actorId!))];
+  const pendingFrom = new Set(
+    requesterIds.length
+      ? (
+          await prisma.followRequest.findMany({
+            where: { targetId: session.id, requesterId: { in: requesterIds } },
+            select: { requesterId: true },
+          })
+        ).map((r) => r.requesterId)
       : [],
   );
 
@@ -54,6 +67,7 @@ export async function GET(request: NextRequest) {
         : null,
       commentId: n.commentId,
       followingBack: n.actorId ? followingBack.has(n.actorId) : false,
+      requestPending: n.type === "follow_request" && n.actorId ? pendingFrom.has(n.actorId) : false,
     })),
   });
 }

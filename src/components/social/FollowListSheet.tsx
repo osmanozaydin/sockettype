@@ -13,6 +13,7 @@ type Person = {
   avatarUrl: string | null;
   bio: string | null;
   following: boolean;
+  requested?: boolean;
   isMe: boolean;
 };
 
@@ -71,7 +72,7 @@ export function FollowListSheet({
       return;
     }
     setData((cur) =>
-      cur ? { ...cur, users: cur.users.map((u) => (u.id === p.id ? { ...u, following: d.following } : u)) } : cur,
+      cur ? { ...cur, users: cur.users.map((u) => (u.id === p.id ? { ...u, following: d.following, requested: Boolean(d.requested) } : u)) } : cur,
     );
     onFollowChange?.();
   }
@@ -130,9 +131,9 @@ export function FollowListSheet({
                   type="button"
                   disabled={busy === p.id}
                   onClick={() => void toggle(p)}
-                  className={`btn btn-sm ${p.following ? "btn-ghost" : "btn-social"}`}
+                  className={`btn btn-sm ${p.following || p.requested ? "btn-ghost" : "btn-social"}`}
                 >
-                  {p.following ? "Takiptesin" : "Takip et"}
+                  {p.following ? "Takiptesin" : p.requested ? "İstek gönderildi" : "Takip et"}
                 </button>
               ) : null}
             </li>

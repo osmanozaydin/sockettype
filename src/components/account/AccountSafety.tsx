@@ -3,9 +3,131 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, ShieldOff, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, ShieldOff, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { socialApi } from "@/lib/social-client";
+import type { AuthUser } from "@/lib/types";
+
+type FollowRequest = {
+  id: string;
+  createdAt: string;
+  user: { id: string; name: string; username: string; avatarUrl: string | null };
+};
+
+/** Gizli hesap anahtarı + bekleyen takip istekleri. */
+export function PrivateAccount({ user, onUpdated }: { user: AuthUser; onUpdated: (u: AuthUser) => void }) {
+  const [isPrivate, setIsPrivate] = useState(Boolean(user.isPrivate));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [requests, setRequests] = useState<FollowRequest[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/social/follow-requests")
+      .then((r) => r.json())
+      .then((d) => !cancelled && setRequests(d.requests ?? []))
+      .catch(() => !cancelled && setRequests([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [isPrivate]);
+
+  async function toggle(next: boolean) {
+    if (
+      !next &&
+      (requests?.length ?? 0) > 0 &&
+      !window.confirm(`Hesabını herkese açık yaparsan bekleyen ${requests!.length} takip isteği otomatik onaylanır. Devam edilsin mi?`)
+    ) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setIsPrivate(next);
+    const res = await fetch("/api/auth/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPrivate: next }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setSaving(false);
+    if (!res.ok) {
+      setIsPrivate(!next);
+      setError(d.error ?? "Kaydedilemedi");
+      return;
+    }
+    onUpdated({ ...user, ...d.user });
+  }
+
+  async function answer(r: FollowRequest, action: "accept" | "decline") {
+    setBusy(r.id);
+    const res = await fetch("/api/social/follow-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: r.user.id, action }),
+    });
+    setBusy(null);
+    if (res.ok) setRequests((prev) => (prev ?? []).filter((x) => x.id !== r.id));
+  }
+
+  return (
+    <section className="panel-2 p-4">
+      <label className="flex cursor-pointer items-start gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <Lock size={15} />
+            Gizli hesap
+          </span>
+          <span className="mt-1 block text-xs text-[var(--muted)]">
+            Açıkken gönderilerini, hikayelerini ve takip listelerini yalnızca onayladığın takipçiler görür. Yeni takip
+            istekleri bildirim olarak gelir.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="switch mt-0.5 shrink-0"
+          checked={isPrivate}
+          disabled={saving}
+          onChange={(e) => void toggle(e.target.checked)}
+          aria-label="Gizli hesap"
+        />
+      </label>
+      {error ? <p className="mt-2 text-xs text-[var(--danger)]">{error}</p> : null}
+      {requests && requests.length > 0 ? (
+        <div className="mt-4 border-t border-[var(--line)] pt-3">
+          <p className="eyebrow mb-2">Takip istekleri · {requests.length}</p>
+          <ul className="space-y-1">
+            {requests.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-1">
+                <Avatar name={r.user.name} src={r.user.avatarUrl} size={34} />
+                <Link href={`/sosyal/u/${r.user.username}`} className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">@{r.user.username}</span>
+                  <span className="block truncate text-xs text-[var(--muted)]">{r.user.name}</span>
+                </Link>
+                <button
+                  type="button"
+                  disabled={busy === r.id}
+                  onClick={() => void answer(r, "accept")}
+                  className="btn btn-social btn-sm"
+                >
+                  Onayla
+                </button>
+                <button
+                  type="button"
+                  disabled={busy === r.id}
+                  onClick={() => void answer(r, "decline")}
+                  className="btn btn-ghost btn-sm"
+                >
+                  Reddet
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 type BlockedUser = { id: string; name: string; username: string; avatarUrl: string | null; blockedAt: string };
 

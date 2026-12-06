@@ -14,6 +14,8 @@ const META: Record<string, { icon: keyof typeof Feather.glyphMap; tone: string }
   like: { icon: "heart", tone: colors.social },
   comment: { icon: "message-circle", tone: colors.accent },
   follow: { icon: "user-plus", tone: colors.violet },
+  follow_request: { icon: "user-plus", tone: colors.violet },
+  follow_accept: { icon: "user-check", tone: colors.teal },
   mention: { icon: "at-sign", tone: colors.cyan },
   story_mention: { icon: "at-sign", tone: colors.amber },
   dm: { icon: "send", tone: colors.ink },
@@ -22,8 +24,20 @@ const META: Record<string, { icon: keyof typeof Feather.glyphMap; tone: string }
   missed_call: { icon: "phone-missed", tone: colors.danger },
 };
 
-function describe(n: AppNotification) {
+type Item = AppNotification & { resolved?: "accepted" | "declined"; backRequested?: boolean };
+
+function describe(n: Item) {
   switch (n.type) {
+    case "follow_request":
+      return n.resolved === "accepted"
+        ? "artık seni takip ediyor."
+        : n.resolved === "declined"
+          ? "takip isteğini reddettin."
+          : n.requestPending
+            ? "seni takip etmek istiyor."
+            : "takip isteği gönderdi.";
+    case "follow_accept":
+      return "takip isteğini onayladı.";
     case "like":
       return "gönderini beğendi.";
     case "comment":
@@ -47,7 +61,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, refreshUser } = useAuth();
-  const [items, setItems] = useState<AppNotification[] | null>(null);
+  const [items, setItems] = useState<Item[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState(false);
 
@@ -95,13 +109,27 @@ export default function NotificationsScreen() {
     if (n.actor) router.push({ pathname: "/user/[username]", params: { username: n.actor.username } } as never);
   };
 
+  const answerRequest = (n: Item, action: "accept" | "decline") => {
+    if (!n.actor) return;
+    api
+      .answerFollowRequest(n.actor.id, action)
+      .then(() =>
+        setItems((prev) =>
+          (prev ?? []).map((x) =>
+            x.id === n.id ? { ...x, requestPending: false, resolved: action === "accept" ? "accepted" : "declined" } : x,
+          ),
+        ),
+      )
+      .catch(() => undefined);
+  };
+
   const followBack = (n: AppNotification) => {
     if (!n.actor) return;
     const actorId = n.actor.id;
     api
       .toggleFollow(actorId)
       .then((r) =>
-        setItems((prev) => (prev ?? []).map((x) => (x.actor?.id === actorId ? { ...x, followingBack: r.following } : x))),
+        setItems((prev) => (prev ?? []).map((x) => (x.actor?.id === actorId ? { ...x, followingBack: r.following, backRequested: Boolean(r.requested) } : x))),
       )
       .catch(() => undefined);
   };
@@ -170,13 +198,26 @@ export default function NotificationsScreen() {
               </Text>
               <Text style={styles.time}>{timeAgo(n.createdAt)}</Text>
             </View>
-            {n.type === "follow" && n.actor ? (
+            {n.type === "follow_request" && n.actor && n.requestPending ? (
+              <View style={styles.reqRow}>
+                <Pressable onPress={() => answerRequest(n, "accept")} style={styles.followBtn} accessibilityLabel="Takip isteğini onayla">
+                  <Text style={styles.followText}>Onayla</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => answerRequest(n, "decline")}
+                  style={[styles.followBtn, styles.followingBtn]}
+                  accessibilityLabel="Takip isteğini reddet"
+                >
+                  <Text style={[styles.followText, { color: colors.ink }]}>Reddet</Text>
+                </Pressable>
+              </View>
+            ) : (n.type === "follow" || n.type === "follow_accept" || n.resolved === "accepted") && n.actor ? (
               <Pressable
                 onPress={() => followBack(n)}
-                style={[styles.followBtn, n.followingBack && styles.followingBtn]}
+                style={[styles.followBtn, (n.followingBack || n.backRequested) && styles.followingBtn]}
               >
-                <Text style={[styles.followText, n.followingBack && { color: colors.ink }]}>
-                  {n.followingBack ? "Takiptesin" : "Geri takip"}
+                <Text style={[styles.followText, (n.followingBack || n.backRequested) && { color: colors.ink }]}>
+                  {n.followingBack ? "Takiptesin" : n.backRequested ? "İstek gönderildi" : "Geri takip"}
                 </Text>
               </Pressable>
             ) : img ? (
@@ -225,4 +266,5 @@ const styles = StyleSheet.create({
   followBtn: { height: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.social, justifyContent: "center" },
   followingBtn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
   followText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  reqRow: { flexDirection: "row", gap: 6 },
 });

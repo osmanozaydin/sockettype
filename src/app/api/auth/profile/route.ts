@@ -7,6 +7,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
+import { acceptAllRequests } from "@/lib/follow";
 import { prisma } from "@/lib/prisma";
 import { bioSchema, isReservedUsername, USERNAME_HINT, USERNAME_RE } from "@/lib/username";
 
@@ -17,6 +18,7 @@ const schema = z.object({
   username: z.string().trim().toLowerCase().regex(USERNAME_RE, USERNAME_HINT).optional(),
   bio: bioSchema.optional(),
   avatarUrl: z.string().trim().max(2000).nullable().optional(),
+  isPrivate: z.boolean().optional(),
 });
 
 function publicAuthUser(u: {
@@ -28,6 +30,7 @@ function publicAuthUser(u: {
   avatarUrl: string | null;
   birthDate: Date | null;
   emailVerified: boolean;
+  isPrivate: boolean;
 }) {
   return {
     id: u.id,
@@ -38,6 +41,7 @@ function publicAuthUser(u: {
     avatarUrl: u.avatarUrl,
     birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null,
     emailVerified: u.emailVerified,
+    isPrivate: u.isPrivate,
   };
 }
 
@@ -61,7 +65,12 @@ export async function PATCH(request: NextRequest) {
       username?: string;
       bio?: string | null;
       avatarUrl?: string | null;
+      isPrivate?: boolean;
     } = {};
+
+    if (body.isPrivate !== undefined && body.isPrivate !== user.isPrivate) {
+      data.isPrivate = body.isPrivate;
+    }
 
     if (body.username && body.username !== user.username) {
       if (isReservedUsername(body.username)) {
@@ -119,6 +128,8 @@ export async function PATCH(request: NextRequest) {
       where: { id: user.id },
       data,
     });
+    // Hesap herkese açık olunca bekleyen istekler otomatik onaylanır
+    if (data.isPrivate === false) await acceptAllRequests(user.id);
 
     const authUser = {
       id: updated.id,

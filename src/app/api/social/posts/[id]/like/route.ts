@@ -4,6 +4,7 @@ import { isBlockedBetween } from "@/lib/blocks";
 import { notify } from "@/lib/notify";
 import { gate } from "@/lib/restrictions";
 import { prisma } from "@/lib/prisma";
+import { canSeeUser } from "@/lib/privacy";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -25,6 +26,7 @@ export async function POST(_request: NextRequest, context: Ctx) {
   if (await isBlockedBetween(session.id, post.userId)) {
     return NextResponse.json({ error: "Bu gönderiyle etkileşemezsin" }, { status: 403 });
   }
+  if (!(await canSeeUser(session.id, post.userId))) return NextResponse.json({ error: "Bu hesap gizli", locked: true }, { status: 403 });
 
   const existing = await prisma.like.findUnique({
     where: { userId_postId: { userId: session.id, postId } },

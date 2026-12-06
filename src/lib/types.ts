@@ -73,6 +73,7 @@ export type AuthUser = {
   birthDate?: string | null;
   role?: string;
   emailVerified?: boolean;
+  isPrivate?: boolean;
   /** SMTP yapılandırılmışsa ve e-posta doğrulanmamışsa true */
   verificationRequired?: boolean;
   restrictions?: {

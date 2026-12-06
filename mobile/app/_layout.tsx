@@ -40,6 +40,17 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" options={{ title: "Bildirimler" }} />
           <Stack.Screen name="follows" options={{ title: "Takip" }} />
           <Stack.Screen name="blocked" options={{ title: "Engellenenler" }} />
+          <Stack.Screen name="privacy" options={{ title: "Gizlilik" }} />
+          <Stack.Screen name="admin/index" options={{ title: "Admin paneli" }} />
+          <Stack.Screen name="admin/reports" options={{ title: "Şikayetler" }} />
+          <Stack.Screen name="admin/social" options={{ title: "ST Sosyal" }} />
+          <Stack.Screen name="admin/users" options={{ title: "Kullanıcılar" }} />
+          <Stack.Screen name="admin/news" options={{ title: "Haberler" }} />
+          <Stack.Screen name="admin/routes" options={{ title: "Rotalar" }} />
+          <Stack.Screen name="admin/brands" options={{ title: "Firmalar" }} />
+          <Stack.Screen name="admin/favorites" options={{ title: "Favoriler" }} />
+          <Stack.Screen name="admin/llm-logs" options={{ title: "LLM logları" }} />
+          <Stack.Screen name="admin/settings" options={{ title: "Uygulama ayarları" }} />
           <Stack.Screen name="messages/index" options={{ title: "Mesajlar" }} />
           <Stack.Screen name="messages/[id]" options={{ title: "" }} />
           <Stack.Screen name="forgot-password" options={{ presentation: "modal", title: "Şifremi unuttum" }} />

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { followState } from "@/lib/follow";
 import { prisma } from "@/lib/prisma";
 import { postInclude, publicUserSelect, serializePost } from "@/lib/social";
 
@@ -17,6 +18,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
         ...publicUserSelect(),
         createdAt: true,
         bannedAt: true,
+        isPrivate: true,
         _count: {
           select: {
             posts: true,
@@ -32,6 +34,7 @@ export async function GET(_request: NextRequest, context: Ctx) {
         ...publicUserSelect(),
         createdAt: true,
         bannedAt: true,
+        isPrivate: true,
         _count: {
           select: {
             posts: true,
@@ -64,20 +67,11 @@ export async function GET(_request: NextRequest, context: Ctx) {
     blockedByMe = rows.length > 0;
   }
 
-  let following = false;
-  if (session && session.id !== user.id) {
-    const rel = await prisma.follow.findUnique({
-      where: {
-        followerId_followingId: {
-          followerId: session.id,
-          followingId: user.id,
-        },
-      },
-    });
-    following = Boolean(rel);
-  }
+  const { following, requested } = await followState(session?.id, user.id);
+  // Gizli hesap: yalnızca kendisi ve onaylı takipçileri içeriği görür
+  const locked = user.isPrivate && session?.id !== user.id && !following;
 
-  const posts = blockedByMe
+  const posts = blockedByMe || locked
     ? []
     : await prisma.post.findMany({
         where: { userId: user.id },
@@ -99,7 +93,10 @@ export async function GET(_request: NextRequest, context: Ctx) {
       followingCount: user._count.following,
       isMe: session?.id === user.id,
       following,
+      requested,
       blockedByMe,
+      isPrivate: user.isPrivate,
+      locked,
     },
     posts: posts.map((p) => serializePost(p, session?.id)),
   });

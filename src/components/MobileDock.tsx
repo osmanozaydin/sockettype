@@ -6,6 +6,7 @@ import {
   House,
   Map,
   Newspaper,
+  Settings,
   Users,
 } from "lucide-react";
 
@@ -14,6 +15,7 @@ const ITEMS = [
   { href: "/map", label: "Harita", icon: Map },
   { href: "/haberler", label: "Haberler", icon: Newspaper },
   { href: "/sosyal", label: "Sosyal", icon: Users },
+  { href: "/ayarlar", label: "Ayarlar", icon: Settings },
 ] as const;
 
 type Props = {
@@ -36,7 +38,7 @@ export function MobileDock({ hidden = false }: Props) {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-[1500] flex justify-center px-6 md:hidden"
       style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}
     >
-      <div className="glass-strong pointer-events-auto flex w-full max-w-[340px] items-center justify-between rounded-[22px] p-1.5">
+      <div className="glass-strong pointer-events-auto flex w-full max-w-[400px] items-center justify-between rounded-[22px] p-1.5">
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (

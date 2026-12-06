@@ -30,6 +30,8 @@ model User {
   emailVerified     Boolean              @default(true)
   /// Şifre sıfırlama vb. sonrası eski oturumları geçersiz kılmak için
   sessionVersion    Int                  @default(0)
+  /// Gizli hesap: içerik yalnızca onaylı takipçilere görünür, takip istek ile olur
+  isPrivate         Boolean              @default(false)
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   favorites         Favorite[]
@@ -45,6 +47,8 @@ model User {
   comments          Comment[]
   followers         Follow[]             @relation("UserFollowers")
   following         Follow[]             @relation("UserFollowing")
+  followRequestsIn  FollowRequest[]      @relation("FollowRequestsIn")
+  followRequestsOut FollowRequest[]      @relation("FollowRequestsOut")
   authTokens        AuthToken[]
   reportsMade       Report[]             @relation("ReportsMade")
   reportsAgainst    Report[]             @relation("ReportsAgainst")
@@ -354,11 +358,24 @@ model Block {
   @@index([blockedId])
 }
 
+/// Gizli hesaba gönderilen, onay bekleyen takip isteği
+model FollowRequest {
+  id          String   @id @default(cuid())
+  requesterId String
+  targetId    String
+  createdAt   DateTime @default(now())
+  requester   User     @relation("FollowRequestsOut", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User     @relation("FollowRequestsIn", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, targetId])
+  @@index([targetId, createdAt])
+}
+
 model Notification {
   id        String    @id @default(cuid())
   userId    String
   actorId   String?
-  /// like | comment | follow | mention | story_mention | dm | moderation | report_resolved | station
+  /// like | comment | follow | follow_request | follow_accept | mention | story_mention | dm | moderation | report_resolved | station | missed_call
   type      String
   postId    String?
   commentId String?

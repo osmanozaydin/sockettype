@@ -55,6 +55,14 @@ export async function POST(request: NextRequest) {
         ],
       },
     }),
+    prisma.followRequest.deleteMany({
+      where: {
+        OR: [
+          { requesterId: session.id, targetId: userId },
+          { requesterId: userId, targetId: session.id },
+        ],
+      },
+    }),
     prisma.notification.deleteMany({
       where: {
         OR: [

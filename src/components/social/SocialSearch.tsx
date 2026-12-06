@@ -17,6 +17,7 @@ export type SearchUser = {
   followersCount: number;
   postsCount: number;
   following: boolean;
+  requested?: boolean;
   isMe: boolean;
 };
 
@@ -99,7 +100,8 @@ export function SocialSearch({
                 ? {
                     ...x,
                     following: d.following,
-                    followersCount: x.followersCount + (d.following ? 1 : -1),
+                    requested: Boolean(d.requested),
+                    followersCount: x.followersCount + (d.following === x.following ? 0 : d.following ? 1 : -1),
                   }
                 : x,
             ),
@@ -196,10 +198,10 @@ export function SocialSearch({
                     <button
                       type="button"
                       onClick={() => void toggleFollow(u)}
-                      className={`btn btn-sm shrink-0 ${u.following ? "btn-ghost" : "btn-social"}`}
+                      className={`btn btn-sm shrink-0 ${u.following || u.requested ? "btn-ghost" : "btn-social"}`}
                     >
                       {u.following ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                      {u.following ? "Takiptesin" : "Takip et"}
+                      {u.following ? "Takiptesin" : u.requested ? "İstek gönderildi" : "Takip et"}
                     </button>
                   )}
                 </div>
