@@ -22,7 +22,7 @@ jobs:
   invite:
     runs-on: ubuntu-latest
     steps:
-      - name: Invite beta tester
+      - name: Invite beta tester via App Store Connect API
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
@@ -34,6 +34,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, time, base64, urllib.request, urllib.error, subprocess, sys
+          from urllib.parse import quote
 
           subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "cryptography"])
           from cryptography.hazmat.primitives import serialization, hashes
@@ -44,8 +45,8 @@ jobs:
           issuer = os.environ["ASC_API_ISSUER_ID"]
           app_id = os.environ["ASC_APP_ID"]
           email = os.environ["TESTER_EMAIL"].strip()
-          first = os.environ.get("TESTER_FIRST") or "Tester"
-          last = os.environ.get("TESTER_LAST") or "Invite"
+          first = (os.environ.get("TESTER_FIRST") or "Tester").strip()
+          last = (os.environ.get("TESTER_LAST") or "Invite").strip()
           key = os.environ["ASC_API_KEY_P8"].replace("\\n", "\n")
 
           def b64url(data: bytes) -> str:
@@ -85,42 +86,78 @@ jobs:
                       parsed = {"raw": raw.decode("utf-8", "replace")}
                   return e.code, parsed
 
-          # Prefer Internal Testing group; else first available beta group for app
+          def dump(label, status, payload, n=2000):
+              print(label, status, json.dumps(payload)[:n])
+
+          # 1) Ensure an EXTERNAL beta group exists (hotmail cannot join internal-only groups)
           status, groups = req(
               "GET",
-              f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups"
-              f"?limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds"
+              f"https://api.appstoreconnect.apple.com/v1/apps/{app_id}/betaGroups?limit=50"
           )
-          print("groups_status", status)
+          dump("groups", status, groups)
           beta_groups = groups.get("data") or []
-          for g in beta_groups:
-              a = g.get("attributes") or {}
-              print("group", g["id"], a.get("name"), "internal=", a.get("isInternalGroup"))
+          external = next(
+              (g for g in beta_groups if not (g.get("attributes") or {}).get("isInternalGroup")),
+              None,
+          )
+          if not external:
+              status, created_g = req("POST", "https://api.appstoreconnect.apple.com/v1/betaGroups", {
+                  "data": {
+                      "type": "betaGroups",
+                      "attributes": {
+                          "name": "SocketType External",
+                          "isInternalGroup": False,
+                          "hasAccessToAllBuilds": True,
+                          "feedbackEnabled": True,
+                      },
+                      "relationships": {
+                          "app": {"data": {"type": "apps", "id": app_id}}
+                      },
+                  }
+              })
+              dump("create_group", status, created_g)
+              if status >= 400:
+                  raise SystemExit("failed to create external beta group")
+              external = created_g["data"]
 
-          internal = next((g for g in beta_groups if (g.get("attributes") or {}).get("isInternalGroup")), None)
-          external = next((g for g in beta_groups if not (g.get("attributes") or {}).get("isInternalGroup")), None)
-          # External invites send email; internal requires App Store Connect user.
-          # Prefer external for hotmail invite; fall back to creating/finding one.
-          target = external or internal
-          if not target:
-              raise SystemExit("No beta groups found for app")
+          group_id = external["id"]
+          group_name = (external.get("attributes") or {}).get("name")
+          print("using_external_group", group_id, group_name)
 
-          group_id = target["id"]
-          group_name = (target.get("attributes") or {}).get("name")
-          is_internal = (target.get("attributes") or {}).get("isInternalGroup")
-          print("using_group", group_id, group_name, "internal=", is_internal)
+          # 2) Assign latest VALID build to the group (helps invite become usable)
+          status, builds = req(
+              "GET",
+              "https://api.appstoreconnect.apple.com/v1/builds"
+              f"?filter[app]={app_id}&filter[processingState]=VALID&sort=-uploadedDate&limit=5"
+          )
+          dump("builds", status, builds, 1200)
+          build_id = None
+          if builds.get("data"):
+              build_id = builds["data"][0]["id"]
+              print("latest_build", build_id, (builds["data"][0].get("attributes") or {}).get("version"))
+              status, link_b = req(
+                  "POST",
+                  f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/relationships/builds",
+                  {"data": [{"type": "builds", "id": build_id}]},
+              )
+              dump("link_build", status, link_b)
 
-          # Find existing tester by email
-          from urllib.parse import quote
+          # 3) Find or create tester (CREATE must NOT include apps relationship)
           status, existing = req(
               "GET",
               "https://api.appstoreconnect.apple.com/v1/betaTesters"
-              f"?filter[email]={quote(email)}&limit=5"
+              f"?filter[email]={quote(email)}&limit=5&include=betaGroups"
           )
-          print("find_tester", status, json.dumps(existing)[:800])
-          tester_id = None
+          dump("find_tester", status, existing)
           if existing.get("data"):
               tester_id = existing["data"][0]["id"]
+              status, link_g = req(
+                  "POST",
+                  f"https://api.appstoreconnect.apple.com/v1/betaTesters/{tester_id}/relationships/betaGroups",
+                  {"data": [{"type": "betaGroups", "id": group_id}]},
+              )
+              dump("link_existing_to_group", status, link_g)
+              print("UPDATED_EXISTING", email, tester_id, group_name)
           else:
               status, created = req("POST", "https://api.appstoreconnect.apple.com/v1/betaTesters", {
                   "data": {
@@ -133,35 +170,27 @@ jobs:
                       "relationships": {
                           "betaGroups": {
                               "data": [{"type": "betaGroups", "id": group_id}]
-                          },
-                          "apps": {
-                              "data": [{"type": "apps", "id": app_id}]
-                          },
+                          }
                       },
                   }
               })
-              print("create_tester", status, json.dumps(created)[:1500])
+              dump("create_tester", status, created)
               if status >= 400:
-                  raise SystemExit(f"create failed: {status}")
+                  raise SystemExit(f"create tester failed: {status}")
               tester_id = created["data"]["id"]
               print("INVITED", email, "tester_id=", tester_id, "group=", group_name)
-              raise SystemExit(0)
 
-          # Link existing tester to group + app
-          status, link_g = req(
-              "POST",
-              f"https://api.appstoreconnect.apple.com/v1/betaTesters/{tester_id}/relationships/betaGroups",
-              {"data": [{"type": "betaGroups", "id": group_id}]},
+          # 4) Confirm membership
+          status, members = req(
+              "GET",
+              f"https://api.appstoreconnect.apple.com/v1/betaGroups/{group_id}/betaTesters?limit=50"
           )
-          print("link_group", status, json.dumps(link_g)[:800])
-          status, link_a = req(
-              "POST",
-              f"https://api.appstoreconnect.apple.com/v1/betaTesters/{tester_id}/relationships/apps",
-              {"data": [{"type": "apps", "id": app_id}]},
-          )
-          print("link_app", status, json.dumps(link_a)[:800])
-          if status >= 400 and status not in (409,):
-              # 204 empty is success for relationship posts often
-              pass
-          print("UPDATED", email, "tester_id=", tester_id, "group=", group_name)
+          emails = [
+              (t.get("attributes") or {}).get("email")
+              for t in (members.get("data") or [])
+          ]
+          print("group_members_contains_target", email in emails, "members=", emails)
+          if email not in emails:
+              raise SystemExit("tester not visible in beta group after invite")
+          print("SUCCESS invited", email, "to", group_name)
           PY
